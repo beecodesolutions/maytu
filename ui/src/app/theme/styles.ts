@@ -639,7 +639,7 @@ export const uiStyles = {
     (highlighted: boolean, departing: boolean): SxProps<Theme> =>
     (theme) => ({
       '&:last-child': { borderBottom: 0 },
-      alignItems: { xs: 'flex-start', md: 'center' },
+      alignItems: 'center',
       gap: 1,
       ...(departing
         ? {
@@ -675,11 +675,14 @@ export const uiStyles = {
     flexDirection: { xs: 'column', md: 'row' },
   } satisfies SxProps<Theme>,
   stayListAmounts: (closed: boolean): SxProps<Theme> => ({
-    display: { xs: 'flex', md: 'grid' },
+    display: { xs: closed ? 'flex' : 'grid', md: 'grid' },
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gridTemplateColumns: closed ? '100px 11rem 11rem' : '100px 11rem',
-    alignItems: { md: 'center' },
+    gridTemplateColumns: {
+      xs: '5rem minmax(0, 1fr)',
+      md: closed ? '100px 11rem 11rem' : '100px 11rem',
+    },
+    alignItems: { xs: closed ? undefined : 'center', md: 'center' },
     justifyItems: { md: 'end' },
     textAlign: { md: 'end' },
     columnGap: { xs: 1, md: 2 },
