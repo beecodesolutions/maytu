@@ -10,3 +10,9 @@
 - Reuse existing theme styles first. If a role is missing, add a semantic variant, component override or shared named style to the theme instead of duplicating a component-specific definition. Parameterized theme styles accept only the state/data they need.
 - Keep hover, focus, selected and disabled states in the theme. Preserve keyboard focus and check contrast in both modes, including hover states.
 - After theme changes, run UI typecheck, lint and relevant tests. Keep `themeArchitecture.test.ts` enforcing the boundary; do not weaken it to permit local styles. Visually verify affected desktop/mobile layouts when browser tooling is available.
+
+## Issues de GitHub
+
+- Al crear o editar un issue, deja visible el objetivo en una o dos frases. Para un issue simple, esa descripción basta.
+- Si el cambio necesita contexto, referencias técnicas o criterios de verificación, agrúpalos en un bloque colapsable «Guía para agentes». Usa la [plantilla de issue breve](.github/ISSUE_TEMPLATE/issue.md) como referencia.
+- Al editar un issue existente, conserva las decisiones, las dependencias y el estado de sus casillas.
