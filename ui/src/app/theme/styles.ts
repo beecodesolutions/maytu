@@ -655,6 +655,11 @@ export const uiStyles = {
     overflowWrap: 'anywhere',
     fontVariantNumeric: 'tabular-nums',
   }),
+  stayListFraction: {
+    display: { md: 'inline-block' },
+    minWidth: { md: '5ch' },
+    textAlign: 'start',
+  } satisfies SxProps<Theme>,
   stayListActions: {
     flexDirection: 'row',
     minWidth: { md: 92 },

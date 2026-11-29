@@ -29,7 +29,7 @@ import AccommodationIdentity from './AccommodationIdentity'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
 import { todayInTimezone } from './checkIn/schema'
 import { relativeDay } from './services/relativeDay'
-import { formatMoney } from './services/money'
+import { formatMoneyColumns } from './services/money'
 
 export type StayAction = 'detail' | 'payment' | 'close' | 'extras'
 export type StaySelection = { id: string; action: StayAction }
@@ -101,10 +101,22 @@ export default function StayList({
                 ? 'stay.balanceDue'
                 : 'stay.balance',
           )
-          const money = (amount: number) =>
-            formatMoney(amount, stay.currency, i18n.language, {
-              currencyDisplay: 'code',
-            })
+          const money = (amount: number) => {
+            const { integer, fraction, suffix } = formatMoneyColumns(
+              amount,
+              stay.currency,
+              i18n.language,
+            )
+            return (
+              <span>
+                <span>{integer}</span>
+                <Box component="span" sx={uiStyles.stayListFraction}>
+                  {fraction}
+                </Box>
+                {suffix}
+              </span>
+            )
+          }
           return (
             <ListItem
               key={stay.id}
@@ -167,7 +179,7 @@ export default function StayList({
                             aria-hidden="true"
                           />
                         )}
-                        <span>{money(Math.abs(balance))}</span>
+                        {money(Math.abs(balance))}
                       </Typography>
                     )}
                   </Stack>
