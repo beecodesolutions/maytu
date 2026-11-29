@@ -102,8 +102,12 @@ const es = {
     clear: 'Limpiar',
     open: 'Abrir',
     close: 'Cerrar',
-    lightTheme: 'Cambiar a tema claro',
-    darkTheme: 'Cambiar a tema oscuro',
+  },
+  appearance: {
+    title: 'Apariencia',
+    automatic: 'Automático',
+    light: 'Claro',
+    dark: 'Oscuro',
   },
   navigation: {
     home: 'Hoy',

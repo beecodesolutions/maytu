@@ -93,7 +93,8 @@ import MaytuBrand from './components/MaytuBrand'
 import StayList, { type StayAction, type StaySelection } from './StayList'
 import OccupancyCard from './OccupancyCard'
 import WorkspaceNavigation from './WorkspaceNavigation'
-import WorkspaceUserMenu from './WorkspaceUserMenu'
+import AppearanceMenu from './AppearanceMenu'
+import type { Appearance } from './app/appearance'
 import {
   navigateWorkspace,
   settingsTabHref,
@@ -115,8 +116,8 @@ import {
 
 type WorkspaceProps = {
   user: SessionUser
-  themeMode: 'light' | 'dark'
-  onToggleTheme: () => void
+  appearance: Appearance
+  onAppearanceChange: (value: Appearance) => void
 }
 
 function countPeople(stay: Stay) {
@@ -133,8 +134,8 @@ function errorStatus(error: unknown) {
 
 export default function CampingWorkspace({
   user,
-  themeMode,
-  onToggleTheme,
+  appearance,
+  onAppearanceChange,
 }: WorkspaceProps) {
   const { t } = useTranslation()
   const { greeting } = useTimeOfDay()
@@ -219,9 +220,9 @@ export default function CampingWorkspace({
         section={section}
         controls={
           <>
-            <WorkspaceUserMenu
-              themeMode={themeMode}
-              onToggleTheme={onToggleTheme}
+            <AppearanceMenu
+              appearance={appearance}
+              onAppearanceChange={onAppearanceChange}
               onLogout={() => void logout()}
               logoutPending={logoutState.isLoading}
             />
@@ -242,9 +243,9 @@ export default function CampingWorkspace({
               <LucideIcon icon={Settings} />
             </IconButton>
           </Tooltip>
-          <WorkspaceUserMenu
-            themeMode={themeMode}
-            onToggleTheme={onToggleTheme}
+          <AppearanceMenu
+            appearance={appearance}
+            onAppearanceChange={onAppearanceChange}
             onLogout={() => void logout()}
             logoutPending={logoutState.isLoading}
           />
