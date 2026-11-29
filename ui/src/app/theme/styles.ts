@@ -678,7 +678,7 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   stayListBalance: (balance: number): SxProps<Theme> => ({
     display: { xs: 'inline-flex', md: 'grid' },
-    gridTemplateColumns: '1em 2.5em minmax(0, 1fr)',
+    gridTemplateColumns: '1em minmax(0, 1fr)',
     justifySelf: { md: 'stretch' },
     textAlign: 'start',
     alignItems: 'center',

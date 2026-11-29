@@ -163,8 +163,8 @@ export default function StayList({
                           fontSize="inherit"
                           aria-hidden="true"
                         />
-                        <span>{stay.currency}</span>{' '}
                         <span>
+                          {stay.currency}{' '}
                           {formatMoney(
                             Math.abs(balance),
                             stay.currency,
