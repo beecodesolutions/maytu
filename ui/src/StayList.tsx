@@ -141,7 +141,7 @@ export default function StayList({
                       },
                     }}
                   />
-                  <Stack sx={uiStyles.stayListAmounts}>
+                  <Stack sx={uiStyles.stayListAmounts(Boolean(stay.closure))}>
                     <Typography variant="body2" color="text.secondary">
                       {stay.extras.length > 0
                         ? t('stay.extrasCount', { count: stay.extras.length })
@@ -167,7 +167,7 @@ export default function StayList({
                             aria-hidden="true"
                           />
                         )}
-                        {money(Math.abs(balance))}
+                        <span>{money(Math.abs(balance))}</span>
                       </Typography>
                     )}
                   </Stack>
