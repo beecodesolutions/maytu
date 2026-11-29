@@ -2,6 +2,7 @@ import { operationalFont, typography } from './theme/typography'
 import { describe, expect, it } from 'vitest'
 import { getContrastRatio } from '@mui/material/styles'
 import {
+  availabilityTone,
   checkoutActionStyles,
   darkTheme,
   editorialFont,
@@ -9,7 +10,7 @@ import {
 } from './theme'
 
 describe.each([lightTheme, darkTheme])('Maytu $palette.mode theme', (theme) => {
-  it('keeps readable text, actions, statuses and wine accents', () => {
+  it('keeps readable text, actions, statuses and rose accents', () => {
     const { palette } = theme
     for (const background of [
       palette.background.default,
@@ -41,6 +42,16 @@ describe.each([lightTheme, darkTheme])('Maytu $palette.mode theme', (theme) => {
       ),
     ).toBeGreaterThanOrEqual(4.5)
     expect(palette.accent.main).not.toBe(palette.error.main)
+  })
+
+  it('maps availability colors and keeps the salvia selection readable in navigation', () => {
+    const { palette } = theme
+    expect(availabilityTone('free', theme).color).toBe(palette.success.main)
+    expect(availabilityTone('partial', theme).color).toBe(palette.warning.main)
+    expect(availabilityTone('none', theme).color).toBe(palette.error.main)
+    expect(
+      getContrastRatio(palette.selection.onNavigation, palette.navigation.main),
+    ).toBeGreaterThanOrEqual(4.5)
   })
 
   it('limits serif typography to editorial headings', () => {

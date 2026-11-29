@@ -18,13 +18,13 @@ export const occupancyChartProps = (theme: Theme) => ({
   container: { width: '100%' as const, height: '100%' as const },
   chart: { margin: { top: 24, right: 8, bottom: 0, left: -24 } },
   grid: {
-    stroke: theme.palette.secondary.contrastText,
+    stroke: theme.palette.text.secondary,
     strokeOpacity: 0.2,
     strokeDasharray: '3 3',
   },
   xAxis: {
     tick: {
-      fill: theme.palette.secondary.contrastText,
+      fill: theme.palette.text.secondary,
       fontFamily: theme.typography.chartTick.fontFamily,
       fontSize: theme.typography.chartTick.fontSize,
     },
@@ -33,19 +33,19 @@ export const occupancyChartProps = (theme: Theme) => ({
   },
   yAxis: {
     tick: {
-      fill: theme.palette.secondary.contrastText,
+      fill: theme.palette.text.secondary,
       fontFamily: theme.typography.chartTick.fontFamily,
       fontSize: theme.typography.chartTick.fontSize,
     },
   },
   tooltip: {
-    itemStyle: { color: theme.palette.secondary.contrastText },
-    cursor: { fill: theme.palette.secondary.contrastText, fillOpacity: 0.08 },
+    itemStyle: { color: theme.palette.text.primary },
+    cursor: { fill: theme.palette.text.secondary, fillOpacity: 0.08 },
     contentStyle: {
       backgroundColor: theme.palette.secondary.light,
       borderColor: theme.palette.secondary.dark,
       borderRadius: theme.shape.borderRadius,
-      color: theme.palette.secondary.contrastText,
+      color: theme.palette.text.primary,
       fontFamily: theme.typography.body2.fontFamily,
       fontSize: theme.typography.body2.fontSize,
     },
@@ -56,7 +56,7 @@ export const occupancyChartProps = (theme: Theme) => ({
     maxBarSize: 48,
   },
   labels: {
-    fill: theme.palette.secondary.contrastText,
+    fill: theme.palette.text.secondary,
     fontFamily: theme.typography.chartLabel.fontFamily,
     fontSize: theme.typography.chartLabel.fontSize,
   },

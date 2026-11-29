@@ -16,14 +16,14 @@ declare module '@mui/material/styles' {
   }
   interface Palette {
     navigation: { main: string; contrastText: string; selected: string }
-    accent: { main: string; light: string }
-    selection: { main: string }
+    accent: { main: string }
+    selection: { main: string; onNavigation: string }
     controlOutline: string
   }
   interface PaletteOptions {
     navigation?: { main: string; contrastText: string; selected: string }
-    accent?: { main: string; light: string }
-    selection?: { main: string }
+    accent?: { main: string }
+    selection?: { main: string; onNavigation: string }
     controlOutline?: string
   }
 }
@@ -53,8 +53,8 @@ export const lightTheme = createTheme({
       contrastText: '#F5E7D0',
       selected: '#FFFFFF1F',
     },
-    accent: { main: '#963D5A', light: '#DDA5B6' },
-    selection: { main: '#35644B' },
+    accent: { main: '#963D5A' },
+    selection: { main: '#35644B', onNavigation: '#A9C3AC' },
     background: { default: '#F6F1E8', paper: '#FFFDFA' },
     text: { primary: '#253C30', secondary: '#626D64', disabled: '#75796F' },
     divider: '#DFDACE',
@@ -189,8 +189,8 @@ export const darkTheme = createTheme({
       contrastText: '#253C30',
     },
     navigation: lightTheme.palette.navigation,
-    accent: { ...lightTheme.palette.accent, main: '#E86684' },
-    selection: { main: '#A9C3AC' },
+    accent: { main: '#E86684' },
+    selection: { ...lightTheme.palette.selection, main: '#A9C3AC' },
     background: { default: '#211E1A', paper: '#2C2823' },
     text: { primary: '#F3EDE3', secondary: '#C4BBAE', disabled: '#9D9589' },
     divider: '#51493F',

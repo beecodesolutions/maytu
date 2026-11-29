@@ -4,7 +4,7 @@ import { alpha, type Theme } from '@mui/material/styles'
 import type { SxProps } from '@mui/material'
 import type { CSSProperties } from 'react'
 import { workspaceSpacing } from '../workspaceSpacing'
-import type { AvailabilitySummary } from '../../services/calendar'
+import type { AvailabilityTone } from '../../services/calendar'
 
 export const formGridStyles = {
   display: 'grid',
@@ -14,29 +14,29 @@ export const formGridStyles = {
   '& > .MuiTextField-root': { width: '100%', minWidth: 0 },
 }
 
-export function availabilityTone(
-  tone: AvailabilitySummary['tone'],
-  theme: Theme,
-) {
-  const dark = theme.palette.mode === 'dark'
-  if (tone === 'free')
+const availabilityMarkers = {
+  free: '●',
+  partial: '◐',
+  none: '×',
+}
+
+export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
+  const { palette } = theme
+  const dark = palette.mode === 'dark'
+  if (tone === 'unlimited')
     return {
-      backgroundColor: alpha(theme.palette.primary.main, dark ? 0.16 : 0.1),
-      color: dark ? theme.palette.primary.light : theme.palette.primary.dark,
+      backgroundColor: palette.action.hover,
+      color: palette.text.secondary,
     }
-  if (tone === 'partial')
-    return {
-      backgroundColor: alpha(theme.palette.secondary.main, dark ? 0.22 : 0.2),
-      color: dark ? theme.palette.secondary.main : theme.palette.secondary.dark,
-    }
-  if (tone === 'none')
-    return {
-      backgroundColor: alpha(theme.palette.accent.main, dark ? 0.18 : 0.1),
-      color: theme.palette.accent.main,
-    }
+
+  const status = {
+    free: palette.success,
+    partial: palette.warning,
+    none: palette.error,
+  }[tone]
   return {
-    backgroundColor: theme.palette.action.hover,
-    color: theme.palette.text.secondary,
+    backgroundColor: alpha(status.main, dark ? 0.16 : 0.1),
+    color: status.main,
   }
 }
 
@@ -203,6 +203,17 @@ export const uiStyles = {
         `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
         {
           ...availabilityTone(tone, theme),
+          ...(tone !== 'unlimited' && {
+            '&::before': {
+              content: `"${availabilityMarkers[tone]}" / ""`,
+              position: 'absolute' as const,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              ...theme.typography.caption,
+              lineHeight: 1,
+            },
+          }),
           '&:hover:not(:disabled)': {
             ...availabilityTone(tone, theme),
             filter: 'brightness(0.97)',
@@ -777,8 +788,12 @@ export const uiStyles = {
     borderRadius: 0,
     textTransform: 'none',
     borderBottom: '3px solid',
-    borderBottomColor: activeSection === value ? 'accent.light' : 'transparent',
-    color: activeSection === value ? 'accent.light' : 'navigation.contrastText',
+    borderBottomColor:
+      activeSection === value ? 'selection.onNavigation' : 'transparent',
+    color:
+      activeSection === value
+        ? 'selection.onNavigation'
+        : 'navigation.contrastText',
     '&.Mui-focusVisible': {
       outlineColor: 'navigation.contrastText',
       outlineOffset: -4,
@@ -921,12 +936,15 @@ export const uiStyles = {
     fontWeight: 700,
     textTransform: 'capitalize',
   } satisfies SxProps<Theme>,
-  availabilityCalendarTypography5: {
-    color: 'primary.dark',
-  } satisfies SxProps<Theme>,
-  availabilityCalendarTypography7: {
-    color: 'accent.main',
-  } satisfies SxProps<Theme>,
+  availabilityLegendMarker:
+    (tone: keyof typeof availabilityMarkers): SxProps<Theme> =>
+    (theme) => ({
+      color: availabilityTone(tone, theme).color,
+      '&::before': {
+        content: `"${availabilityMarkers[tone]}"`,
+        marginInlineEnd: theme.spacing(0.5),
+      },
+    }),
   reservationCheckInDialogButton: {
     alignSelf: 'flex-start',
   } satisfies SxProps<Theme>,
@@ -1021,9 +1039,10 @@ export const uiStyles = {
   mobileSettings: (
     section: 'home' | 'settings' | 'stays' | 'reservations',
   ): SxProps<Theme> => ({
-    color: section === 'settings' ? 'accent.light' : 'inherit',
+    color: section === 'settings' ? 'selection.onNavigation' : 'inherit',
     borderBottom: '3px solid',
-    borderBottomColor: section === 'settings' ? 'accent.light' : 'transparent',
+    borderBottomColor:
+      section === 'settings' ? 'selection.onNavigation' : 'transparent',
     borderRadius: 0,
   }),
   campingWorkspaceBox2: {
