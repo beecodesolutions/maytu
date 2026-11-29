@@ -23,3 +23,6 @@ docs/openapi.json
 
 # Supabase CLI local project metadata.
 supabase/.temp/
+
+# Impeccable instalado localmente para Codex.
+/.agents/skills/impeccable/

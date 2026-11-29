@@ -98,3 +98,19 @@ El [sistema de diseño de Maytu](../maytu-design-system.md) centraliza la paleta
 Para cada cambio visual, comprobar claro y oscuro a 1440 × 900 y 390 × 844. En los flujos, incluir estados de carga, vacío, error y confirmación cuando correspondan. Validar contraste y navegación por teclado en las superficies afectadas. Usar datos de prueba para las operaciones que crean o modifican reservas y estadías.
 
 La gestión del trabajo está en [los issues de Maytu](https://github.com/beecodesolutions/maytu/issues). Las tareas se vincularon cuando correspondía a [Gestión de reservas #17](https://github.com/beecodesolutions/maytu/issues/17), [Cobros de reservas #18](https://github.com/beecodesolutions/maytu/issues/18), [Configuración de alojamientos #19](https://github.com/beecodesolutions/maytu/issues/19) y [Configuración del camping #21](https://github.com/beecodesolutions/maytu/issues/21).
+
+## Repetir la auditoría con Codex
+
+Desde la raíz del repositorio, instala para Codex la versión de Impeccable usada en la auditoría:
+
+```sh
+npx impeccable@4.11.1 install --providers=codex --scope=project --no-hooks
+```
+
+El instalador deja la skill en `.agents/skills/impeccable/`, una carpeta local excluida de Git. Abre una sesión nueva de Codex desde la raíz del repositorio y busca Impeccable en `/skills`.
+
+- `$impeccable critique` orienta la revisión visual y heurística. Indica la pantalla, el tema y los tamaños que se van a comparar.
+- `$impeccable audit` guía la revisión técnica. Para repetir solo el escaneo estático desde la terminal, ejecuta `.agents/skills/impeccable/scripts/impeccable detect --json ui/src`.
+- Si el motor oficial aún no está instalado, el lanzador lo descarga al ejecutarse por primera vez. Si el directorio personal es de solo lectura, asigna un directorio de caché escribible a `IMPECCABLE_HOME`.
+
+Consulta las [instrucciones oficiales de instalación para Codex](https://github.com/pbakaus/impeccable#installation) si necesitas reinstalar o actualizar la skill.

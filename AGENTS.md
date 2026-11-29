@@ -16,3 +16,7 @@
 - Al crear o editar un issue, deja visible el objetivo en una o dos frases. Para un issue simple, esa descripción basta.
 - Si el cambio necesita contexto, referencias técnicas o criterios de verificación, agrúpalos en un bloque colapsable «Guía para agentes». Usa la [plantilla de issue breve](.github/ISSUE_TEMPLATE/issue.md) como referencia.
 - Al editar un issue existente, conserva las decisiones, las dependencias y el estado de sus casillas.
+
+## Auditorías visuales
+
+- Para repetir la auditoría, usa la [instalación de Impeccable fijada en el informe](docs/audits/2026-11-maytu-ui-ux.md#repetir-la-auditoría-con-codex).
