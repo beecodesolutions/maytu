@@ -14,10 +14,23 @@ export const formGridStyles = {
   '& > .MuiTextField-root': { width: '100%', minWidth: 0 },
 }
 
-const availabilityMarkers = {
-  free: '●',
-  partial: '◐',
-  none: '×',
+function availabilityMarker(tone: Exclude<AvailabilityTone, 'unlimited'>) {
+  const backgroundImage = {
+    free: 'linear-gradient(currentColor, currentColor)',
+    partial: 'linear-gradient(to right, currentColor 50%, transparent 50%)',
+    none: 'none',
+  }[tone]
+
+  return {
+    content: '""',
+    display: 'inline-block',
+    boxSizing: 'border-box' as const,
+    width: 8,
+    height: 8,
+    border: '1px solid currentColor',
+    borderRadius: '50%',
+    backgroundImage,
+  }
 }
 
 export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
@@ -205,13 +218,11 @@ export const uiStyles = {
           ...availabilityTone(tone, theme),
           ...(tone !== 'unlimited' && {
             '&::before': {
-              content: `"${availabilityMarkers[tone]}" / ""`,
+              ...availabilityMarker(tone),
               position: 'absolute' as const,
-              bottom: 0,
-              left: 0,
-              right: 0,
-              ...theme.typography.caption,
-              lineHeight: 1,
+              bottom: 3,
+              left: '50%',
+              transform: 'translateX(-50%)',
             },
           }),
           '&:hover:not(:disabled)': {
@@ -937,11 +948,11 @@ export const uiStyles = {
     textTransform: 'capitalize',
   } satisfies SxProps<Theme>,
   availabilityLegendMarker:
-    (tone: keyof typeof availabilityMarkers): SxProps<Theme> =>
+    (tone: Exclude<AvailabilityTone, 'unlimited'>): SxProps<Theme> =>
     (theme) => ({
       color: availabilityTone(tone, theme).color,
       '&::before': {
-        content: `"${availabilityMarkers[tone]}"`,
+        ...availabilityMarker(tone),
         marginInlineEnd: theme.spacing(0.5),
       },
     }),
