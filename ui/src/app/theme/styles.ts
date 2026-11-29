@@ -4,7 +4,7 @@ import { alpha, type Theme } from '@mui/material/styles'
 import type { SxProps } from '@mui/material'
 import type { CSSProperties } from 'react'
 import { workspaceSpacing } from '../workspaceSpacing'
-import type { AvailabilitySummary } from '../../services/calendar'
+import type { AvailabilityTone } from '../../services/calendar'
 
 export const formGridStyles = {
   display: 'grid',
@@ -14,29 +14,42 @@ export const formGridStyles = {
   '& > .MuiTextField-root': { width: '100%', minWidth: 0 },
 }
 
-export function availabilityTone(
-  tone: AvailabilitySummary['tone'],
-  theme: Theme,
-) {
-  const dark = theme.palette.mode === 'dark'
-  if (tone === 'free')
-    return {
-      backgroundColor: alpha(theme.palette.primary.main, dark ? 0.16 : 0.1),
-      color: dark ? theme.palette.primary.light : theme.palette.primary.dark,
-    }
-  if (tone === 'partial')
-    return {
-      backgroundColor: alpha(theme.palette.secondary.main, dark ? 0.22 : 0.2),
-      color: dark ? theme.palette.secondary.main : theme.palette.secondary.dark,
-    }
-  if (tone === 'none')
-    return {
-      backgroundColor: alpha(theme.palette.accent.main, dark ? 0.18 : 0.1),
-      color: theme.palette.accent.main,
-    }
+function availabilityMarker(tone: Exclude<AvailabilityTone, 'unlimited'>) {
+  const backgroundImage = {
+    free: 'none',
+    partial: 'linear-gradient(to right, currentColor 50%, transparent 50%)',
+    none: 'linear-gradient(currentColor, currentColor)',
+  }[tone]
+
   return {
-    backgroundColor: theme.palette.action.hover,
-    color: theme.palette.text.secondary,
+    content: '""',
+    display: 'inline-block',
+    boxSizing: 'border-box' as const,
+    width: 8,
+    height: 8,
+    border: '1px solid currentColor',
+    borderRadius: '50%',
+    backgroundImage,
+  }
+}
+
+export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
+  const { palette } = theme
+  const dark = palette.mode === 'dark'
+  if (tone === 'unlimited')
+    return {
+      backgroundColor: palette.action.hover,
+      color: palette.text.secondary,
+    }
+
+  const status = {
+    free: palette.success,
+    partial: palette.warning,
+    none: palette.error,
+  }[tone]
+  return {
+    backgroundColor: alpha(status.main, dark ? 0.16 : 0.1),
+    color: status.main,
   }
 }
 
@@ -108,53 +121,66 @@ export const uiStyles = {
       pt: 3,
     },
   } satisfies SxProps<Theme>,
-  sectionTabs: {
-    minWidth: 0,
-    minHeight: 56,
-    position: 'relative',
-    zIndex: 1,
-    mb: '-1px',
-    '& .MuiTabs-list': { gap: 1, alignItems: 'stretch' },
-    '& .MuiTabs-indicator': { display: 'none' },
-    '& .MuiTab-root': {
+  sectionTabs:
+    (fitOnMobile = false): SxProps<Theme> =>
+    (theme) => ({
+      minWidth: 0,
       minHeight: 56,
-      ...typography.sectionTab,
-      width: 184,
-      minWidth: 184,
-      flex: '0 0 184px',
-      px: 2,
-      py: 1.5,
-      bgcolor: 'action.hover',
-      color: 'text.secondary',
-      border: '1px solid',
-      borderColor: 'transparent',
-      borderTopLeftRadius: 1,
-      borderTopRightRadius: 1,
-      transition: 'background-color 160ms ease, color 160ms ease',
-      '&:hover': { bgcolor: 'action.selected', color: 'text.primary' },
-      '&.Mui-selected': {
-        bgcolor: 'background.paper',
-        color: 'text.primary',
-        borderColor: 'divider',
-        borderBottomColor: 'background.paper',
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 4,
-          bgcolor: 'primary.main',
+      position: 'relative',
+      zIndex: 1,
+      mb: '-1px',
+      '& .MuiTabs-list': { gap: 1, alignItems: 'stretch' },
+      '& .MuiTabs-indicator': { display: 'none' },
+      '& .MuiTab-root': {
+        minHeight: 56,
+        ...typography.sectionTab,
+        width: 184,
+        minWidth: 184,
+        flex: '0 0 184px',
+        px: 2,
+        py: 1.5,
+        bgcolor: 'action.hover',
+        color: 'text.secondary',
+        border: '1px solid',
+        borderColor: 'transparent',
+        borderTopLeftRadius: 1,
+        borderTopRightRadius: 1,
+        transition: 'background-color 160ms ease, color 160ms ease',
+        '&:hover': { bgcolor: 'action.selected', color: 'text.primary' },
+        '&.Mui-selected': {
+          bgcolor: 'background.paper',
+          color: 'text.primary',
+          borderColor: 'divider',
+          borderBottomColor: 'background.paper',
+          '&::before': {
+            content: '""',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 4,
+            bgcolor: 'primary.main',
+          },
         },
+        '&.Mui-focusVisible': {
+          outline: '2px solid',
+          outlineColor: 'primary.main',
+          outlineOffset: -5,
+        },
+        '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
       },
-      '&.Mui-focusVisible': {
-        outline: '2px solid',
-        outlineColor: 'primary.main',
-        outlineOffset: -5,
-      },
-      '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
-    },
-  } satisfies SxProps<Theme>,
+      ...(fitOnMobile && {
+        [theme.breakpoints.down('sm')]: {
+          '& .MuiTabs-list': { gap: 0.5 },
+          '& .MuiTab-root': {
+            width: 'auto',
+            minWidth: 0,
+            flex: '1 1 auto',
+            paddingInline: theme.spacing(0.5),
+          },
+        },
+      }),
+    }),
   availabilityWorkspace: {
     display: 'grid',
     gridTemplateColumns: {
@@ -185,11 +211,21 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   availabilityDateCalendar: (theme: Theme) => ({
     ...dateRangeCalendar(theme),
+    '& .rdp-day_button': { paddingBottom: theme.spacing(0.75) },
     ...Object.fromEntries(
       (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => [
         `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
         {
           ...availabilityTone(tone, theme),
+          ...(tone !== 'unlimited' && {
+            '&::before': {
+              ...availabilityMarker(tone),
+              position: 'absolute' as const,
+              bottom: 3,
+              left: '50%',
+              transform: 'translateX(-50%)',
+            },
+          }),
           '&:hover:not(:disabled)': {
             ...availabilityTone(tone, theme),
             filter: 'brightness(0.97)',
@@ -462,13 +498,30 @@ export const uiStyles = {
     alignItems: 'start',
     gap: 1.5,
   } satisfies SxProps<Theme>,
-  dateRangeDateField: {
+  dateRangeDateField: (hasDisplayDate: boolean): SxProps<Theme> => ({
     minWidth: 0,
     '& .MuiOutlinedInput-input': {
       px: 1,
       minWidth: 0,
     },
-  } satisfies SxProps<Theme>,
+    // Keep native date editing on focus and display a Spanish month at rest.
+    ...(hasDisplayDate && {
+      '& .MuiOutlinedInput-root:not(:focus-within)': {
+        '& input': { WebkitTextFillColor: 'transparent' },
+        '&::after': {
+          content: 'attr(data-display-date) / ""',
+          position: 'absolute',
+          insetInlineStart: (theme: Theme) => theme.spacing(1),
+          insetInlineEnd: (theme: Theme) => theme.spacing(4),
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        },
+        '&.Mui-disabled::after': { color: 'text.disabled' },
+      },
+    }),
+  }),
   dateRangeNightsField: {
     '& .MuiOutlinedInput-input': {
       px: 1,
@@ -548,85 +601,94 @@ export const uiStyles = {
     right: { md: 0 },
     overflowY: { md: 'auto' },
   })) satisfies SxProps<Theme>,
-  workspaceContent: ((theme) => ({
-    maxWidth: { xs: 980, lg: 1680 },
-    mx: 'auto',
-    px: { xs: 2, sm: 3, lg: 5 },
-    pt: {
-      xs: 3,
-      md: 5,
+  workspaceContent:
+    (hasFloatingAction: boolean): SxProps<Theme> =>
+    (theme) => {
+      const bottomGap =
+        workspaceSpacing.contentBottomGap +
+        (hasFloatingAction
+          ? workspaceSpacing.floatingActionGap +
+            workspaceSpacing.floatingActionHeight
+          : 0)
+      return {
+        maxWidth: { xs: 980, lg: 1680 },
+        mx: 'auto',
+        px: { xs: 2, sm: 3, lg: 5 },
+        pt: {
+          xs: 3,
+          md: 5,
+        },
+        pb: {
+          xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + bottomGap)} + env(safe-area-inset-bottom))`,
+          md: bottomGap,
+        },
+      }
     },
-    pb: {
-      xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + workspaceSpacing.floatingActionGap + workspaceSpacing.floatingActionHeight + workspaceSpacing.contentBottomGap)} + env(safe-area-inset-bottom))`,
-      md:
-        workspaceSpacing.floatingActionHeight +
-        workspaceSpacing.floatingActionGap +
-        workspaceSpacing.contentBottomGap,
-    },
-  })) satisfies SxProps<Theme>,
   panelPadding: {
     p: { xs: 2, sm: 3 },
     borderRadius: 2,
   } satisfies SxProps<Theme>,
   stayListListItem: {
     '&:last-child': { borderBottom: 0 },
-    alignItems: { xs: 'center', sm: 'stretch' },
-    flexDirection: { xs: 'row', sm: 'column', md: 'row' },
+    alignItems: { xs: 'flex-start', md: 'center' },
+    gap: 1,
   } satisfies SxProps<Theme>,
   stayListListItemButton: {
     minWidth: 0,
     flex: 1,
     borderRadius: 1,
     px: 0,
+    gap: { xs: 0.5, md: 2 },
+    alignItems: { xs: 'stretch', md: 'center' },
+    flexDirection: { xs: 'column', md: 'row' },
   } satisfies SxProps<Theme>,
-  stayListTypography2: {
-    ml: 2,
-    flexShrink: 0,
-    display: { xs: 'none', sm: 'block' },
-  } satisfies SxProps<Theme>,
-  stayListStack: {
-    display: { xs: 'flex', sm: 'grid' },
+  stayListAmounts: (closed: boolean): SxProps<Theme> => ({
+    display: { xs: 'flex', md: 'grid' },
     flexDirection: 'row',
-    gridTemplateColumns: {
-      xs: 'minmax(0, 1fr) 44px',
-      sm: 'minmax(0, 1fr) minmax(0, 1.3fr) 44px 44px',
-      md: '100px 132px 44px 44px',
-    },
-    columnGap: { xs: 0.5, sm: 1, md: 3 },
-    rowGap: 1,
-    width: { xs: 'auto', sm: '100%', md: 'auto' },
-    alignItems: 'center',
-    pr: { xs: 0, sm: 1 },
-    pl: { xs: 0, sm: 2, md: 0 },
-    pb: { xs: 0, sm: 1, md: 0 },
+    flexWrap: 'wrap',
+    gridTemplateColumns: closed ? '100px 11rem 11rem' : '100px 11rem',
+    alignItems: { md: 'center' },
+    justifyItems: { md: 'end' },
+    textAlign: { md: 'end' },
+    columnGap: { xs: 1, md: 2 },
+    rowGap: 0.5,
+    overflowWrap: 'anywhere',
+    fontVariantNumeric: 'tabular-nums',
+  }),
+  stayListActions: {
+    flexDirection: 'row',
+    minWidth: { md: 92 },
     justifyContent: 'flex-end',
+    gap: 0.5,
     flexShrink: 0,
-  } satisfies SxProps<Theme>,
-  stayListStack2: {
-    alignItems: 'center',
-    display: { xs: 'none', sm: 'flex' },
-    justifyContent: { xs: 'flex-start', sm: 'flex-end' },
-    gridColumn: { xs: '1 / -1', sm: 'auto' },
-    minWidth: 0,
   } satisfies SxProps<Theme>,
   desktopBlock: {
     display: { xs: 'none', sm: 'block' },
   } satisfies SxProps<Theme>,
-  stayListStack3: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    display: { xs: 'none', sm: 'flex' },
+  visuallyHidden: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    p: 0,
+    m: '-1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+    border: 0,
   } satisfies SxProps<Theme>,
-  stayListTypography4: (stayAccountBalanceMinor: number): SxProps<Theme> => ({
-    display: { xs: 'none', sm: 'inline' },
+  stayListBalance: (balance: number): SxProps<Theme> => ({
+    display: { xs: 'inline-flex', md: 'grid' },
+    gridTemplateColumns: '1em minmax(0, 1fr)',
+    justifySelf: { md: 'stretch' },
+    textAlign: 'start',
+    alignItems: 'center',
+    gap: 0.5,
+    '& svg': { flexShrink: 0 },
     fontWeight: 700,
-    overflowWrap: 'anywhere',
-    minWidth: 0,
-    fontVariantNumeric: 'tabular-nums',
     color:
-      stayAccountBalanceMinor < 0
+      balance < 0
         ? 'success.main'
-        : stayAccountBalanceMinor > 0
+        : balance > 0
           ? 'error.main'
           : 'text.secondary',
   }),
@@ -768,8 +830,12 @@ export const uiStyles = {
     borderRadius: 0,
     textTransform: 'none',
     borderBottom: '3px solid',
-    borderBottomColor: activeSection === value ? 'accent.light' : 'transparent',
-    color: activeSection === value ? 'accent.light' : 'navigation.contrastText',
+    borderBottomColor:
+      activeSection === value ? 'selection.onNavigation' : 'transparent',
+    color:
+      activeSection === value
+        ? 'selection.onNavigation'
+        : 'navigation.contrastText',
     '&.Mui-focusVisible': {
       outlineColor: 'navigation.contrastText',
       outlineOffset: -4,
@@ -912,12 +978,15 @@ export const uiStyles = {
     fontWeight: 700,
     textTransform: 'capitalize',
   } satisfies SxProps<Theme>,
-  availabilityCalendarTypography5: {
-    color: 'primary.dark',
-  } satisfies SxProps<Theme>,
-  availabilityCalendarTypography7: {
-    color: 'accent.main',
-  } satisfies SxProps<Theme>,
+  availabilityLegendMarker:
+    (tone: Exclude<AvailabilityTone, 'unlimited'>): SxProps<Theme> =>
+    (theme) => ({
+      color: availabilityTone(tone, theme).color,
+      '&::before': {
+        ...availabilityMarker(tone),
+        marginInlineEnd: theme.spacing(0.5),
+      },
+    }),
   reservationCheckInDialogButton: {
     alignSelf: 'flex-start',
   } satisfies SxProps<Theme>,
@@ -1012,9 +1081,10 @@ export const uiStyles = {
   mobileSettings: (
     section: 'home' | 'settings' | 'stays' | 'reservations',
   ): SxProps<Theme> => ({
-    color: section === 'settings' ? 'accent.light' : 'inherit',
+    color: section === 'settings' ? 'selection.onNavigation' : 'inherit',
     borderBottom: '3px solid',
-    borderBottomColor: section === 'settings' ? 'accent.light' : 'transparent',
+    borderBottomColor:
+      section === 'settings' ? 'selection.onNavigation' : 'transparent',
     borderRadius: 0,
   }),
   campingWorkspaceBox2: {

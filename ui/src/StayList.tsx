@@ -2,7 +2,7 @@ import { uiProps, uiStyles, checkoutActionStyles } from './app/theme'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Button,
+  Box,
   IconButton,
   Tooltip,
   List,
@@ -17,8 +17,9 @@ import {
 } from '@mui/material'
 import {
   Banknote,
+  CircleMinus,
+  CirclePlus,
   EllipsisVertical,
-  LogIn,
   LogOut,
   ShoppingBasket,
 } from 'lucide-react'
@@ -35,7 +36,6 @@ export type StaySelection = { id: string; action: StayAction }
 
 type Props = {
   items: Stay[]
-  onRegisterCheckIn?: () => void
   timezone: string
   onSelect: (selection: StaySelection) => void
   typeNames?: Map<string, string>
@@ -46,7 +46,6 @@ type Props = {
 
 export default function StayList({
   items,
-  onRegisterCheckIn,
   timezone,
   onSelect,
   typeNames,
@@ -71,14 +70,6 @@ export default function StayList({
     return (
       <Stack {...uiProps.stackSmall} sx={uiStyles.panelPadding}>
         <Typography color="text.secondary">{t('home.noStays')}</Typography>
-        {onRegisterCheckIn && (
-          <Button
-            onClick={onRegisterCheckIn}
-            startIcon={<LucideIcon icon={LogIn} />}
-          >
-            {t('checkIn.register')}
-          </Button>
-        )}
       </Stack>
     )
   return (
@@ -101,6 +92,11 @@ export default function StayList({
               unknownUnit: t('home.unknownUnit'),
             },
           })
+          const balance = stay.account.balanceMinor
+          const hasBalance = balance !== 0
+          const balanceLabel = t(
+            balance < 0 ? 'stay.balanceCredit' : 'stay.balanceDue',
+          )
           return (
             <ListItem
               key={stay.id}
@@ -108,78 +104,80 @@ export default function StayList({
               divider
               sx={uiStyles.stayListListItem}
             >
-              <ListItemButton
-                onClick={() => onSelect({ id: stay.id, action: 'detail' })}
-                sx={uiStyles.stayListListItemButton}
-              >
-                <ListItemText
-                  primary={stay.responsibleName}
-                  secondary={
-                    <AccommodationIdentity
-                      identity={identity}
-                      compactMobile
-                      meta={relativeDay(stay.arrivalDate, today, i18n.language)}
-                      people={stay.adults + stay.children + stay.infants}
-                    />
-                  }
-                  slotProps={{
-                    primary: {
-                      sx: uiStyles.strongWrappedText,
-                    },
-                    secondary: {
-                      component: 'div',
-                      sx: uiStyles.wrappedText,
-                    },
-                  }}
-                />
-                {stay.closure && (
-                  <Typography variant="body2" sx={uiStyles.stayListTypography2}>
-                    {formatMoney(
-                      stay.closure.totalMinor,
-                      stay.currency,
-                      i18n.language,
-                    )}
-                  </Typography>
-                )}
-              </ListItemButton>
-              <Stack sx={uiStyles.stayListStack}>
-                <Stack
-                  {...uiProps.rowCompact}
-
-                  sx={uiStyles.stayListStack2}
+              <Tooltip title={hasBalance ? balanceLabel : ''} describeChild>
+                <ListItemButton
+                  onClick={() => onSelect({ id: stay.id, action: 'detail' })}
+                  sx={uiStyles.stayListListItemButton}
                 >
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={uiStyles.desktopBlock}
-                  >
-                    {stay.extras.length > 0
-                      ? t('stay.extrasCount', { count: stay.extras.length })
-                      : t('stay.noExtrasLabel')}
-                  </Typography>
-                </Stack>
-                {(!stay.closure || stay.account.balanceMinor > 0) && (
-                  <Stack
-                    {...uiProps.rowCompact}
-
-                    sx={uiStyles.stayListStack3}
-                  >
-                    <Typography
-                      variant="h6"
-                      component="span"
-                      aria-label={`${t(stay.account.balanceMinor < 0 ? 'stay.credit' : 'stay.balance')}: ${formatMoney(Math.abs(stay.account.balanceMinor), stay.currency, i18n.language)}`}
-                      sx={uiStyles.stayListTypography4(
-                        stay.account.balanceMinor,
-                      )}
-                    >
-                      {formatMoney(
-                        Math.abs(stay.account.balanceMinor),
-                        stay.currency,
-                        i18n.language,
-                      )}
+                  <ListItemText
+                    primary={stay.responsibleName}
+                    secondary={
+                      <AccommodationIdentity
+                        identity={identity}
+                        compactMobile
+                        meta={relativeDay(
+                          stay.arrivalDate,
+                          today,
+                          i18n.language,
+                        )}
+                        people={stay.adults + stay.children + stay.infants}
+                      />
+                    }
+                    slotProps={{
+                      primary: {
+                        sx: uiStyles.strongWrappedText,
+                      },
+                      secondary: {
+                        component: 'div',
+                        sx: uiStyles.wrappedText,
+                      },
+                    }}
+                  />
+                  <Stack sx={uiStyles.stayListAmounts(Boolean(stay.closure))}>
+                    <Typography variant="body2" color="text.secondary">
+                      {stay.extras.length > 0
+                        ? t('stay.extrasCount', { count: stay.extras.length })
+                        : t('stay.noExtrasLabel')}
                     </Typography>
+                    {stay.closure && (
+                      <Typography variant="body2">
+                        {t('stay.total')}:{' '}
+                        {formatMoney(
+                          stay.closure.totalMinor,
+                          stay.currency,
+                          i18n.language,
+                          { currencyDisplay: 'code' },
+                        )}
+                      </Typography>
+                    )}
+                    {hasBalance && (
+                      <Typography
+                        variant="body2"
+                        sx={uiStyles.stayListBalance(balance)}
+                      >
+                        <Box component="span" sx={uiStyles.visuallyHidden}>
+                          {balanceLabel}:{' '}
+                        </Box>
+                        <LucideIcon
+                          icon={balance < 0 ? CircleMinus : CirclePlus}
+                          fontSize="inherit"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {stay.currency}{' '}
+                          {formatMoney(
+                            Math.abs(balance),
+                            stay.currency,
+                            i18n.language,
+                            { hideCurrency: true },
+                          )}
+                        </span>
+                      </Typography>
+                    )}
                   </Stack>
-                )}
+                </ListItemButton>
+              </Tooltip>
+              <Stack sx={uiStyles.stayListActions}>
                 {(!stay.closure || stay.account.balanceMinor > 0) && (
                   <Tooltip title={t('stay.moreActions')}>
                     <IconButton

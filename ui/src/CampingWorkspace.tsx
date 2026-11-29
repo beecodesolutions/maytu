@@ -42,7 +42,6 @@ import {
 import {
   CalendarPlus,
   ChevronDown,
-  LogIn,
   Pencil,
   Plus,
   RotateCcw,
@@ -93,7 +92,8 @@ import MaytuBrand from './components/MaytuBrand'
 import StayList, { type StayAction, type StaySelection } from './StayList'
 import OccupancyCard from './OccupancyCard'
 import WorkspaceNavigation from './WorkspaceNavigation'
-import WorkspaceUserMenu from './WorkspaceUserMenu'
+import AppearanceMenu from './AppearanceMenu'
+import type { Appearance } from './app/appearance'
 import {
   navigateWorkspace,
   settingsTabHref,
@@ -115,8 +115,8 @@ import {
 
 type WorkspaceProps = {
   user: SessionUser
-  themeMode: 'light' | 'dark'
-  onToggleTheme: () => void
+  appearance: Appearance
+  onAppearanceChange: (value: Appearance) => void
 }
 
 function countPeople(stay: Stay) {
@@ -133,8 +133,8 @@ function errorStatus(error: unknown) {
 
 export default function CampingWorkspace({
   user,
-  themeMode,
-  onToggleTheme,
+  appearance,
+  onAppearanceChange,
 }: WorkspaceProps) {
   const { t } = useTranslation()
   const { greeting } = useTimeOfDay()
@@ -219,9 +219,9 @@ export default function CampingWorkspace({
         section={section}
         controls={
           <>
-            <WorkspaceUserMenu
-              themeMode={themeMode}
-              onToggleTheme={onToggleTheme}
+            <AppearanceMenu
+              appearance={appearance}
+              onAppearanceChange={onAppearanceChange}
               onLogout={() => void logout()}
               logoutPending={logoutState.isLoading}
             />
@@ -242,15 +242,16 @@ export default function CampingWorkspace({
               <LucideIcon icon={Settings} />
             </IconButton>
           </Tooltip>
-          <WorkspaceUserMenu
-            themeMode={themeMode}
-            onToggleTheme={onToggleTheme}
+          <AppearanceMenu
+            appearance={appearance}
+            onAppearanceChange={onAppearanceChange}
             onLogout={() => void logout()}
             logoutPending={logoutState.isLoading}
           />
         </Stack>
       </Paper>
       <WorkspaceLayout
+        hasFloatingAction={section === 'reservations'}
         notices={
           <>
             {logoutState.isError && (
@@ -276,7 +277,8 @@ export default function CampingWorkspace({
                 section === 'home' ? t(greeting) : t(`navigation.${section}`)
               }
               userName={section === 'home' ? user.name : undefined}
-              showCheckIn={false}
+              showCheckIn={section === 'home' || section === 'stays'}
+              onCheckIn={() => openWorkspaceDialog({ kind: 'check-in' })}
             />
           )
         }
@@ -365,11 +367,6 @@ export default function CampingWorkspace({
                 (stayItems.length > 0 || (!stays.isFetching && !stays.isError)) && (
                   <EnrichedStayList
                     items={stayItems}
-                    onRegisterCheckIn={
-                      stayStatus === 'active' && accommodation === 'total'
-                        ? () => openWorkspaceDialog({ kind: 'check-in' })
-                        : undefined
-                    }
                     timezone={profile.timezone}
                     onSelect={setSelection}
                   />
@@ -424,27 +421,16 @@ export default function CampingWorkspace({
           </TabbedSection>
         ) : null}
       </WorkspaceLayout>
-      {(section === 'home' ||
-        section === 'stays' ||
-        section === 'reservations') && (
+      {section === 'reservations' && (
         <Fab
           color="primary"
           variant="extended"
           disabled={!profile}
-          onClick={() =>
-            openWorkspaceDialog({
-              kind:
-                section === 'reservations' ? 'reservation-create' : 'check-in',
-            })
-          }
+          onClick={() => openWorkspaceDialog({ kind: 'reservation-create' })}
           sx={uiStyles.campingWorkspaceFab}
         >
-          <LucideIcon icon={section === 'reservations' ? CalendarPlus : LogIn} />
-          {t(
-            section === 'reservations'
-              ? 'reservationCreate.quoteAction'
-              : 'checkIn.register',
-          )}
+          <LucideIcon icon={CalendarPlus} />
+          {t('reservationCreate.quoteAction')}
         </Fab>
       )}
       {selection && profile && (
@@ -462,12 +448,10 @@ export default function CampingWorkspace({
 
 function EnrichedStayList({
   items,
-  onRegisterCheckIn,
   timezone,
   onSelect,
 }: {
   items: Stay[]
-  onRegisterCheckIn?: () => void
   timezone: string
   onSelect: (selection: StaySelection) => void
 }) {
@@ -505,7 +489,6 @@ function EnrichedStayList({
   return (
     <StayList
       items={items}
-      onRegisterCheckIn={onRegisterCheckIn}
       timezone={timezone}
       onSelect={onSelect}
       typeNames={
@@ -1466,7 +1449,7 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
   return (
     <TabbedSection
       tabs={
-        <SectionTabs value={tab} aria-label={t('settings.title')}>
+        <SectionTabs fitOnMobile value={tab} aria-label={t('settings.title')}>
           <Tab
             value="general"
             href={settingsTabHref('general')}

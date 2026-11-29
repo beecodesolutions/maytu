@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from '../app/theme'
 import { addDays, dateFromIso } from '../services/calendar'
 import { z } from 'zod'
+import ReservationDateSummary from './ReservationDateSummary'
+import { formatReservationDate } from '../reservations/dates'
 
 type Props = {
   startDate: string
@@ -77,6 +79,13 @@ export default function DateRangeCalendar({
           const isStart = name === 'start'
           const value = isStart ? startDate : endDate
           const id = `${fieldId}-${name}`
+          const displayDate = (isStart ? validStart : validEnd)
+            ? formatReservationDate(
+                value,
+                i18n.language,
+                value.slice(0, 4) !== today.slice(0, 4),
+              )
+            : undefined
           return editable ? (
             <TextField
               key={name}
@@ -89,14 +98,17 @@ export default function DateRangeCalendar({
               error={isStart ? pastStart : invalidEnd}
               value={value}
               onChange={(event) => editDate(name, event.target.value)}
-              sx={uiStyles.dateRangeDateField}
+              sx={uiStyles.dateRangeDateField(Boolean(displayDate))}
               slotProps={{
                 inputLabel: { shrink: true },
+                input: {
+                  ...{ 'data-display-date': displayDate },
+                  'aria-describedby':
+                    !isStart && invalidEnd ? `${fieldId}-error` : undefined,
+                },
                 htmlInput: {
                   min: isStart ? minDate : firstDeparture,
                   max: '9999-12-31',
-                  'aria-describedby':
-                    !isStart && invalidEnd ? `${fieldId}-error` : undefined,
                 },
               }}
             />
@@ -120,6 +132,14 @@ export default function DateRangeCalendar({
         >
           {t('reservationCreate.invalidDeparture')}
         </Typography>
+      )}
+      {editable && (
+        <ReservationDateSummary
+          startDate={pastStart ? '' : startDate}
+          endDate={endDate}
+          today={today}
+          announce
+        />
       )}
       <Calendar
         mode="range"

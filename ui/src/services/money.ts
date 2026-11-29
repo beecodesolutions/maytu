@@ -2,7 +2,7 @@ export function formatMoney(
   amountMinor: number,
   currency: string,
   locale = 'es-CL',
-  options: { hideCurrency?: boolean } = {},
+  options: { hideCurrency?: boolean; currencyDisplay?: 'code' } = {},
 ): string {
   if (!Number.isSafeInteger(amountMinor)) return '—'
   const formatter = new Intl.NumberFormat(locale, {
@@ -15,6 +15,7 @@ export function formatMoney(
   const amountFormatter = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
+    currencyDisplay: options.currencyDisplay,
     minimumFractionDigits: whole ? 0 : decimals,
     maximumFractionDigits: decimals,
   })

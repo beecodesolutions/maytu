@@ -37,6 +37,7 @@ import {
   todayInTimezone,
 } from '@camping/contracts'
 import DateRangeCalendar from './components/DateRangeCalendar'
+import ReservationDateSummary from './components/ReservationDateSummary'
 import CountrySelect from './checkIn/CountrySelect'
 import ReservationReview from './ReservationReview'
 import { departureForNights, reservationNights } from './reservations/dates'
@@ -437,6 +438,11 @@ export default function ReservationCreateDialog({
             )}
             {step === 1 && offers && (
               <Stack {...uiProps.stackForm}>
+                <ReservationDateSummary
+                  startDate={checkInDate}
+                  endDate={checkOutDate}
+                  today={todayInTimezone(profile.timezone)}
+                />
                 <Box sx={uiStyles.reservationOfferFilters}>
                   <TextField
                     select
@@ -719,9 +725,13 @@ export default function ReservationCreateDialog({
                 <Box hidden={step !== 3}>
                   <Stack {...uiProps.stackForm}>
                     <Typography>
-                      {accommodationTitle ?? quote?.accommodationName} ·{' '}
-                      {checkInDate} → {checkOutDate}
+                      {accommodationTitle ?? quote?.accommodationName}
                     </Typography>
+                    <ReservationDateSummary
+                      startDate={checkInDate}
+                      endDate={checkOutDate}
+                      today={todayInTimezone(profile.timezone)}
+                    />
                     <TextField
                       label={t('checkIn.responsibleName')}
                       required

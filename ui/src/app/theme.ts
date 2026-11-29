@@ -16,13 +16,15 @@ declare module '@mui/material/styles' {
   }
   interface Palette {
     navigation: { main: string; contrastText: string; selected: string }
-    accent: { main: string; light: string }
-    selection: { main: string }
+    accent: { main: string }
+    selection: { main: string; onNavigation: string }
+    controlOutline: string
   }
   interface PaletteOptions {
     navigation?: { main: string; contrastText: string; selected: string }
-    accent?: { main: string; light: string }
-    selection?: { main: string }
+    accent?: { main: string }
+    selection?: { main: string; onNavigation: string }
+    controlOutline?: string
   }
 }
 
@@ -51,11 +53,12 @@ export const lightTheme = createTheme({
       contrastText: '#F5E7D0',
       selected: '#FFFFFF1F',
     },
-    accent: { main: '#963D5A', light: '#DDA5B6' },
-    selection: { main: '#35644B' },
+    accent: { main: '#963D5A' },
+    selection: { main: '#35644B', onNavigation: '#A9C3AC' },
     background: { default: '#F6F1E8', paper: '#FFFDFA' },
     text: { primary: '#253C30', secondary: '#626D64', disabled: '#75796F' },
     divider: '#DFDACE',
+    controlOutline: '#798276',
     success: { main: '#35644B', light: '#4C7559', dark: '#244C3A' },
     warning: { main: '#806038', light: '#96703D', dark: '#674A28' },
     error: { main: '#B13D32', light: '#B13D32', dark: '#8F3028' },
@@ -93,7 +96,23 @@ export const lightTheme = createTheme({
     MuiCard: { styleOverrides: { root: { borderRadius: 10 } } },
     MuiTextField: { defaultProps: { size: 'small', variant: 'outlined' } },
     MuiFormControl: { defaultProps: { size: 'small' } },
-    MuiOutlinedInput: { styleOverrides: { root: { minHeight: 44 } } },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          minHeight: 44,
+          '&:not(.Mui-disabled, .Mui-error, .Mui-focused) .MuiOutlinedInput-notchedOutline':
+            {
+              borderColor: theme.palette.controlOutline,
+            },
+          '@media (hover: hover)': {
+            '&:not(.Mui-disabled, .Mui-error, .Mui-focused):hover .MuiOutlinedInput-notchedOutline':
+              {
+                borderColor: theme.palette.text.primary,
+              },
+          },
+        }),
+      },
+    },
     MuiIconButton: {
       styleOverrides: { root: { minWidth: 44, minHeight: 44 } },
     },
@@ -170,11 +189,12 @@ export const darkTheme = createTheme({
       contrastText: '#253C30',
     },
     navigation: lightTheme.palette.navigation,
-    accent: { ...lightTheme.palette.accent, main: '#E86684' },
-    selection: { main: '#A9C3AC' },
+    accent: { main: '#E86684' },
+    selection: { ...lightTheme.palette.selection, main: '#A9C3AC' },
     background: { default: '#211E1A', paper: '#2C2823' },
     text: { primary: '#F3EDE3', secondary: '#C4BBAE', disabled: '#9D9589' },
     divider: '#51493F',
+    controlOutline: alpha('#FFFFFF', 0.23),
     success: { main: '#A9C3AC', light: '#A9C3AC', dark: '#7FA98C' },
     warning: { main: '#DDB575', light: '#DDB575', dark: '#BE9658' },
     error: { main: '#F39B90', light: '#F39B90', dark: '#D97E74' },
