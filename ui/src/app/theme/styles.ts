@@ -16,9 +16,9 @@ export const formGridStyles = {
 
 function availabilityMarker(tone: Exclude<AvailabilityTone, 'unlimited'>) {
   const backgroundImage = {
-    free: 'linear-gradient(currentColor, currentColor)',
+    free: 'none',
     partial: 'linear-gradient(to right, currentColor 50%, transparent 50%)',
-    none: 'none',
+    none: 'linear-gradient(currentColor, currentColor)',
   }[tone]
 
   return {
