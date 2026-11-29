@@ -29,7 +29,7 @@ import AccommodationIdentity from './AccommodationIdentity'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
 import { todayInTimezone } from './checkIn/schema'
 import { relativeDay } from './services/relativeDay'
-import { formatMoneyColumns } from './services/money'
+import { formatMoney } from './services/money'
 
 export type StayAction = 'detail' | 'payment' | 'close' | 'extras'
 export type StaySelection = { id: string; action: StayAction }
@@ -93,30 +93,10 @@ export default function StayList({
             },
           })
           const balance = stay.account.balanceMinor
-          const hasBalance = !stay.closure || balance !== 0
+          const hasBalance = balance !== 0
           const balanceLabel = t(
-            balance < 0
-              ? 'stay.balanceCredit'
-              : balance > 0
-                ? 'stay.balanceDue'
-                : 'stay.balance',
+            balance < 0 ? 'stay.balanceCredit' : 'stay.balanceDue',
           )
-          const money = (amount: number) => {
-            const { integer, fraction, suffix } = formatMoneyColumns(
-              amount,
-              stay.currency,
-              i18n.language,
-            )
-            return (
-              <span>
-                <span>{integer}</span>
-                <Box component="span" sx={uiStyles.stayListFraction}>
-                  {fraction}
-                </Box>
-                {suffix}
-              </span>
-            )
-          }
           return (
             <ListItem
               key={stay.id}
@@ -161,7 +141,13 @@ export default function StayList({
                     </Typography>
                     {stay.closure && (
                       <Typography variant="body2">
-                        {t('stay.total')}: {money(stay.closure.totalMinor)}
+                        {t('stay.total')}:{' '}
+                        {formatMoney(
+                          stay.closure.totalMinor,
+                          stay.currency,
+                          i18n.language,
+                          { currencyDisplay: 'code' },
+                        )}
                       </Typography>
                     )}
                     {hasBalance && (
@@ -172,14 +158,20 @@ export default function StayList({
                         <Box component="span" sx={uiStyles.visuallyHidden}>
                           {balanceLabel}:{' '}
                         </Box>
-                        {balance !== 0 && (
-                          <LucideIcon
-                            icon={balance < 0 ? CircleMinus : CirclePlus}
-                            fontSize="inherit"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {money(Math.abs(balance))}
+                        <LucideIcon
+                          icon={balance < 0 ? CircleMinus : CirclePlus}
+                          fontSize="inherit"
+                          aria-hidden="true"
+                        />
+                        <span>{stay.currency}</span>{' '}
+                        <span>
+                          {formatMoney(
+                            Math.abs(balance),
+                            stay.currency,
+                            i18n.language,
+                            { hideCurrency: true },
+                          )}
+                        </span>
                       </Typography>
                     )}
                   </Stack>

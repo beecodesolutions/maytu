@@ -655,11 +655,6 @@ export const uiStyles = {
     overflowWrap: 'anywhere',
     fontVariantNumeric: 'tabular-nums',
   }),
-  stayListFraction: {
-    display: { md: 'inline-block' },
-    minWidth: { md: '5ch' },
-    textAlign: 'start',
-  } satisfies SxProps<Theme>,
   stayListActions: {
     flexDirection: 'row',
     minWidth: { md: 92 },
@@ -682,7 +677,10 @@ export const uiStyles = {
     border: 0,
   } satisfies SxProps<Theme>,
   stayListBalance: (balance: number): SxProps<Theme> => ({
-    display: 'inline-flex',
+    display: { xs: 'inline-flex', md: 'grid' },
+    gridTemplateColumns: '1em 2.5em minmax(0, 1fr)',
+    justifySelf: { md: 'stretch' },
+    textAlign: 'start',
     alignItems: 'center',
     gap: 0.5,
     '& svg': { flexShrink: 0 },
