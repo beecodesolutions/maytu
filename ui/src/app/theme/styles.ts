@@ -211,6 +211,7 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   availabilityDateCalendar: (theme: Theme) => ({
     ...dateRangeCalendar(theme),
+    '& .rdp-day_button': { paddingBottom: theme.spacing(0.75) },
     ...Object.fromEntries(
       (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => [
         `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
