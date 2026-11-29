@@ -2,6 +2,7 @@ import { uiProps, uiStyles, checkoutActionStyles } from './app/theme'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Box,
   IconButton,
   Tooltip,
   List,
@@ -16,6 +17,8 @@ import {
 } from '@mui/material'
 import {
   Banknote,
+  CircleMinus,
+  CirclePlus,
   EllipsisVertical,
   LogOut,
   ShoppingBasket,
@@ -90,6 +93,14 @@ export default function StayList({
             },
           })
           const balance = stay.account.balanceMinor
+          const hasBalance = !stay.closure || balance !== 0
+          const balanceLabel = t(
+            balance < 0
+              ? 'stay.balanceCredit'
+              : balance > 0
+                ? 'stay.balanceDue'
+                : 'stay.balance',
+          )
           const money = (amount: number) =>
             formatMoney(amount, stay.currency, i18n.language, {
               currencyDisplay: 'code',
@@ -101,58 +112,67 @@ export default function StayList({
               divider
               sx={uiStyles.stayListListItem}
             >
-              <ListItemButton
-                onClick={() => onSelect({ id: stay.id, action: 'detail' })}
-                sx={uiStyles.stayListListItemButton}
-              >
-                <ListItemText
-                  primary={stay.responsibleName}
-                  secondary={
-                    <AccommodationIdentity
-                      identity={identity}
-                      compactMobile
-                      meta={relativeDay(stay.arrivalDate, today, i18n.language)}
-                      people={stay.adults + stay.children + stay.infants}
-                    />
-                  }
-                  slotProps={{
-                    primary: {
-                      sx: uiStyles.strongWrappedText,
-                    },
-                    secondary: {
-                      component: 'div',
-                      sx: uiStyles.wrappedText,
-                    },
-                  }}
-                />
-                <Stack sx={uiStyles.stayListAmounts}>
-                  <Typography variant="body2" color="text.secondary">
-                    {stay.extras.length > 0
-                      ? t('stay.extrasCount', { count: stay.extras.length })
-                      : t('stay.noExtrasLabel')}
-                  </Typography>
-                  {stay.closure && (
-                    <Typography variant="body2">
-                      {t('stay.total')}: {money(stay.closure.totalMinor)}
+              <Tooltip title={hasBalance ? balanceLabel : ''} describeChild>
+                <ListItemButton
+                  onClick={() => onSelect({ id: stay.id, action: 'detail' })}
+                  sx={uiStyles.stayListListItemButton}
+                >
+                  <ListItemText
+                    primary={stay.responsibleName}
+                    secondary={
+                      <AccommodationIdentity
+                        identity={identity}
+                        compactMobile
+                        meta={relativeDay(
+                          stay.arrivalDate,
+                          today,
+                          i18n.language,
+                        )}
+                        people={stay.adults + stay.children + stay.infants}
+                      />
+                    }
+                    slotProps={{
+                      primary: {
+                        sx: uiStyles.strongWrappedText,
+                      },
+                      secondary: {
+                        component: 'div',
+                        sx: uiStyles.wrappedText,
+                      },
+                    }}
+                  />
+                  <Stack sx={uiStyles.stayListAmounts}>
+                    <Typography variant="body2" color="text.secondary">
+                      {stay.extras.length > 0
+                        ? t('stay.extrasCount', { count: stay.extras.length })
+                        : t('stay.noExtrasLabel')}
                     </Typography>
-                  )}
-                  {(!stay.closure || balance !== 0) && (
-                    <Typography
-                      variant="body2"
-                      sx={uiStyles.stayListBalance(balance)}
-                    >
-                      {t(
-                        balance < 0
-                          ? 'stay.balanceCredit'
-                          : balance > 0
-                            ? 'stay.balanceDue'
-                            : 'stay.balance',
-                      )}
-                      : {money(Math.abs(balance))}
-                    </Typography>
-                  )}
-                </Stack>
-              </ListItemButton>
+                    {stay.closure && (
+                      <Typography variant="body2">
+                        {t('stay.total')}: {money(stay.closure.totalMinor)}
+                      </Typography>
+                    )}
+                    {hasBalance && (
+                      <Typography
+                        variant="body2"
+                        sx={uiStyles.stayListBalance(balance)}
+                      >
+                        <Box component="span" sx={uiStyles.visuallyHidden}>
+                          {balanceLabel}:{' '}
+                        </Box>
+                        {balance !== 0 && (
+                          <LucideIcon
+                            icon={balance < 0 ? CircleMinus : CirclePlus}
+                            fontSize="inherit"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {money(Math.abs(balance))}
+                      </Typography>
+                    )}
+                  </Stack>
+                </ListItemButton>
+              </Tooltip>
               <Stack sx={uiStyles.stayListActions}>
                 {(!stay.closure || stay.account.balanceMinor > 0) && (
                   <Tooltip title={t('stay.moreActions')}>

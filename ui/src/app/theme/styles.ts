@@ -660,7 +660,22 @@ export const uiStyles = {
   desktopBlock: {
     display: { xs: 'none', sm: 'block' },
   } satisfies SxProps<Theme>,
+  visuallyHidden: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    p: 0,
+    m: '-1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+    border: 0,
+  } satisfies SxProps<Theme>,
   stayListBalance: (balance: number): SxProps<Theme> => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 0.5,
+    '& svg': { flexShrink: 0 },
     fontWeight: 700,
     color:
       balance < 0
