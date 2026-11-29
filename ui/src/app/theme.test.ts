@@ -82,3 +82,18 @@ it.each([lightTheme, darkTheme])(
     ).toBeGreaterThanOrEqual(4.5)
   },
 )
+
+it('keeps light input outlines and green focus above 3:1 on both form surfaces', () => {
+  const { palette } = lightTheme
+  for (const background of [
+    palette.background.default,
+    palette.background.paper,
+  ]) {
+    expect(
+      getContrastRatio(palette.controlOutline, background),
+    ).toBeGreaterThanOrEqual(3)
+    expect(
+      getContrastRatio(palette.primary.main, background),
+    ).toBeGreaterThanOrEqual(3)
+  }
+})

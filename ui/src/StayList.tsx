@@ -101,6 +101,11 @@ export default function StayList({
               unknownUnit: t('home.unknownUnit'),
             },
           })
+          const balance = stay.account.balanceMinor
+          const money = (amount: number) =>
+            formatMoney(amount, stay.currency, i18n.language, {
+              currencyDisplay: 'code',
+            })
           return (
             <ListItem
               key={stay.id}
@@ -132,54 +137,35 @@ export default function StayList({
                     },
                   }}
                 />
-                {stay.closure && (
-                  <Typography variant="body2" sx={uiStyles.stayListTypography2}>
-                    {formatMoney(
-                      stay.closure.totalMinor,
-                      stay.currency,
-                      i18n.language,
-                    )}
-                  </Typography>
-                )}
-              </ListItemButton>
-              <Stack sx={uiStyles.stayListStack}>
-                <Stack
-                  {...uiProps.rowCompact}
-
-                  sx={uiStyles.stayListStack2}
-                >
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={uiStyles.desktopBlock}
-                  >
+                <Stack sx={uiStyles.stayListAmounts}>
+                  <Typography variant="body2" color="text.secondary">
                     {stay.extras.length > 0
                       ? t('stay.extrasCount', { count: stay.extras.length })
                       : t('stay.noExtrasLabel')}
                   </Typography>
-                </Stack>
-                {(!stay.closure || stay.account.balanceMinor > 0) && (
-                  <Stack
-                    {...uiProps.rowCompact}
-
-                    sx={uiStyles.stayListStack3}
-                  >
-                    <Typography
-                      variant="h6"
-                      component="span"
-                      aria-label={`${t(stay.account.balanceMinor < 0 ? 'stay.credit' : 'stay.balance')}: ${formatMoney(Math.abs(stay.account.balanceMinor), stay.currency, i18n.language)}`}
-                      sx={uiStyles.stayListTypography4(
-                        stay.account.balanceMinor,
-                      )}
-                    >
-                      {formatMoney(
-                        Math.abs(stay.account.balanceMinor),
-                        stay.currency,
-                        i18n.language,
-                      )}
+                  {stay.closure && (
+                    <Typography variant="body2">
+                      {t('stay.total')}: {money(stay.closure.totalMinor)}
                     </Typography>
-                  </Stack>
-                )}
+                  )}
+                  {(!stay.closure || balance !== 0) && (
+                    <Typography
+                      variant="body2"
+                      sx={uiStyles.stayListBalance(balance)}
+                    >
+                      {t(
+                        balance < 0
+                          ? 'stay.balanceCredit'
+                          : balance > 0
+                            ? 'stay.balanceDue'
+                            : 'stay.balance',
+                      )}
+                      : {money(Math.abs(balance))}
+                    </Typography>
+                  )}
+                </Stack>
+              </ListItemButton>
+              <Stack sx={uiStyles.stayListActions}>
                 {(!stay.closure || stay.account.balanceMinor > 0) && (
                   <Tooltip title={t('stay.moreActions')}>
                     <IconButton

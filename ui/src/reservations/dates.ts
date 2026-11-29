@@ -32,3 +32,31 @@ export function departureForNights(
   if (!Number.isFinite(departure) || departure > lastDeparture) return null
   return new Date(departure).toISOString().slice(0, 10)
 }
+
+export function reservationRangeDates(
+  checkInDate: string,
+  checkOutDate: string,
+  today: string,
+  locale: string,
+): string {
+  const year = today.slice(0, 4)
+  const showYear = [checkInDate, checkOutDate].some(
+    (date) => date.slice(0, 4) !== year,
+  )
+  const start = formatReservationDate(checkInDate, locale, showYear)
+  const end = formatReservationDate(checkOutDate, locale, showYear)
+  return `${start} → ${end}`
+}
+
+export function formatReservationDate(
+  date: string,
+  locale: string,
+  showYear: boolean,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: showYear ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T12:00:00Z`))
+}

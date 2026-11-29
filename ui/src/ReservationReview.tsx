@@ -1,14 +1,12 @@
 import type { AgeRanges } from '@camping/contracts'
+import ReservationDateSummary from './components/ReservationDateSummary'
 import { GuestCountSummary } from './components/GuestCountFields'
 import ReservationTariffBreakdown from './ReservationTariffBreakdown'
 import { uiProps, uiStyles } from './app/theme'
 import { Alert, Box, Divider, Stack, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import type { CreationQuote } from './reservations/creationState'
-import {
-  reservationGuestGroups,
-  reservationReviewDate,
-} from './reservations/review'
+import { reservationGuestGroups } from './reservations/review'
 import { formatMoney } from './services/money'
 
 type Props = {
@@ -31,8 +29,6 @@ export default function ReservationReview({
   const guests = reservationGuestGroups(quote.input)
   const money = (amount: number) =>
     formatMoney(amount, price.currency, i18n.language)
-  const date = (value: string) =>
-    reservationReviewDate(value, today, i18n.language)
   return (
     <Stack
       {...uiProps.stackSection}
@@ -46,30 +42,11 @@ export default function ReservationReview({
           </Typography>
         )}
       </Box>
-      <Box sx={uiStyles.dateRangeSummary}>
-        <Box>
-          <Typography variant="body2" color="text.secondary">
-            {t('reservationCreate.checkIn')}
-          </Typography>
-          <Typography sx={uiStyles.semiboldText}>
-            {date(quote.input.checkInDate)}
-          </Typography>
-        </Box>
-        <Box>
-          <Typography variant="body2" color="text.secondary">
-            {t('reservationCreate.checkOut')}
-          </Typography>
-          <Typography sx={uiStyles.semiboldText}>
-            {date(quote.input.checkOutDate)}
-          </Typography>
-        </Box>
-        <Box>
-          <Typography variant="body2" color="text.secondary">
-            {t('reservationCreate.nightsField')}
-          </Typography>
-          <Typography sx={uiStyles.semiboldText}>{price.nights}</Typography>
-        </Box>
-      </Box>
+      <ReservationDateSummary
+        startDate={quote.input.checkInDate}
+        endDate={quote.input.checkOutDate}
+        today={today}
+      />
       <GuestCountSummary
         counts={quote.input}
         ageRanges={price.basis === 'per_person' ? price.ageRanges : ageRanges}

@@ -85,6 +85,7 @@ it('renders editable dates with the permitted arrival and departure bounds', () 
     </ThemeProvider>,
   )
   const dateInputs = [...markup.matchAll(/<input\b[^>]*type="date"[^>]*>/g)]
+  expect(markup).toContain('31 oct → 2 nov · 2 noches')
   expect(dateInputs).toHaveLength(2)
   expect(dateInputs[0][0]).toContain('min="2026-10-30"')
   expect(dateInputs[0][0]).toContain('value="2026-10-31"')

@@ -42,13 +42,10 @@ it('shows nonzero guest counts, readable dates and one formatted total with no e
     'Ana',
     'Adultos (18+)',
     'Mascotas',
-    '30 de octubre',
-    '9 de noviembre',
-    'Noches',
+    '30 oct → 9 nov · 10 noches',
     'Total de la reserva',
   ])
     expect(markup).toContain(text)
-  expect(markup).toMatch(/Noches<\/p><p[^>]*>10<\/p>/)
   expect(markup).not.toContain('>Alojamiento<')
   expect(markup).toMatch(/Adultos \(18\+\)<\/p><div[^>]*><svg[^>]*>.*?<\/svg><p[^>]*>1<\/p>/)
   expect(markup).toMatch(/Mascotas<\/p><div[^>]*><svg[^>]*>.*?<\/svg><p[^>]*>2<\/p>/)

@@ -403,6 +403,8 @@ const es = {
     remaining: 'Pendiente',
     balance: 'Saldo',
     credit: 'Saldo a favor',
+    balanceDue: 'Por cobrar',
+    balanceCredit: 'A favor',
     asOfDate: 'Costo al',
     creditHelp: 'El saldo a favor debe consumirse antes de cerrar.',
     payments: 'Pagos',

@@ -1466,7 +1466,7 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
   return (
     <TabbedSection
       tabs={
-        <SectionTabs value={tab} aria-label={t('settings.title')}>
+        <SectionTabs fitOnMobile value={tab} aria-label={t('settings.title')}>
           <Tab
             value="general"
             href={settingsTabHref('general')}
