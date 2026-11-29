@@ -308,6 +308,54 @@ function DepartureRow({
   )
 }
 
+function DepartureSection({
+  title,
+  stays,
+  reservationsById,
+  typeNames,
+  typeModes,
+  unitNames,
+  onSelect,
+  overdue,
+}: {
+  title: string
+  stays: Stay[]
+  reservationsById: Map<string, ReservationResponse>
+  typeNames: Map<string, string>
+  typeModes: Map<string, string>
+  unitNames: Map<string, string>
+  onSelect: (selection: StaySelection) => void
+  overdue?: boolean
+}) {
+  return (
+    <Box component="details" open>
+      <TodaySectionHeading
+        title={title}
+        count={stays.length}
+        overdue={overdue}
+      />
+      <List disablePadding>
+        {stays.map((stay) => (
+          <DepartureRow
+            key={stay.id}
+            stay={stay}
+            typeNames={typeNames}
+            typeModes={typeModes}
+            unitNames={unitNames}
+            reservation={
+              stay.reservationId
+                ? reservationsById.get(stay.reservationId)
+                : undefined
+            }
+            onViewDetail={() => onSelect({ id: stay.id, action: 'detail' })}
+            onCheckOut={() => onSelect({ id: stay.id, action: 'close' })}
+          />
+        ))}
+      </List>
+    </Box>
+  )
+}
+
 export default function DashboardToday({
   profile,
   onSelect,
@@ -376,6 +424,15 @@ export default function DashboardToday({
     )
   if (!dashboard) return null
 
+  const emptySchedule =
+    dashboard.arrivals.length === 0 && departures.today.length === 0
+      ? 'home.noScheduledMovements'
+      : dashboard.arrivals.length === 0
+        ? 'home.noArrivals'
+        : departures.today.length === 0
+          ? 'home.noDepartures'
+          : null
+
   return (
     <Stack {...uiProps.stackSection}>
       <SectionCard
@@ -383,12 +440,24 @@ export default function DashboardToday({
         subtitle={`${formatDate(today, i18n.language)} · ${profile.timezone}`}
       >
         <Stack {...uiProps.stackSmall} divider={<Divider />}>
-          <Box component="details" open>
-            <TodaySectionHeading
-              title={t('home.expectedArrivals')}
-              count={dashboard.arrivals.length}
+          {departures.overdue.length > 0 && (
+            <DepartureSection
+              title={t('home.overdueDepartures')}
+              stays={departures.overdue}
+              reservationsById={reservationsById}
+              typeNames={typeNames}
+              typeModes={typeModes}
+              unitNames={unitNames}
+              onSelect={onSelect}
+              overdue
             />
-            {dashboard.arrivals.length ? (
+          )}
+          {dashboard.arrivals.length > 0 && (
+            <Box component="details" open>
+              <TodaySectionHeading
+                title={t('home.expectedArrivals')}
+                count={dashboard.arrivals.length}
+              />
               <List disablePadding>
                 {dashboard.arrivals.map((reservation) => (
                   <ReservationRow
@@ -406,76 +475,23 @@ export default function DashboardToday({
                   />
                 ))}
               </List>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {t('home.noArrivals')}
-              </Typography>
-            )}
-          </Box>
-          <Box component="details" open>
-            <TodaySectionHeading
-              title={t('home.expectedDepartures')}
-              count={departures.today.length}
-            />
-            {departures.today.length ? (
-              <List disablePadding>
-                {departures.today.map((stay) => (
-                  <DepartureRow
-                    key={stay.id}
-                    stay={stay}
-                    typeNames={typeNames}
-                    typeModes={typeModes}
-                    unitNames={unitNames}
-                    reservation={
-                      stay.reservationId
-                        ? reservationsById.get(stay.reservationId)
-                        : undefined
-                    }
-                    onViewDetail={() =>
-                      onSelect({ id: stay.id, action: 'detail' })
-                    }
-                    onCheckOut={() =>
-                      onSelect({ id: stay.id, action: 'close' })
-                    }
-                  />
-                ))}
-              </List>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {t('home.noDepartures')}
-              </Typography>
-            )}
-          </Box>
-          {departures.overdue.length > 0 && (
-            <Box component="details" open>
-              <TodaySectionHeading
-                title={t('home.overdueDepartures')}
-                count={departures.overdue.length}
-                overdue
-              />
-              <List disablePadding>
-                {departures.overdue.map((stay) => (
-                  <DepartureRow
-                    key={stay.id}
-                    stay={stay}
-                    typeNames={typeNames}
-                    typeModes={typeModes}
-                    unitNames={unitNames}
-                    reservation={
-                      stay.reservationId
-                        ? reservationsById.get(stay.reservationId)
-                        : undefined
-                    }
-                    onViewDetail={() =>
-                      onSelect({ id: stay.id, action: 'detail' })
-                    }
-                    onCheckOut={() =>
-                      onSelect({ id: stay.id, action: 'close' })
-                    }
-                  />
-                ))}
-              </List>
             </Box>
+          )}
+          {departures.today.length > 0 && (
+            <DepartureSection
+              title={t('home.expectedDepartures')}
+              stays={departures.today}
+              reservationsById={reservationsById}
+              typeNames={typeNames}
+              typeModes={typeModes}
+              unitNames={unitNames}
+              onSelect={onSelect}
+            />
+          )}
+          {emptySchedule && (
+            <Typography variant="body2" color="text.secondary">
+              {t(emptySchedule)}
+            </Typography>
           )}
         </Stack>
       </SectionCard>
@@ -503,11 +519,6 @@ export default function DashboardToday({
       >
         <StayList
           items={activeStays}
-          onRegisterCheckIn={
-            dashboard.stays.length === 0
-              ? () => openWorkspaceDialog({ kind: 'check-in' })
-              : undefined
-          }
           timezone={profile.timezone}
           onSelect={onSelect}
           typeNames={typeNames}

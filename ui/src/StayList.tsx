@@ -2,7 +2,6 @@ import { uiProps, uiStyles, checkoutActionStyles } from './app/theme'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Button,
   IconButton,
   Tooltip,
   List,
@@ -18,7 +17,6 @@ import {
 import {
   Banknote,
   EllipsisVertical,
-  LogIn,
   LogOut,
   ShoppingBasket,
 } from 'lucide-react'
@@ -35,7 +33,6 @@ export type StaySelection = { id: string; action: StayAction }
 
 type Props = {
   items: Stay[]
-  onRegisterCheckIn?: () => void
   timezone: string
   onSelect: (selection: StaySelection) => void
   typeNames?: Map<string, string>
@@ -46,7 +43,6 @@ type Props = {
 
 export default function StayList({
   items,
-  onRegisterCheckIn,
   timezone,
   onSelect,
   typeNames,
@@ -71,14 +67,6 @@ export default function StayList({
     return (
       <Stack {...uiProps.stackSmall} sx={uiStyles.panelPadding}>
         <Typography color="text.secondary">{t('home.noStays')}</Typography>
-        {onRegisterCheckIn && (
-          <Button
-            onClick={onRegisterCheckIn}
-            startIcon={<LucideIcon icon={LogIn} />}
-          >
-            {t('checkIn.register')}
-          </Button>
-        )}
       </Stack>
     )
   return (

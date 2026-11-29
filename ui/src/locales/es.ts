@@ -157,6 +157,7 @@ const es = {
     overdueDepartures: 'Salidas atrasadas',
     checkInAction: 'Check-in',
     checkOutAction: 'Check-out',
+    noScheduledMovements: 'No hay llegadas ni salidas previstas para hoy.',
     noArrivals: 'No hay llegadas esperadas.',
     noDepartures: 'No hay salidas para hoy.',
     activeStays: 'Estadías activas',

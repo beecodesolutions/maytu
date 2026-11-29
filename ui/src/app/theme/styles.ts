@@ -601,22 +601,29 @@ export const uiStyles = {
     right: { md: 0 },
     overflowY: { md: 'auto' },
   })) satisfies SxProps<Theme>,
-  workspaceContent: ((theme) => ({
-    maxWidth: { xs: 980, lg: 1680 },
-    mx: 'auto',
-    px: { xs: 2, sm: 3, lg: 5 },
-    pt: {
-      xs: 3,
-      md: 5,
+  workspaceContent:
+    (hasFloatingAction: boolean): SxProps<Theme> =>
+    (theme) => {
+      const bottomGap =
+        workspaceSpacing.contentBottomGap +
+        (hasFloatingAction
+          ? workspaceSpacing.floatingActionGap +
+            workspaceSpacing.floatingActionHeight
+          : 0)
+      return {
+        maxWidth: { xs: 980, lg: 1680 },
+        mx: 'auto',
+        px: { xs: 2, sm: 3, lg: 5 },
+        pt: {
+          xs: 3,
+          md: 5,
+        },
+        pb: {
+          xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + bottomGap)} + env(safe-area-inset-bottom))`,
+          md: bottomGap,
+        },
+      }
     },
-    pb: {
-      xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + workspaceSpacing.floatingActionGap + workspaceSpacing.floatingActionHeight + workspaceSpacing.contentBottomGap)} + env(safe-area-inset-bottom))`,
-      md:
-        workspaceSpacing.floatingActionHeight +
-        workspaceSpacing.floatingActionGap +
-        workspaceSpacing.contentBottomGap,
-    },
-  })) satisfies SxProps<Theme>,
   panelPadding: {
     p: { xs: 2, sm: 3 },
     borderRadius: 2,
