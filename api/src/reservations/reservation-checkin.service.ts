@@ -20,6 +20,7 @@ import { CampingEntity } from '../database/entities/camping.entity'
 import { PaymentEntity } from '../database/entities/payment.entity'
 import { ReservationEntity } from '../database/entities/reservation.entity'
 import { StayEntity } from '../database/entities/stay.entity'
+import { StayService } from '../stays/stay.service'
 import { withInventoryTransaction } from '../accommodations/inventory-transaction'
 import { assertUnitAvailable } from '../accommodations/accommodations.service'
 import {
@@ -135,7 +136,10 @@ function stateOfStay(stay: StayEntity): Record<string, unknown> {
 
 @Injectable()
 export class ReservationCheckInService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly stays: StayService,
+  ) {}
 
   async quote(
     context: AuthContext,
@@ -315,6 +319,21 @@ export class ReservationCheckInService {
           rowBefore,
           reservationAfter(saved, stay.id, stay),
         )
+        if (input.payment) {
+          stay.payments = payments
+          const balance = this.stays.account(
+            stay,
+            context.camping.timezone,
+          ).balanceMinor
+          await this.stays.recordCheckInPayment(
+            manager,
+            context,
+            stay,
+            input.payment,
+            balance,
+            saved,
+          )
+        }
         return reservationView(manager, context, saved)
       },
     )
@@ -487,6 +506,8 @@ export class ReservationCheckInService {
         'La estadía vinculada no tiene precio',
         'CHECKIN_STATE_INVALID',
       )
+    if (input.payment)
+      await this.stays.verifyCheckInPaymentReplay(manager, stay, input.payment)
     return reservationView(manager, context, reservation)
   }
 }

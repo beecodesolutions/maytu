@@ -40,6 +40,8 @@ import DateRangeCalendar from './components/DateRangeCalendar'
 import ReservationDateSummary from './components/ReservationDateSummary'
 import CountrySelect from './checkIn/CountrySelect'
 import ReservationReview from './ReservationReview'
+import OptionalPaymentFields from './components/OptionalPaymentFields'
+import { useOptionalPayment } from './components/useOptionalPayment'
 import { departureForNights, reservationNights } from './reservations/dates'
 import {
   useReservationSearchMutation,
@@ -103,6 +105,7 @@ export default function ReservationCreateDialog({
   const [typeFilter, setTypeFilter] = useState('')
   const [unitFilter, setUnitFilter] = useState('')
   const [accepted, setAccepted] = useState(false)
+  const payment = useOptionalPayment()
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState(false)
   const [searchOffers] = useReservationSearchMutation()
@@ -173,6 +176,10 @@ export default function ReservationCreateDialog({
   const inventoryError = typesQuery.isError || unitsQuery.isError
   const noInventory = !loading && !inventoryError && usableTypes.length === 0
   const quote = state.quote
+  const paymentInput = payment.input(
+    quote?.priceSnapshot.totalMinor ?? 0,
+    todayInTimezone(profile.timezone),
+  )
   const reviewing = step === 2 || step === 3
   useEffect(() => {
     if (open) {
@@ -310,6 +317,7 @@ export default function ReservationCreateDialog({
       setTypeFilter('')
       setUnitFilter('')
       setAccepted(false)
+      payment.reset()
       onSuccess(result)
     } catch (error) {
       for (const name of reservationValidationFields(error))
@@ -331,12 +339,14 @@ export default function ReservationCreateDialog({
 
   const saveValues = () =>
     handleSubmit(async (values) => {
-      if (!quote || !accepted || sending.current) return
+      if (!quote || !accepted || paymentInput === null || sending.current)
+        return
       const attempt = reservationCreateSchema.parse({
         ...quote.input,
         ...reservationContact(values),
         acceptedTotalMinor: quote.priceSnapshot.totalMinor,
         idempotencyKey: createUuid(),
+        ...(paymentInput ? { payment: paymentInput } : {}),
       })
       await saveAttempt(attempt)
     })()
@@ -831,18 +841,27 @@ export default function ReservationCreateDialog({
               </Stack>
             </Box>
             {step === 3 && quote && (
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={accepted}
-                    disabled={locked}
-                    onChange={(event) => setAccepted(event.target.checked)}
-                  />
-                }
-                label={t('reservationCreate.acceptAmount', {
-                  amount: money(quote.priceSnapshot.totalMinor),
-                })}
-              />
+              <Stack {...uiProps.stackStandard}>
+                <OptionalPaymentFields
+                  payment={payment}
+                  balance={quote.priceSnapshot.totalMinor}
+                  currency={quote.priceSnapshot.currency}
+                  moneyDecimals={quote.priceSnapshot.moneyDecimals}
+                  busy={locked || saving}
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={accepted}
+                      disabled={locked}
+                      onChange={(event) => setAccepted(event.target.checked)}
+                    />
+                  }
+                  label={t('reservationCreate.acceptAmount', {
+                    amount: money(quote.priceSnapshot.totalMinor),
+                  })}
+                />
+              </Stack>
             )}
           </Stack>
         </DialogContent>
@@ -866,7 +885,10 @@ export default function ReservationCreateDialog({
               searching ||
               (step === 0 && !nights) ||
               (step === 1 && !selected) ||
-              (step === 3 && !!quote && !accepted && !locked) ||
+              (step === 3 &&
+                !!quote &&
+                (!accepted || paymentInput === null) &&
+                !locked) ||
               saving ||
               invalidNights ||
               isSubmitting ||

@@ -15,3 +15,12 @@ export function groupStayDepartures<T extends DatedStay>(
   }
   return { today, overdue }
 }
+
+export function retainDepartingStay(stays: Stay[], departing?: Stay): Stay[] {
+  if (!departing || stays.some((stay) => stay.id === departing.id)) return stays
+  return [...stays, departing].sort(
+    (left, right) =>
+      right.createdAt.localeCompare(left.createdAt) ||
+      right.id.localeCompare(left.id),
+  )
+}

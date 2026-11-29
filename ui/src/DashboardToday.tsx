@@ -30,7 +30,10 @@ import {
   useLazyReservationsQuery,
   useLazyStaysQuery,
 } from './services/api'
-import { groupStayDepartures } from './services/stayDepartures'
+import {
+  groupStayDepartures,
+  retainDepartingStay,
+} from './services/stayDepartures'
 import { addDays, typeNameById } from './services/calendar'
 import AccommodationIdentity from './AccommodationIdentity'
 import {
@@ -57,6 +60,11 @@ type DashboardProps = {
   profile: CampingProfile
   onSelect: (selection: StaySelection) => void
   refreshKey?: number
+  highlightId?: string
+  departingStay?: Stay
+  closedIds: ReadonlySet<string>
+  confirmedArrivals: ReadonlySet<string>
+  onCheckInSuccess: (reservation: ReservationResponse) => void
 }
 type DashboardState = {
   arrivals: ReservationResponse[]
@@ -360,6 +368,11 @@ export default function DashboardToday({
   profile,
   onSelect,
   refreshKey = 0,
+  highlightId,
+  departingStay,
+  closedIds,
+  confirmedArrivals,
+  onCheckInSuccess,
 }: DashboardProps) {
   const { t, i18n } = useTranslation()
   const query = useTodayData(profile, refreshKey)
@@ -367,9 +380,18 @@ export default function DashboardToday({
   const activeFilter = useAppSelector(selectAccommodationFilter)
   const dialog = useWorkspaceDialog()
   const dashboard = query.status === 'ready' ? query.data : null
+  const arrivals =
+    dashboard?.arrivals.filter(
+      (reservation) => !confirmedArrivals.has(reservation.id),
+    ) ?? []
+  const departingId = departingStay?.id
+  const openStays = retainDepartingStay(
+    dashboard?.stays ?? [],
+    departingStay,
+  ).filter((stay) => stay.id === departingId || !closedIds.has(stay.id))
   const checkInReservation =
     dialog?.kind === 'reservation-check-in'
-      ? dashboard?.arrivals.find((reservation) => reservation.id === dialog.id)
+      ? arrivals.find((reservation) => reservation.id === dialog.id)
       : null
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
@@ -390,7 +412,7 @@ export default function DashboardToday({
     () => indexReservationsById(dashboard?.checkedInReservations ?? []),
     [dashboard?.checkedInReservations],
   )
-  const activeStays = (dashboard?.stays ?? []).filter((stay) => {
+  const activeStays = openStays.filter((stay) => {
     if (activeFilter === 'total') return true
     const reservation = stay.reservationId
       ? reservationsById.get(stay.reservationId)
@@ -409,7 +431,10 @@ export default function DashboardToday({
     return identity.kind === activeFilter
   })
   const today = todayInTimezone(profile.timezone)
-  const departures = groupStayDepartures(dashboard?.stays ?? [], today)
+  const departures = groupStayDepartures(
+    openStays.filter((stay) => !closedIds.has(stay.id)),
+    today,
+  )
 
   if (query.status === 'loading')
     return <Typography color="text.secondary">{t('home.loading')}</Typography>
@@ -425,9 +450,9 @@ export default function DashboardToday({
   if (!dashboard) return null
 
   const emptySchedule =
-    dashboard.arrivals.length === 0 && departures.today.length === 0
+    arrivals.length === 0 && departures.today.length === 0
       ? 'home.noScheduledMovements'
-      : dashboard.arrivals.length === 0
+      : arrivals.length === 0
         ? 'home.noArrivals'
         : departures.today.length === 0
           ? 'home.noDepartures'
@@ -452,14 +477,14 @@ export default function DashboardToday({
               overdue
             />
           )}
-          {dashboard.arrivals.length > 0 && (
+          {arrivals.length > 0 && (
             <Box component="details" open>
               <TodaySectionHeading
                 title={t('home.expectedArrivals')}
-                count={dashboard.arrivals.length}
+                count={arrivals.length}
               />
               <List disablePadding>
-                {dashboard.arrivals.map((reservation) => (
+                {arrivals.map((reservation) => (
                   <ReservationRow
                     key={reservation.id}
                     reservation={reservation}
@@ -500,9 +525,9 @@ export default function DashboardToday({
           reservation={checkInReservation}
           timezone={profile.timezone}
           onClose={() => closeWorkspaceDialog()}
-          onSuccess={() => {
+          onSuccess={(reservation) => {
             closeWorkspaceDialog()
-            query.retry()
+            onCheckInSuccess(reservation)
           }}
         />
       )}
@@ -519,6 +544,8 @@ export default function DashboardToday({
       >
         <StayList
           items={activeStays}
+          highlightId={highlightId}
+          departingId={departingId}
           timezone={profile.timezone}
           onSelect={onSelect}
           typeNames={typeNames}

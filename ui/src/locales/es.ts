@@ -392,10 +392,11 @@ const es = {
     addExtraAction: 'Agregar extra',
     moreActions: 'Más acciones',
     extraError: 'No pudimos guardar el extra.',
-    closeTitle: 'Cerrar alojamiento',
+    closeTitle: 'Registrar salida',
     closedSummary: 'Cierre registrado',
     closedAt: 'Cerrado el',
     departureDate: 'Fecha de salida',
+    departureDateInvalid: 'Elige una fecha entre el ingreso y hoy.',
     previewTotal: 'Previsualizar total',
     nights: 'Noches',
     accommodation: 'Alojamiento',
@@ -405,6 +406,7 @@ const es = {
     totalCalculated: 'Total calculado; los pagos se registran por separado.',
     account: 'Cuenta',
     paid: 'Pagado',
+    paidAmount: 'Pagado {{amount}}',
     remaining: 'Pendiente',
     balance: 'Saldo',
     credit: 'Saldo a favor',
@@ -426,6 +428,11 @@ const es = {
     },
     recordPayment: 'Registrar pago',
     confirmPaymentClose: 'Registrar pago y cerrar',
+    checkoutSuccess: 'Salida registrada. Saldo final: {{amount}}.',
+    checkoutConflict:
+      'La estadía cambió. Revisa el saldo actualizado antes de confirmar.',
+    closing: 'Registrando salida…',
+    paymentHistory: 'Historial de pagos',
     closePaymentHelp:
       'Para cerrar, registra exactamente {{amount}} con el pago incluido.',
     closeBalanceRequired:
@@ -435,7 +442,7 @@ const es = {
     paymentValidation: 'Revisa monto, fecha, medio de pago y nota del pago.',
     paymentTooLarge:
       'El pago no puede superar el saldo pendiente de este alojamiento.',
-    confirmClose: 'Confirmar cierre',
+    confirmClose: 'Confirmar salida',
     versionConflict:
       'El alojamiento cambió. Vuelve a previsualizar el total antes de confirmar.',
     quoteError: 'No pudimos calcular el total.',
@@ -481,7 +488,7 @@ const es = {
     reservationSaveError:
       'No pudimos registrar el check-in de la reserva. Intenta de nuevo.',
     saving: 'Registrando…',
-    success: 'Ingreso de {{name}} registrado.',
+    success: 'Ingreso registrado · {{name}}',
     saveError:
       'No pudimos registrar el ingreso. Tus datos siguen aquí; intenta de nuevo.',
   },

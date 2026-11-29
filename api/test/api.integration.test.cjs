@@ -270,6 +270,37 @@ test('PostgreSQL API integration', async (t) => {
       name: 'Owner A',
     })
 
+    const tokenHash = createHash('sha256')
+      .update(cookieA.split('=')[1])
+      .digest('hex')
+    const remainingDays = async () => {
+      const [row] = await setupDataSource.query(
+        `SELECT EXTRACT(EPOCH FROM (expires_at - CURRENT_TIMESTAMP)) / 86400 AS days
+          FROM camping_private.sessions WHERE token_hash = $1`,
+        [tokenHash],
+      )
+      return Number(row.days)
+    }
+    assert.ok((await remainingDays()) > 29)
+    await setupDataSource.query(
+      `UPDATE camping_private.sessions SET expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours'
+        WHERE token_hash = $1`,
+      [tokenHash],
+    )
+    const renewed = await request('/api/camping', { cookie: cookieA })
+    assert.equal(renewed.response.status, 200)
+    assert.match(
+      renewed.response.headers.get('set-cookie'),
+      /Max-Age=2592000;.*HttpOnly/,
+    )
+    assert.ok((await remainingDays()) > 29)
+    assert.equal(
+      (
+        await request('/api/auth/session', { cookie: cookieA })
+      ).response.headers.get('set-cookie'),
+      null,
+    )
+
     const expiredToken = 'expired-integration-session'
     await setupDataSource.query(
       `INSERT INTO camping_private.sessions (id, token_hash, user_id, expires_at)
@@ -1499,6 +1530,59 @@ test('PostgreSQL API integration', async (t) => {
           [camping.id],
         )
       }
+    },
+  )
+
+  await t.test(
+    'direct check-in saves a partial payment atomically and replays the same request',
+    async () => {
+      const idempotencyKey = randomUUID()
+      const body = checkIn({
+        responsibleName: 'Direct check-in with payment',
+        arrivalDate: dateOffset(-1),
+        estimatedDeparture: dateOffset(2),
+        payment: {
+          amountMinor: 100,
+          method: 'transfer',
+          paidOn: dateOffset(-1),
+          idempotencyKey,
+        },
+      })
+      const create = (value) =>
+        request('/api/stays', {
+          cookie: cookieA,
+          method: 'POST',
+          origin: ORIGIN,
+          body: value,
+        })
+      const [first, retry] = await Promise.all([create(body), create(body)])
+      assert.equal(first.response.status, 201, JSON.stringify(first.value))
+      assert.equal(retry.response.status, 201, JSON.stringify(retry.value))
+      assert.equal(first.value.id, retry.value.id)
+      const stay = await request(`/api/stays/${first.value.id}`, {
+        cookie: cookieA,
+      })
+      assert.equal(stay.value.payments.length, 1)
+      assert.equal(stay.value.account.paidMinor, 100)
+
+      const rejected = await create({
+        ...body,
+        responsibleName: 'Invalid direct check-in payment',
+        payment: {
+          ...body.payment,
+          amountMinor: 900000,
+          idempotencyKey: randomUUID(),
+        },
+      })
+      assert.equal(
+        rejected.response.status,
+        409,
+        JSON.stringify(rejected.value),
+      )
+      const rolledBack = await setupDataSource.query(
+        "SELECT id FROM camping_private.stays WHERE responsible_name = 'Invalid direct check-in payment'",
+      )
+      assert.deepEqual(rolledBack, [])
     },
   )
 })

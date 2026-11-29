@@ -1,6 +1,6 @@
 import { uiProps, uiStyles } from './app/theme'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import type { AgeRanges } from '@camping/contracts'
+import { roundMoneyMinor, type CampingProfile } from '@camping/contracts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import {
@@ -20,6 +20,8 @@ import {
 } from '@mui/material'
 import GuestCountFields from './components/GuestCountFields'
 import CountrySelect from './checkIn/CountrySelect'
+import OptionalPaymentFields from './components/OptionalPaymentFields'
+import { useOptionalPayment } from './components/useOptionalPayment'
 import { useCreateStayMutation } from './services/api'
 import {
   checkInDefaults,
@@ -31,18 +33,18 @@ import {
 
 type CheckInDialogProps = {
   onClose: () => void
-  onSuccess: (name: string) => void
-  timezone?: string
-  ageRanges?: AgeRanges
+  onSuccess: (name: string, stayId: string) => void
+  profile: CampingProfile
 }
 
 export default function CheckInDialog({
   onClose,
   onSuccess,
-  timezone = 'America/Santiago',
-  ageRanges,
+  profile,
 }: CheckInDialogProps) {
   const { t } = useTranslation()
+  const { timezone, ageRanges, rates, currency, moneyDecimals } = profile
+  const payment = useOptionalPayment()
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
   const [createStay, { isError }] = useCreateStayMutation()
@@ -58,14 +60,47 @@ export default function CheckInDialog({
     defaultValues: checkInDefaults(timezone),
   })
   const hasVehicle = useWatch({ control, name: 'hasVehicle' })
-  const arrivalDate = useWatch({ control, name: 'arrivalDate' })
+  const [arrivalDate, estimatedDeparture, adults, children, infants] = useWatch(
+    {
+      control,
+      name: [
+        'arrivalDate',
+        'estimatedDeparture',
+        'adults',
+        'children',
+        'infants',
+      ],
+    },
+  )
+  const today = todayInTimezone(timezone)
+  const nights = Math.max(
+    1,
+    Math.round(
+      (Date.parse(estimatedDeparture || today) - Date.parse(arrivalDate)) /
+        86_400_000,
+    ),
+  )
+  const total =
+    nights *
+    (adults * rates.adults +
+      children * rates.children +
+      infants * rates.infants)
+  const balance =
+    Number.isSafeInteger(total) && total >= 0
+      ? roundMoneyMinor(total, currency, moneyDecimals)
+      : 0
+  const paymentInput = payment.input(balance, today)
   const errorText = (message: string | undefined) =>
     message ? t(message, { defaultValue: t('validation.invalid') }) : undefined
 
   const submit = handleSubmit(async (values) => {
     try {
-      await createStay(values).unwrap()
-      onSuccess(values.responsibleName)
+      if (paymentInput === null) return
+      const result = await createStay({
+        ...values,
+        ...(paymentInput ? { payment: paymentInput } : {}),
+      }).unwrap()
+      onSuccess(values.responsibleName, result.id)
     } catch {
       // The mutation error is shown below; entered values remain available to retry.
     }
@@ -308,6 +343,13 @@ export default function CheckInDialog({
                     slotProps={{ htmlInput: register('location') }}
                   />
                 </Stack>
+                <OptionalPaymentFields
+                  payment={payment}
+                  balance={balance}
+                  currency={currency}
+                  moneyDecimals={moneyDecimals}
+                  busy={isSubmitting}
+                />
               </Stack>
             </Box>
           </Stack>
@@ -316,7 +358,11 @@ export default function CheckInDialog({
           <Button onClick={onClose} disabled={isSubmitting}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" variant="contained" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={isSubmitting || paymentInput === null}
+          >
             {t(isSubmitting ? 'checkIn.saving' : 'checkIn.submit')}
           </Button>
         </DialogActions>

@@ -77,7 +77,14 @@ const formColumn = {
   minHeight: 0,
 } satisfies SxProps<Theme>
 
+export const stayConfirmationDuration = 200
+
 export const uiStyles = {
+  checkoutBalance: (theme: Theme) => ({
+    backgroundColor: theme.palette.action.hover,
+    padding: theme.spacing(2),
+    borderRadius: 2,
+  }),
   sectionCard: (height?: CSSProperties['height']): SxProps<Theme> => ({
     p: { xs: 2, sm: 3 },
     borderRadius: 2,
@@ -628,11 +635,36 @@ export const uiStyles = {
     p: { xs: 2, sm: 3 },
     borderRadius: 2,
   } satisfies SxProps<Theme>,
-  stayListListItem: {
-    '&:last-child': { borderBottom: 0 },
-    alignItems: { xs: 'flex-start', md: 'center' },
-    gap: 1,
-  } satisfies SxProps<Theme>,
+  stayListListItem:
+    (highlighted: boolean, departing: boolean): SxProps<Theme> =>
+    (theme) => ({
+      '&:last-child': { borderBottom: 0 },
+      alignItems: { xs: 'flex-start', md: 'center' },
+      gap: 1,
+      ...(departing
+        ? {
+            pointerEvents: 'none',
+            '@keyframes stayDeparture': {
+              to: { opacity: 0, transform: 'translateY(-4px)' },
+            },
+            '@media (prefers-reduced-motion: no-preference)': {
+              animation: `stayDeparture ${stayConfirmationDuration}ms ease-out forwards`,
+            },
+          }
+        : highlighted
+          ? {
+              '@keyframes stayArrivalHighlight': {
+                from: {
+                  backgroundColor: alpha(theme.palette.success.main, 0.24),
+                },
+                to: { backgroundColor: 'transparent' },
+              },
+              '@media (prefers-reduced-motion: no-preference)': {
+                animation: `stayArrivalHighlight ${stayConfirmationDuration}ms ease-out`,
+              },
+            }
+          : {}),
+    }),
   stayListListItemButton: {
     minWidth: 0,
     flex: 1,

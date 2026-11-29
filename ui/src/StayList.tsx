@@ -31,11 +31,13 @@ import { todayInTimezone } from './checkIn/schema'
 import { relativeDay } from './services/relativeDay'
 import { formatMoney } from './services/money'
 
-export type StayAction = 'detail' | 'payment' | 'close' | 'extras'
+export type StayAction = 'detail' | 'payment' | 'close' | 'extras' | 'history'
 export type StaySelection = { id: string; action: StayAction }
 
 type Props = {
   items: Stay[]
+  highlightId?: string
+  departingId?: string
   timezone: string
   onSelect: (selection: StaySelection) => void
   typeNames?: Map<string, string>
@@ -46,6 +48,8 @@ type Props = {
 
 export default function StayList({
   items,
+  highlightId,
+  departingId,
   timezone,
   onSelect,
   typeNames,
@@ -102,7 +106,11 @@ export default function StayList({
               key={stay.id}
               disablePadding
               divider
-              sx={uiStyles.stayListListItem}
+              inert={stay.id === departingId}
+              sx={uiStyles.stayListListItem(
+                stay.id === highlightId,
+                stay.id === departingId,
+              )}
             >
               <Tooltip title={hasBalance ? balanceLabel : ''} describeChild>
                 <ListItemButton
