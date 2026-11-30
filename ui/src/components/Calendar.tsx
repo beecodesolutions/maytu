@@ -5,7 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from '../app/theme'
 import { dateFromIso, isoDate } from '../services/calendar'
 
+export type CalendarEventKind = 'reservation' | 'stay' | 'block' | 'mixed'
+
 export type CalendarDayStatus = {
+  eventKind?: CalendarEventKind
   tone?: 'free' | 'partial' | 'none' | 'unlimited'
   label?: string
 }
@@ -28,6 +31,7 @@ type SingleProps = CommonProps & {
   mode: 'single'
   month: string
   selectedDate?: string
+  label?: string
   days: Record<string, CalendarDayStatus>
   onMonthChange: (month: string) => void
   onChange: (date: string) => void
@@ -36,6 +40,7 @@ type SingleProps = CommonProps & {
 /** ISO calendar dates stay independent of the browser's timezone and picker library. */
 export default function Calendar(props: RangeProps | SingleProps) {
   const { t } = useTranslation()
+  const eventKinds = Object.entries(uiProps.calendarEventClasses)
   const common = {
     locale: es,
     timeZone: 'UTC',
@@ -44,13 +49,22 @@ export default function Calendar(props: RangeProps | SingleProps) {
     fixedWeeks: true,
     navLayout: 'around' as const,
     modifiers: {
+      ...Object.fromEntries(
+        eventKinds.map(([kind]) => [
+          kind,
+          (date: Date) => props.days?.[isoDate(date)]?.eventKind === kind,
+        ]),
+      ),
       free: (date: Date) => props.days?.[isoDate(date)]?.tone === 'free',
       partial: (date: Date) => props.days?.[isoDate(date)]?.tone === 'partial',
       none: (date: Date) => props.days?.[isoDate(date)]?.tone === 'none',
       unlimited: (date: Date) =>
         props.days?.[isoDate(date)]?.tone === 'unlimited',
     },
-    modifiersClassNames: uiProps.calendarStatusClasses,
+    modifiersClassNames: {
+      ...uiProps.calendarStatusClasses,
+      ...uiProps.calendarEventClasses,
+    },
     labels: props.days
       ? {
           labelDayButton: (date: Date, modifiers: Record<string, boolean>) => {
@@ -133,7 +147,7 @@ export default function Calendar(props: RangeProps | SingleProps) {
                 !props.days[isoDate(date)] ||
                 !isoDate(date).startsWith(props.month)
         }
-        aria-label={t('calendar.title')}
+        aria-label={props.label ?? t('calendar.title')}
       />
     </Box>
   )

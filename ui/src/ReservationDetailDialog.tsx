@@ -17,6 +17,7 @@ import {
 import type { CampingProfile, ReservationResponse } from '@camping/contracts'
 import { todayInTimezone } from '@camping/contracts'
 import {
+  CalendarDays,
   IdCard,
   Mail,
   NotebookPen,
@@ -27,6 +28,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
 import LucideIcon from './components/LucideIcon'
+import { openWorkspaceDialog } from './app/workspaceDialog'
+import { monthKey } from './services/calendar'
 import { countryFlag } from './services/countryFlag'
 import { formatMoney } from './services/money'
 import {
@@ -74,6 +77,7 @@ export default function ReservationDetailDialog({
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
   const reservation = query.currentData
+  const unitId = reservation?.unitId
   const document = reservation?.document?.trim()
   const country = reservation?.nationality
   const countryName = country
@@ -195,6 +199,24 @@ export default function ReservationDetailDialog({
                 },
               }}
             />
+            {unitId && (
+              <Box>
+                <Button
+                  variant="outlined"
+                  startIcon={<LucideIcon icon={CalendarDays} />}
+                  onClick={() =>
+                    openWorkspaceDialog({
+                      kind: 'unit-occupancy',
+                      unitId,
+                      date: reservation.checkInDate,
+                      month: monthKey(reservation.checkInDate),
+                    })
+                  }
+                >
+                  {t('unitOccupancy.title')}
+                </Button>
+              </Box>
+            )}
             <Divider />
             <Stack {...uiProps.stackSmall}>
               <Typography component="h3" variant="subtitle1">

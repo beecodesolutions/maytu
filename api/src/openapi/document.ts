@@ -19,6 +19,7 @@ import { openApiSchemas } from './schemas'
 import { AccommodationsController } from '../accommodations/accommodations.controller'
 import { AccommodationsService } from '../accommodations/accommodations.service'
 import { AvailabilityController } from '../accommodations/availability.controller'
+import { UnitOccupancyService } from '../accommodations/unit-occupancy.service'
 import { AvailabilityService } from '../accommodations/availability.service'
 import { ReservationController } from '../reservations/reservation.controller'
 import { ReservationPaymentsController } from '../reservations/reservation-payments.controller'
@@ -53,6 +54,7 @@ const documentationDataSource = {}
     ExtraService,
     AccommodationsService,
     AvailabilityService,
+    UnitOccupancyService,
     ReservationService,
     ReservationPaymentsService,
     ReservationCheckInService,

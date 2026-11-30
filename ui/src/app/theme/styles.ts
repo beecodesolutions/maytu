@@ -1,10 +1,18 @@
 import { dateRangeCalendar } from './calendar'
+import { uiProps } from './layout'
 import { typography } from './typography'
 import { alpha, type Theme } from '@mui/material/styles'
 import type { SxProps } from '@mui/material'
 import type { CSSProperties } from 'react'
 import { workspaceSpacing } from '../workspaceSpacing'
 import type { AvailabilityTone } from '../../services/calendar'
+
+const calendarEventMarkers = {
+  reservation: { color: 'info', width: 11, height: 4, borderRadius: '2px' },
+  stay: { color: 'success', width: 6, height: 6, borderRadius: '50%' },
+  block: { color: 'error', width: 6, height: 6, borderRadius: '1px' },
+  mixed: { color: 'warning', width: 6, height: 6, transform: 'rotate(45deg)' },
+} as const
 
 export const formGridStyles = {
   display: 'grid',
@@ -233,9 +241,76 @@ export const uiStyles = {
         },
       ]),
     ),
+    ...Object.fromEntries(
+      Object.entries(calendarEventMarkers).map(([kind, { color, ...shape }]) => [
+        `& .calendar-${kind}:not(.rdp-outside) .rdp-day_button`,
+        {
+          backgroundColor: alpha(theme.palette[color].main, 0.16),
+          '&::before': {
+            content: '""',
+            ...shape,
+            position: 'absolute',
+            insetInlineStart: '50%',
+            translate: '-50% 0',
+            bottom: 3,
+            backgroundColor: theme.palette[color].main,
+          },
+          '&:hover:not(:disabled)': {
+            backgroundColor: alpha(theme.palette[color].main, 0.26),
+          },
+        },
+      ]),
+    ),
     '& .rdp-day:not(.rdp-range_start):not(.rdp-range_end):not(.rdp-range_middle)':
       { padding: theme.spacing(0.25) },
   }),
+  unitOccupancyGrid: {
+    display: 'grid',
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr)',
+      md: 'minmax(0, 1fr) minmax(0, 1fr)',
+    },
+    alignItems: 'start',
+    gap: { xs: 3, md: 4 },
+  } satisfies SxProps<Theme>,
+  unitOccupancyToolbar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 1,
+    '& > .MuiButton-root': { flexShrink: 0 },
+    '& .MuiButton-root, & .MuiInputBase-root': { minHeight: 44 },
+  } satisfies SxProps<Theme>,
+  unitOccupancyLegend:
+    (kind: keyof typeof uiProps.calendarEventClasses): SxProps<Theme> =>
+    (theme) => {
+      const { color, ...shape } = calendarEventMarkers[kind]
+      return {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.75,
+        '&::before': {
+          content: '""',
+          ...shape,
+          flexShrink: 0,
+          backgroundColor: theme.palette[color].main,
+        },
+      }
+    },
+  unitOccupancyEventSummary: {
+    '& .MuiAccordionSummary-content': { minWidth: 0 },
+    '&.Mui-focusVisible': {
+      outline: '2px solid',
+      outlineColor: 'primary.main',
+      outlineOffset: -2,
+    },
+  } satisfies SxProps<Theme>,
+  unitOccupancyFacts: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 8rem), 1fr))',
+    gap: 1.5,
+    m: 0,
+    '& dd': { m: 0, overflowWrap: 'anywhere' },
+  } satisfies SxProps<Theme>,
   strongWrappedText: {
     fontWeight: 700,
     overflowWrap: 'anywhere',

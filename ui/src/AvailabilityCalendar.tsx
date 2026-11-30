@@ -15,6 +15,8 @@ import {
 } from '@mui/material'
 import Calendar, { type CalendarDayStatus } from './components/Calendar'
 import CalendarLegend from './components/CalendarLegend'
+import LucideIcon from './components/LucideIcon'
+import { CalendarDays } from 'lucide-react'
 import { openWorkspaceDialog } from './app/workspaceDialog'
 import AccommodationIdentity from './AccommodationIdentity'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
@@ -396,6 +398,14 @@ export default function AvailabilityCalendar({
             }}
           >
             {t('calendar.today')}
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<LucideIcon icon={CalendarDays} />}
+            onClick={() => openWorkspaceDialog({ kind: 'unit-occupancy' })}
+          >
+            {t('unitOccupancy.title')}
           </Button>
         </Box>
         {types.isLoading || availability.isLoading ? (
