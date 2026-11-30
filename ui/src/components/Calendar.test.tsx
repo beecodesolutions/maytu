@@ -31,8 +31,8 @@ it.each([lightTheme, darkTheme])(
     )
     for (const tone of ['free', 'partial', 'none', 'unlimited'])
       expect(markup).toContain(`calendar-${tone}`)
-    expect(markup).toContain('2026-10-29: 2 libres')
-    expect(markup).toContain('2026-10-31, Hoy: Sin límite')
+    expect(markup).toContain('jueves, 29 de octubre de 2026: 2 libres')
+    expect(markup).toContain('sábado, 31 de octubre de 2026, Hoy: Sin límite')
     expect(markup).toContain('Ir al mes anterior')
     expect(markup).toContain('Ir al mes siguiente')
     expect(markup).toContain('rdp-today')
@@ -42,11 +42,13 @@ it.each([lightTheme, darkTheme])(
     ].map((match) => match[0])
     expect(
       buttons.find((button) =>
-        button.includes('2026-10-28: Sin disponibilidad'),
+        button.includes('miércoles, 28 de octubre de 2026: Sin disponibilidad'),
       ),
     ).not.toContain('disabled')
     expect(
-      buttons.find((button) => button.includes('2026-10-27: Sin datos')),
+      buttons.find((button) =>
+        button.includes('martes, 27 de octubre de 2026: Sin datos'),
+      ),
     ).toContain('disabled')
   },
 )
@@ -74,11 +76,15 @@ it('adds occupancy context to ranges without preventing checkout on a full day a
   ].map((match) => match[0])
   expect(
     buttons.find((button) =>
-      button.includes('2026-10-28, Hoy: Sin disponibilidad'),
+      button.includes(
+        'miércoles, 28 de octubre de 2026, Hoy: Sin disponibilidad',
+      ),
     ),
   ).not.toContain('disabled')
   expect(
-    buttons.find((button) => button.includes('2026-10-27: Sin datos')),
+    buttons.find((button) =>
+      button.includes('martes, 27 de octubre de 2026: Sin datos'),
+    ),
   ).toContain('disabled')
 })
 

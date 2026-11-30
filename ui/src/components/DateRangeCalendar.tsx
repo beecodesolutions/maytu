@@ -3,10 +3,10 @@ import { Box, Stack, TextField, Typography } from '@mui/material'
 import Calendar, { type CalendarDayStatus } from './Calendar'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from '../app/theme'
-import { addDays, dateFromIso } from '../services/calendar'
+import { addDays } from '../services/calendar'
 import { z } from 'zod'
 import ReservationDateSummary from './ReservationDateSummary'
-import { formatReservationDate } from '../reservations/dates'
+import { formatCalendarDate } from '../services/dateFormatting'
 
 type Props = {
   startDate: string
@@ -55,17 +55,6 @@ export default function DateRangeCalendar({
       name === 'end' ? value : endDate,
     )
   }
-  const date = (value: string) =>
-    value
-      ? new Intl.DateTimeFormat(i18n.language, {
-          day: 'numeric',
-          month: 'long',
-          ...(value.slice(0, 4) !== today.slice(0, 4)
-            ? { year: 'numeric' }
-            : {}),
-          timeZone: 'UTC',
-        }).format(dateFromIso(value))
-      : t('dateRange.selectDate')
   return (
     <Stack {...uiProps.stackStandard}>
       <Box
@@ -80,11 +69,10 @@ export default function DateRangeCalendar({
           const value = isStart ? startDate : endDate
           const id = `${fieldId}-${name}`
           const displayDate = (isStart ? validStart : validEnd)
-            ? formatReservationDate(
-                value,
-                i18n.language,
-                value.slice(0, 4) !== today.slice(0, 4),
-              )
+            ? formatCalendarDate(value, i18n.language, {
+                style: editable ? 'compact' : 'long',
+                today,
+              })
             : undefined
           return editable ? (
             <TextField
@@ -117,7 +105,9 @@ export default function DateRangeCalendar({
               <Typography variant="subtitle2" color="primary.main">
                 {t(`dateRange.${name}`)}
               </Typography>
-              <Typography>{date(value)}</Typography>
+              <Typography>
+                {displayDate ?? t('dateRange.selectDate')}
+              </Typography>
             </Box>
           )
         })}

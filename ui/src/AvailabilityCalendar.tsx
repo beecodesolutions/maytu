@@ -41,6 +41,10 @@ import {
   typeNameById,
   type AvailabilitySummary,
 } from './services/calendar'
+import {
+  formatCalendarDate,
+  formatCalendarDateRange,
+} from './services/dateFormatting'
 
 type Props = { profile: CampingProfile; refreshKey?: number }
 const allTypes = 'all'
@@ -130,6 +134,7 @@ function TypeSummary({ type, summary }: TypeAvailability) {
 
 function DayDetail({
   date,
+  today,
   typeId,
   availability,
   availabilityPending,
@@ -138,6 +143,7 @@ function DayDetail({
   unitNames,
 }: {
   date: string
+  today: string
   typeId: string | undefined
   availability: TypeAvailability[]
   availabilityPending: boolean
@@ -186,10 +192,7 @@ function DayDetail({
   return (
     <SectionCard
       titleId="calendar-day-detail-title"
-      title={new Intl.DateTimeFormat(i18n.language, {
-        dateStyle: 'full',
-        timeZone: 'UTC',
-      }).format(new Date(`${date}T12:00:00Z`))}
+      title={formatCalendarDate(date, i18n.language, { style: 'full' })}
     >
       <Box sx={uiStyles.dayDetailBox}>
         {availabilityPending && (
@@ -275,7 +278,12 @@ function DayDetail({
                 }
               />
               <Typography variant="caption" color="text.secondary">
-                {reservation.checkInDate} → {reservation.checkOutDate}
+                {formatCalendarDateRange(
+                  reservation.checkInDate,
+                  reservation.checkOutDate,
+                  today,
+                  i18n.language,
+                )}
               </Typography>
             </ListItemButton>
           ))}
@@ -452,6 +460,7 @@ export default function AvailabilityCalendar({
         <DayDetail
           key={`${visibleDate}:${activeTypeId ?? allTypes}:${refreshKey}`}
           date={visibleDate}
+          today={today}
           typeId={activeTypeId}
           availability={
             availabilityByDate.find(({ date }) => date === visibleDate)

@@ -38,7 +38,11 @@ import {
   useAccommodationUnitsQuery,
   useUnitOccupancyQuery,
 } from './services/api'
-import { dateFromIso, monthKey, monthRange } from './services/calendar'
+import { monthKey, monthRange } from './services/calendar'
+import {
+  formatCalendarDate,
+  formatCalendarDateRange,
+} from './services/dateFormatting'
 import { formatMoney } from './services/money'
 import { occupiesDate } from './services/calendarEvents'
 
@@ -90,10 +94,7 @@ export default function UnitOccupancyDialog({
       : range.start
   const events = occupancy.currentData?.events ?? []
   const dayEvents = events.filter((event) => occupiesDate(event, date))
-  const dateLabel = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'full',
-    timeZone: 'UTC',
-  }).format(dateFromIso(date))
+  const dateLabel = formatCalendarDate(date, i18n.language, { style: 'full' })
   const unitLabel = (option: (typeof options)[number]) =>
     [option.name, typeNames.get(option.typeId)].filter(Boolean).join(' · ')
   const change = (patch: Partial<Selection>) =>
@@ -308,6 +309,7 @@ export default function UnitOccupancyDialog({
                           <OccupancyEvent
                             key={key}
                             event={event}
+                            today={today}
                             unit={unitLabel(unit)}
                             selection={
                               eventSelection?.key === key
@@ -338,11 +340,13 @@ export default function UnitOccupancyDialog({
 
 function OccupancyEvent({
   event,
+  today,
   unit,
   selection,
   onExpand,
 }: {
   event: UnitOccupancyEvent
+  today: string
   unit: string
   selection: EventSelection | null
   onExpand: (expanded: boolean) => void
@@ -354,11 +358,7 @@ function OccupancyEvent({
   useEffect(() => {
     if (selection?.focus) summaryRef.current?.focus()
   }, [selection])
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  })
-  const formatted = (value: string) => format.format(dateFromIso(value))
+  const formatted = (value: string) => formatCalendarDate(value, i18n.language)
   const title =
     event.kind === 'block' ? t('unitOccupancy.block') : event.responsibleName
   const category = t(`unitOccupancy.${event.kind}`)
@@ -407,11 +407,14 @@ function OccupancyEvent({
       ],
     ]
   }
-  const datesLabel = `${formatted(event.startDate)} – ${formatted(
+  const datesLabel = formatCalendarDateRange(
+    event.startDate,
     event.kind === 'stay'
       ? (event.actualDeparture ?? event.estimatedDeparture)
       : event.endDate,
-  )}`
+    today,
+    i18n.language,
+  )
 
   return (
     <Accordion

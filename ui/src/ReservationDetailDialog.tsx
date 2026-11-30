@@ -29,6 +29,7 @@ import { uiProps, uiStyles } from './app/theme'
 import LucideIcon from './components/LucideIcon'
 import { openWorkspaceDialog } from './app/workspaceDialog'
 import { monthKey } from './services/calendar'
+import { formatCalendarDate } from './services/dateFormatting'
 import { countryFlag } from './services/countryFlag'
 import { formatMoney } from './services/money'
 import {
@@ -118,10 +119,6 @@ export default function ReservationDetailDialog({
     reservation.checkInDate <= today &&
     today < reservation.checkOutDate &&
     !checkedInName
-  const formatPaymentDate = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  })
   const type = types.data?.find(
     (item) => item.id === reservation?.accommodationTypeId,
   )
@@ -230,7 +227,7 @@ export default function ReservationDetailDialog({
               {reservation.payments.map((payment) => (
                 <Stack key={payment.id} {...uiProps.stackSmall}>
                   <Typography variant="body2">
-                    {formatPaymentDate.format(new Date(payment.paidOn))} ·{' '}
+                    {formatCalendarDate(payment.paidOn, i18n.language)} ·{' '}
                     {t(`stay.paymentMethods.${payment.method}`)} ·{' '}
                     {money(
                       payment.amountMinor,

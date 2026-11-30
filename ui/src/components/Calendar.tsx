@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from '../app/theme'
 import { dateFromIso, isoDate } from '../services/calendar'
+import { formatCalendarDate } from '../services/dateFormatting'
 import { calendarWeekSegments } from '../services/calendarEvents'
 
 export type CalendarDayStatus = {
@@ -107,7 +108,7 @@ type SingleProps = CommonProps & {
 
 /** ISO calendar dates stay independent of the browser's timezone and picker library. */
 export default function Calendar(props: RangeProps | SingleProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const common = {
     locale: es,
     timeZone: 'UTC',
@@ -129,7 +130,12 @@ export default function Calendar(props: RangeProps | SingleProps) {
             const iso = isoDate(date)
             const status = props.days?.[iso]
             const label = status ? status.label : t('calendar.noData')
-            const day = modifiers.today ? `${iso}, ${t('calendar.today')}` : iso
+            const dateLabel = formatCalendarDate(iso, i18n.language, {
+              style: 'full',
+            })
+            const day = modifiers.today
+              ? `${dateLabel}, ${t('calendar.today')}`
+              : dateLabel
             return label ? `${day}: ${label}` : day
           },
         }
