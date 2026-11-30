@@ -2,6 +2,13 @@ import type { Stay } from '@camping/contracts'
 
 type DatedStay = Pick<Stay, 'closure' | 'estimatedDeparture'>
 
+export function checkoutDepartureDate(
+  stay: Pick<Stay, 'reservationId' | 'estimatedDeparture'> | undefined,
+  directDeparture: string,
+): string {
+  return stay?.reservationId ? stay.estimatedDeparture : directDeparture
+}
+
 export function groupStayDepartures<T extends DatedStay>(
   stays: readonly T[],
   date: string,

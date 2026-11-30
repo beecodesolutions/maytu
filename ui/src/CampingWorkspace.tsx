@@ -66,7 +66,10 @@ import type {
   ReservationResponse,
 } from '@camping/contracts'
 import { formatMoney } from './services/money'
-import { retainDepartingStay } from './services/stayDepartures'
+import {
+  checkoutDepartureDate,
+  retainDepartingStay,
+} from './services/stayDepartures'
 import {
   useAccommodationTypesQuery,
   useAccommodationUnitsQuery,
@@ -702,7 +705,7 @@ function StayDetail({
   const [description, setDescription] = useState('')
   const [unitPriceMinor, setUnitPriceMinor] = useState(0)
   const today = todayInTimezone(timezone)
-  const [departureDate, setDepartureDate] = useState(today)
+  const [selectedDeparture, setSelectedDeparture] = useState<string>()
   const [paymentAmountMinor, setPaymentAmountMinor] = useState<number | ''>('')
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentInput['method']>('cash')
@@ -711,11 +714,21 @@ function StayDetail({
   const [paymentKey, setPaymentKey] = useState(createUuid)
   const [error, setError] = useState('')
   const stay = stayQuery.data
+  const reservationId = stay?.reservationId
+  const departureDate = checkoutDepartureDate(stay, selectedDeparture ?? today)
   const editable = !!stay && !stay.closure
   const minDeparture = stay?.arrivalDate ?? ''
   const checkout = action === 'close'
   const invalidDeparture =
     !!departureDate && (departureDate < minDeparture || departureDate > today)
+  const missingAgreedDeparture = Boolean(reservationId && !departureDate)
+  const departureHelp = missingAgreedDeparture
+    ? t('stay.agreedDepartureMissing')
+    : reservationId && departureDate > today
+      ? t('stay.agreedDepartureFuture')
+      : invalidDeparture
+        ? t('stay.departureDateInvalid')
+        : undefined
   const quote = useQuoteQuery(
     { id, departureDate },
     {
@@ -850,23 +863,36 @@ function StayDetail({
     <Stack {...uiProps.stackStandard}>
       <TextField
         type="date"
-        label={t('stay.departureDate')}
+        label={t(
+          reservationId ? 'stay.agreedDepartureDate' : 'stay.departureDate',
+        )}
         value={departureDate}
-        error={invalidDeparture}
-        helperText={
-          invalidDeparture ? t('stay.departureDateInvalid') : undefined
-        }
+        error={invalidDeparture || missingAgreedDeparture}
+        helperText={departureHelp}
         disabled={closeState.isLoading}
         onChange={(event) => {
-          setDepartureDate(event.target.value)
+          setSelectedDeparture(event.target.value)
           setPaymentKey(createUuid())
           setError('')
         }}
         slotProps={{
+          input: { readOnly: Boolean(reservationId) },
           inputLabel: { shrink: true },
           htmlInput: { min: minDeparture, max: today },
         }}
       />
+      {reservationId && (invalidDeparture || missingAgreedDeparture) && (
+        <Button
+          onClick={() =>
+            openWorkspaceDialog({
+              kind: 'reservation-detail',
+              id: reservationId,
+            })
+          }
+        >
+          {t('reservationCreate.detailTitle')}
+        </Button>
+      )}
       {quote.isError ? (
         <Alert
           severity="error"

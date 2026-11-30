@@ -396,6 +396,10 @@ const es = {
     closedSummary: 'Cierre registrado',
     closedAt: 'Cerrado el',
     departureDate: 'Fecha de salida',
+    agreedDepartureDate: 'Fecha de salida acordada',
+    agreedDepartureFuture:
+      'La salida acordada todavía no ha llegado. Revisa la reserva si necesitas cerrar antes.',
+    agreedDepartureMissing: 'La reserva no tiene una fecha de salida acordada.',
     departureDateInvalid: 'Elige una fecha entre el ingreso y hoy.',
     previewTotal: 'Previsualizar total',
     nights: 'Noches',
