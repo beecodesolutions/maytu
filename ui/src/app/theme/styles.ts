@@ -194,7 +194,7 @@ export const uiStyles = {
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',
       md: 'minmax(0, 1.3fr) minmax(0, 1fr)',
-      lg: 'minmax(0, 0.9fr) minmax(0, 1.1fr)',
+      lg: 'minmax(0, 0.8fr) minmax(0, 1.2fr)',
     },
     gap: 3,
     alignItems: 'start',
@@ -1009,17 +1009,24 @@ export const uiStyles = {
     justifyContent: 'space-between',
     gap: 1,
   } satisfies SxProps<Theme>,
-  dayDetailBox: { mt: 1.5 } satisfies SxProps<Theme>,
+  dayDetailBox: { mt: 1.5, containerType: 'inline-size' } satisfies SxProps<Theme>,
   bottomGap: { mb: 2 } satisfies SxProps<Theme>,
-  dayDetailTypes: (showAll: boolean): SxProps<Theme> => ({
-    display: 'grid',
-    gridTemplateColumns: {
-      xs: 'minmax(0, 1fr)',
-      xl: showAll ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
-    },
-    gap: 2,
-    mb: 2,
-  }),
+  dayDetailTypes:
+    (showAll: boolean): SxProps<Theme> =>
+    (theme) => ({
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      ...(showAll && {
+        [theme.breakpoints.up('lg')]: {
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          '@container (min-width: 40rem)': {
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          },
+        },
+      }),
+      gap: 2,
+      mb: 2,
+    }),
   dayDetailFilteredType: {
     alignItems: 'center',
     flexWrap: 'wrap',
