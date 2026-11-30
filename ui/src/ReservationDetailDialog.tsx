@@ -17,7 +17,6 @@ import {
 import type { CampingProfile, ReservationResponse } from '@camping/contracts'
 import { todayInTimezone } from '@camping/contracts'
 import {
-  CalendarDays,
   IdCard,
   Mail,
   NotebookPen,
@@ -39,6 +38,7 @@ import {
 } from './services/api'
 import ReservationReview from './ReservationReview'
 import ReservationCheckInDialog from './ReservationCheckInDialog'
+import { CalendarDays } from 'lucide-react'
 
 type Props = {
   id: string
