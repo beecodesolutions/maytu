@@ -17,7 +17,7 @@ import {
   useTheme,
 } from '@mui/material'
 import { ChevronDown } from 'lucide-react'
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   todayInTimezone,
   type CampingProfile,
@@ -31,20 +31,16 @@ import {
   openWorkspaceDialog,
   replaceWorkspaceDialog,
 } from './app/workspaceDialog'
-import Calendar, { type CalendarDayStatus } from './components/Calendar'
+import Calendar from './components/Calendar'
 import LucideIcon from './components/LucideIcon'
 import {
   useAccommodationTypesQuery,
   useAccommodationUnitsQuery,
   useUnitOccupancyQuery,
 } from './services/api'
-import {
-  dateFromIso,
-  monthKey,
-  monthRange,
-  type CalendarDay,
-} from './services/calendar'
+import { dateFromIso, monthKey, monthRange } from './services/calendar'
 import { formatMoney } from './services/money'
+import { occupiesDate } from './services/calendarEvents'
 
 type Selection = {
   kind: 'unit-occupancy'
@@ -53,38 +49,8 @@ type Selection = {
   date?: string
 }
 
-const eventKinds = ['reservation', 'stay', 'block', 'mixed'] as const
-
-function eventsOnDate(events: UnitOccupancyEvent[], date: string) {
-  return events.filter(
-    ({ startDate, endDate }) => startDate <= date && date < endDate,
-  )
-}
-
-function dayStatuses(
-  days: CalendarDay[],
-  events: UnitOccupancyEvent[],
-  t: ReturnType<typeof useTranslation>['t'],
-): Record<string, CalendarDayStatus> {
-  return Object.fromEntries(
-    days
-      .filter(({ inMonth }) => inMonth)
-      .map(({ date }) => {
-        const kinds = [
-          ...new Set(eventsOnDate(events, date).map(({ kind }) => kind)),
-        ]
-        if (kinds.length === 0)
-          return [date, { label: t('unitOccupancy.emptyDay') }]
-        return [
-          date,
-          {
-            eventKind: kinds.length === 1 ? kinds[0] : 'mixed',
-            label: kinds.map((kind) => t(`unitOccupancy.${kind}`)).join(', '),
-          },
-        ]
-      }),
-  )
-}
+type EventSelection = { key: string; focus: boolean }
+const eventKinds = ['reservation', 'stay', 'block'] as const
 
 export default function UnitOccupancyDialog({
   profile,
@@ -94,6 +60,9 @@ export default function UnitOccupancyDialog({
   selection: Selection
 }) {
   const { t, i18n } = useTranslation()
+  const [eventSelection, setEventSelection] = useState<EventSelection | null>(
+    null,
+  )
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
   const units = useAccommodationUnitsQuery()
@@ -120,7 +89,7 @@ export default function UnitOccupancyDialog({
       ? today
       : range.start
   const events = occupancy.currentData?.events ?? []
-  const dayEvents = eventsOnDate(events, date)
+  const dayEvents = events.filter((event) => occupiesDate(event, date))
   const dateLabel = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'full',
     timeZone: 'UTC',
@@ -135,7 +104,7 @@ export default function UnitOccupancyDialog({
       open
       fullScreen={fullScreen}
       fullWidth
-      maxWidth="md"
+      maxWidth="lg"
       aria-labelledby="unit-occupancy-title"
       onClose={closeWorkspaceDialog}
     >
@@ -156,7 +125,10 @@ export default function UnitOccupancyDialog({
                 value={unit ?? null}
                 isOptionEqualToValue={(option, value) => option.id === value.id}
                 getOptionLabel={unitLabel}
-                onChange={(_, value) => change({ unitId: value?.id })}
+                onChange={(_, value) => {
+                  setEventSelection(null)
+                  change({ unitId: value?.id })
+                }}
                 renderInput={(params) => (
                   <TextField {...params} label={t('unitOccupancy.unit')} />
                 )}
@@ -164,6 +136,7 @@ export default function UnitOccupancyDialog({
               {unit && (
                 <Button
                   onClick={() => {
+                    setEventSelection(null)
                     const date = todayInTimezone(profile.timezone)
                     const currentMonth = monthKey(date)
                     change({ month: currentMonth, date })
@@ -210,20 +183,77 @@ export default function UnitOccupancyDialog({
               <Stack {...uiProps.stackStandard}>
                 <Calendar
                   mode="single"
-                  label={t('unitOccupancy.title')}
                   month={month}
                   today={today}
                   selectedDate={date}
-                  days={
-                    occupancy.currentData && !occupancy.isError
-                      ? dayStatuses(range.days, events, t)
-                      : {}
-                  }
+                  days={Object.fromEntries(
+                    range.days
+                      .filter((day) => day.inMonth)
+                      .map((day) => {
+                        const kinds = fullScreen
+                          ? new Set(
+                              events
+                                .filter((event) =>
+                                  occupiesDate(event, day.date),
+                                )
+                                .map((event) => event.kind),
+                            )
+                          : []
+                        return [
+                          day.date,
+                          {
+                            label: [...kinds]
+                              .map((kind) => t(`unitOccupancy.${kind}`))
+                              .join(', '),
+                          },
+                        ]
+                      }),
+                  )}
+                  events={{
+                    items: occupancy.isError
+                      ? []
+                      : events.map((event) => {
+                          const category = t(`unitOccupancy.${event.kind}`)
+                          return {
+                            id: `${event.kind}:${event.id}`,
+                            kind: event.kind,
+                            startDate: event.startDate,
+                            endDate: event.endDate,
+                            label:
+                              event.kind === 'block'
+                                ? category
+                                : event.responsibleName,
+                            accessibleLabel:
+                              event.kind === 'block'
+                                ? category
+                                : `${event.responsibleName} · ${category}`,
+                          }
+                        }),
+                    onSelect: (event, eventDate) => {
+                      setEventSelection({ key: event.id, focus: true })
+                      change({ date: eventDate })
+                    },
+                  }}
                   disabled={!occupancy.currentData || occupancy.isError}
-                  onMonthChange={(nextMonth) =>
+                  onMonthChange={(nextMonth) => {
+                    setEventSelection(null)
                     change({ month: nextMonth, date: undefined })
-                  }
-                  onChange={(nextDate) => change({ date: nextDate })}
+                  }}
+                  onChange={(nextDate) => {
+                    const matchingEvents = fullScreen
+                      ? events.filter((event) => occupiesDate(event, nextDate))
+                      : []
+                    const event =
+                      matchingEvents.length === 1
+                        ? matchingEvents[0]
+                        : undefined
+                    setEventSelection(
+                      event
+                        ? { key: `${event.kind}:${event.id}`, focus: true }
+                        : null,
+                    )
+                    change({ date: nextDate })
+                  }}
                 />
                 <Stack {...uiProps.rowMedium} useFlexGap sx={uiStyles.wrapRow}>
                   {eventKinds.map((kind) => (
@@ -272,13 +302,26 @@ export default function UnitOccupancyDialog({
                     </Typography>
                   ) : (
                     <Box key={`${unit.id}:${date}`}>
-                      {dayEvents.map((event) => (
-                        <OccupancyEvent
-                          key={`${event.kind}:${event.id}`}
-                          event={event}
-                          unit={unitLabel(unit)}
-                        />
-                      ))}
+                      {dayEvents.map((event) => {
+                        const key = `${event.kind}:${event.id}`
+                        return (
+                          <OccupancyEvent
+                            key={key}
+                            event={event}
+                            unit={unitLabel(unit)}
+                            selection={
+                              eventSelection?.key === key
+                                ? eventSelection
+                                : null
+                            }
+                            onExpand={(expanded) =>
+                              setEventSelection(
+                                expanded ? { key, focus: false } : null,
+                              )
+                            }
+                          />
+                        )
+                      })}
                     </Box>
                   ))}
               </Stack>
@@ -296,13 +339,21 @@ export default function UnitOccupancyDialog({
 function OccupancyEvent({
   event,
   unit,
+  selection,
+  onExpand,
 }: {
   event: UnitOccupancyEvent
   unit: string
+  selection: EventSelection | null
+  onExpand: (expanded: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
   const summaryId = useId()
   const detailsId = useId()
+  const summaryRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (selection?.focus) summaryRef.current?.focus()
+  }, [selection])
   const format = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'medium',
     timeZone: 'UTC',
@@ -365,9 +416,13 @@ function OccupancyEvent({
   return (
     <Accordion
       disableGutters
+      expanded={selection !== null}
+      onChange={(_, expanded) => onExpand(expanded)}
       slotProps={{ transition: { unmountOnExit: true } }}
     >
       <AccordionSummary
+        component="button"
+        ref={summaryRef}
         id={summaryId}
         aria-controls={detailsId}
         expandIcon={<LucideIcon icon={ChevronDown} />}

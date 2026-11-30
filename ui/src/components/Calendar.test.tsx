@@ -81,3 +81,37 @@ it('adds occupancy context to ranges without preventing checkout on a full day a
     buttons.find((button) => button.includes('2026-10-27: Sin datos')),
   ).toContain('disabled')
 })
+
+it('uses the same calendar days and navigation when rendering named events', () => {
+  const markup = renderToStaticMarkup(
+    <ThemeProvider theme={lightTheme}>
+      <Calendar
+        mode="single"
+        today="2026-10-31"
+        month="2026-10"
+        selectedDate="2026-10-23"
+        days={{ '2026-10-23': {} }}
+        events={{
+          items: [
+            {
+              id: 'stay-1',
+              kind: 'stay',
+              startDate: '2026-10-23',
+              endDate: '2026-10-28',
+              label: 'Mateo Ruiz',
+              accessibleLabel: 'Mateo Ruiz · Estadía',
+            },
+          ],
+          onSelect: () => {},
+        }}
+        onChange={() => {}}
+        onMonthChange={() => {}}
+      />
+    </ThemeProvider>,
+  )
+  expect(markup).toContain('rdp-month_grid')
+  expect(markup).toContain('rdp-day_button')
+  expect(markup).toContain('Ir al mes siguiente')
+  expect(markup.match(/aria-label="Mateo Ruiz · Estadía"/g)).toHaveLength(2)
+  expect(markup.match(/colSpan="7"/g)).toHaveLength(2)
+})

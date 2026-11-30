@@ -347,7 +347,6 @@ const es = {
     reservation: 'Reserva',
     stay: 'Estadía',
     block: 'Bloqueo',
-    mixed: 'Varios tipos',
     active: 'En curso',
     overdue: 'Salida atrasada',
     closed: 'Finalizada',

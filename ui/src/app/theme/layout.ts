@@ -6,12 +6,6 @@ export const uiProps = {
     none: 'calendar-none',
     unlimited: 'calendar-unlimited',
   },
-  calendarEventClasses: {
-    reservation: 'calendar-reservation',
-    stay: 'calendar-stay',
-    block: 'calendar-block',
-    mixed: 'calendar-mixed',
-  },
   compactWidget: { contentSpacing: 1 },
   rowCompact: { direction: 'row', spacing: 0.5 },
   rowTight: { direction: 'row', spacing: 0.25 },

@@ -1,5 +1,4 @@
 import { dateRangeCalendar } from './calendar'
-import { uiProps } from './layout'
 import { typography } from './typography'
 import { alpha, type Theme } from '@mui/material/styles'
 import type { SxProps } from '@mui/material'
@@ -7,11 +6,39 @@ import type { CSSProperties } from 'react'
 import { workspaceSpacing } from '../workspaceSpacing'
 import type { AvailabilityTone } from '../../services/calendar'
 
+type CalendarEventPlacement = {
+  column: number
+  endColumn: number
+  lane: number
+  continuesBefore: boolean
+  continuesAfter: boolean
+}
+
+function calendarEventPosition({
+  column,
+  endColumn,
+  lane,
+  continuesBefore,
+  continuesAfter,
+}: CalendarEventPlacement) {
+  return {
+    gridColumn: `${column} / ${endColumn}`,
+    gridRow: lane + 1,
+    ...(continuesBefore && {
+      borderStartStartRadius: 0,
+      borderEndStartRadius: 0,
+    }),
+    ...(continuesAfter && {
+      borderStartEndRadius: 0,
+      borderEndEndRadius: 0,
+    }),
+  }
+}
+
 const calendarEventMarkers = {
   reservation: { color: 'info', width: 11, height: 4, borderRadius: '2px' },
   stay: { color: 'success', width: 6, height: 6, borderRadius: '50%' },
   block: { color: 'error', width: 6, height: 6, borderRadius: '1px' },
-  mixed: { color: 'warning', width: 6, height: 6, transform: 'rotate(45deg)' },
 } as const
 
 export const formGridStyles = {
@@ -241,26 +268,6 @@ export const uiStyles = {
         },
       ]),
     ),
-    ...Object.fromEntries(
-      Object.entries(calendarEventMarkers).map(([kind, { color, ...shape }]) => [
-        `& .calendar-${kind}:not(.rdp-outside) .rdp-day_button`,
-        {
-          backgroundColor: alpha(theme.palette[color].main, 0.16),
-          '&::before': {
-            content: '""',
-            ...shape,
-            position: 'absolute',
-            insetInlineStart: '50%',
-            translate: '-50% 0',
-            bottom: 3,
-            backgroundColor: theme.palette[color].main,
-          },
-          '&:hover:not(:disabled)': {
-            backgroundColor: alpha(theme.palette[color].main, 0.26),
-          },
-        },
-      ]),
-    ),
     '& .rdp-day:not(.rdp-range_start):not(.rdp-range_end):not(.rdp-range_middle)':
       { padding: theme.spacing(0.25) },
   }),
@@ -268,11 +275,78 @@ export const uiStyles = {
     display: 'grid',
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',
-      md: 'minmax(0, 1fr) minmax(0, 1fr)',
+      md: 'minmax(0, 2fr) minmax(0, 1fr)',
     },
     alignItems: 'start',
     gap: { xs: 3, md: 4 },
   } satisfies SxProps<Theme>,
+  calendarEventWeek: (lanes: number): SxProps<Theme> => (theme) => ({
+    [theme.breakpoints.up('sm')]: {
+      height: theme.spacing(10 + 4 * Math.max(0, lanes - 1)),
+      '& .rdp-day': { verticalAlign: 'top' },
+    },
+  }),
+  // Both event tracks sit inside the date row above this zero-height cell.
+  calendarEventCell: { p: 0, position: 'relative' } satisfies SxProps<Theme>,
+  calendarWeekEvents: {
+    display: { xs: 'none', sm: 'grid' },
+    position: 'absolute',
+    insetInline: 0,
+    bottom: 4,
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+    rowGap: 0.5,
+    pointerEvents: 'none',
+  } satisfies SxProps<Theme>,
+  calendarEvent:
+    (
+      kind: keyof typeof calendarEventMarkers,
+      placement: CalendarEventPlacement,
+    ): SxProps<Theme> =>
+    (theme) => {
+      const { color } = calendarEventMarkers[kind]
+      const accent = theme.palette[color].main
+      return {
+        justifyContent: 'flex-start',
+        minWidth: 0,
+        minHeight: 28,
+        pointerEvents: 'auto',
+        mx: 0.25,
+        px: 0.75,
+        border: `1px solid ${alpha(accent, 0.55)}`,
+        borderRadius: '6px',
+        ...calendarEventPosition(placement),
+        bgcolor: alpha(accent, 0.2),
+        color: theme.palette.text.primary,
+        '&:hover': { bgcolor: alpha(accent, 0.32) },
+        '&.Mui-focusVisible': {
+          outline: `2px solid ${accent}`,
+          outlineOffset: -2,
+        },
+      }
+    },
+  calendarInlineEvents: {
+    display: { xs: 'grid', sm: 'none' },
+    position: 'absolute',
+    insetInline: 0,
+    bottom: 4,
+    height: 10,
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+    gridAutoRows: 'minmax(0, 1fr)',
+    pointerEvents: 'none',
+  } satisfies SxProps<Theme>,
+  calendarInlineEvent:
+    (
+      kind: keyof typeof calendarEventMarkers,
+      placement: CalendarEventPlacement,
+    ): SxProps<Theme> =>
+    (theme) => ({
+      alignSelf: 'end',
+      height: 'min(3px, 60%)',
+      mx: 0.5,
+      borderRadius: '2px',
+      ...calendarEventPosition(placement),
+      backgroundColor: theme.palette[calendarEventMarkers[kind].color].main,
+    }),
   unitOccupancyToolbar: {
     display: 'flex',
     alignItems: 'center',
@@ -281,7 +355,7 @@ export const uiStyles = {
     '& .MuiButton-root, & .MuiInputBase-root': { minHeight: 44 },
   } satisfies SxProps<Theme>,
   unitOccupancyLegend:
-    (kind: keyof typeof uiProps.calendarEventClasses): SxProps<Theme> =>
+    (kind: keyof typeof calendarEventMarkers): SxProps<Theme> =>
     (theme) => {
       const { color, ...shape } = calendarEventMarkers[kind]
       return {
