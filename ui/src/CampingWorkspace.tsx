@@ -4,6 +4,7 @@ import SectionCard from './components/SectionCard'
 import PricingSettings from './PricingSettings'
 import CampingProfileSettings from './CampingProfileSettings'
 import { uiProps, uiStyles } from './app/theme'
+import { stayConfirmationDuration } from './app/theme/styles'
 import AccommodationFilter from './AccommodationFilter'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import {
@@ -38,6 +39,7 @@ import {
   TextField,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material'
 import {
   CalendarPlus,
@@ -50,17 +52,24 @@ import {
 } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import MoneyField from './components/MoneyField'
-import { ageRangesSchema, paymentInputSchema } from '@camping/contracts'
+import {
+  ageRangesSchema,
+  paymentInputSchema,
+  paymentMethodSchema,
+} from '@camping/contracts'
 import type {
   CampingProfile,
   PaymentInput,
-  StayQuote,
   ExtraTemplate,
   SessionUser,
   Stay,
   ReservationResponse,
 } from '@camping/contracts'
 import { formatMoney } from './services/money'
+import {
+  checkoutDepartureDate,
+  retainDepartingStay,
+} from './services/stayDepartures'
 import {
   useAccommodationTypesQuery,
   useAccommodationUnitsQuery,
@@ -73,7 +82,7 @@ import {
   useExtraTemplatesQuery,
   useDeleteExtraMutation,
   useLogoutMutation,
-  useQuoteMutation,
+  useQuoteQuery,
   useStayQuery,
   useInfiniteStaysInfiniteQuery,
   useUpdateExtraMutation,
@@ -136,7 +145,7 @@ export default function CampingWorkspace({
   appearance,
   onAppearanceChange,
 }: WorkspaceProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { greeting } = useTimeOfDay()
   const section = useWorkspaceSection()
   const [stayStatus, setStayStatus] = useState<'active' | 'closed'>('active')
@@ -149,13 +158,80 @@ export default function CampingWorkspace({
   const [todayRefreshKey, setTodayRefreshKey] = useState(0)
   const checkInOpen = dialog?.kind === 'check-in'
   const [reservedName, setReservedName] = useState<string | null>(null)
-  const [registeredName, setRegisteredName] = useState<string | null>(null)
+  const [arrival, setArrival] = useState<{
+    name: string
+    stayId: string
+  } | null>(null)
+  const [confirmedArrivals, setConfirmedArrivals] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
+  const [departureNotice, setDepartureNotice] = useState<Stay | null>(null)
+  const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
+  const [departing, setDeparting] = useState<{
+    stay: Stay
+    visibleInStays: boolean
+  }>()
+  const departingId = departing?.stay.id
+  const departureTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const highlightedStayId = reducedMotion ? undefined : arrival?.stayId
+
+  useEffect(() => () => clearTimeout(departureTimer.current), [])
+
+  function onCheckIn(name: string, stayId: string, reservationId?: string) {
+    setArrival({ name, stayId })
+    if (reservationId)
+      setConfirmedArrivals((ids) => new Set(ids).add(reservationId))
+    setTodayRefreshKey((value) => value + 1)
+  }
+
+  function onReservationCheckIn(reservation: ReservationResponse) {
+    if (reservation.stayId)
+      onCheckIn(reservation.responsibleName, reservation.stayId, reservation.id)
+  }
+
+  function onCheckout(stay: Stay, previous: Stay) {
+    closeWorkspaceDialog()
+    setArrival((current) => (current?.stayId === stay.id ? null : current))
+    setDepartureNotice(stay)
+    setClosedIds((ids) => new Set(ids).add(stay.id))
+    if (!reducedMotion) {
+      clearTimeout(departureTimer.current)
+      setDeparting({
+        stay: previous,
+        visibleInStays:
+          section === 'stays' &&
+          stayStatus === 'active' &&
+          Boolean(activePageItems?.some((item) => item.id === stay.id)),
+      })
+      departureTimer.current = setTimeout(
+        () => setDeparting(undefined),
+        stayConfirmationDuration,
+      )
+    }
+    setTodayRefreshKey((value) => value + 1)
+  }
   const camping = useCampingQuery()
   const stays = useInfiniteStaysInfiniteQuery(
     { status: stayStatus, accommodation },
     { skip: section !== 'stays' },
   )
-  const stayItems = stays.currentData?.pages.flatMap((page) => page.items)
+  const activePageItems = stays.currentData?.pages.flatMap((page) => page.items)
+  const stayItems =
+    activePageItems &&
+    retainDepartingStay(
+      activePageItems,
+      stayStatus === 'active' && departing?.visibleInStays
+        ? departing.stay
+        : undefined,
+    ).filter(
+      (stay) =>
+        stayStatus === 'closed' ||
+        stay.id === departingId ||
+        !closedIds.has(stay.id),
+    )
   const [logout, logoutState] = useLogoutMutation()
   const profile = camping.data
 
@@ -180,13 +256,11 @@ export default function CampingWorkspace({
     <>
       {checkInOpen && profile && (
         <CheckInDialog
-          ageRanges={profile.ageRanges}
-          timezone={profile.timezone}
+          profile={profile}
           onClose={() => closeWorkspaceDialog()}
-          onSuccess={(name) => {
+          onSuccess={(name, id) => {
             closeWorkspaceDialog()
-            setRegisteredName(name)
-            setTodayRefreshKey((value) => value + 1)
+            onCheckIn(name, id)
           }}
         />
       )}
@@ -212,7 +286,7 @@ export default function CampingWorkspace({
           id={dialog.id}
           profile={profile}
           onClose={closeWorkspaceDialog}
-          onCheckInSuccess={() => setTodayRefreshKey((value) => value + 1)}
+          onCheckInSuccess={onReservationCheckIn}
         />
       )}
       <WorkspaceNavigation
@@ -262,9 +336,38 @@ export default function CampingWorkspace({
                 {t('reservationCreate.success', { name: reservedName })}
               </Alert>
             )}
-            {registeredName && (
-              <Alert severity="success" onClose={() => setRegisteredName(null)}>
-                {t('checkIn.success', { name: registeredName })}
+            {arrival && (
+              <Alert severity="success" onClose={() => setArrival(null)}>
+                {t('checkIn.success', { name: arrival.name })}
+              </Alert>
+            )}
+            {departureNotice && (
+              <Alert
+                severity="success"
+                onClose={() => setDepartureNotice(null)}
+              >
+                <Stack {...uiProps.responsiveRowSmall}>
+                  <span>
+                    {t('stay.checkoutSuccess', {
+                      amount: formatMoney(
+                        departureNotice.account.balanceMinor,
+                        departureNotice.currency,
+                        i18n.language,
+                      ),
+                    })}
+                  </span>
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      setSelection({
+                        id: departureNotice.id,
+                        action: 'history',
+                      })
+                    }
+                  >
+                    {t('home.closedStays')}
+                  </Button>
+                </Stack>
               </Alert>
             )}
           </>
@@ -303,6 +406,11 @@ export default function CampingWorkspace({
                   profile={profile}
                   onSelect={setSelection}
                   refreshKey={todayRefreshKey}
+                  highlightId={highlightedStayId}
+                  departingStay={departing?.stay}
+                  closedIds={closedIds}
+                  confirmedArrivals={confirmedArrivals}
+                  onCheckInSuccess={onReservationCheckIn}
                 />
               </Box>
             </>
@@ -364,9 +472,16 @@ export default function CampingWorkspace({
               )}
               {stayItems &&
                 profile &&
-                (stayItems.length > 0 || (!stays.isFetching && !stays.isError)) && (
+                (stayItems.length > 0 ||
+                  (!stays.isFetching && !stays.isError)) && (
                   <EnrichedStayList
                     items={stayItems}
+                    highlightId={
+                      stayStatus === 'active' ? highlightedStayId : undefined
+                    }
+                    departingId={
+                      stayStatus === 'active' ? departingId : undefined
+                    }
                     timezone={profile.timezone}
                     onSelect={setSelection}
                   />
@@ -435,10 +550,12 @@ export default function CampingWorkspace({
       )}
       {selection && profile && (
         <StayDetail
+          key={`${selection.id}:${selection.action}`}
           id={selection.id}
           action={selection.action}
           timezone={profile.timezone}
           onClose={closeWorkspaceDialog}
+          onCheckout={onCheckout}
           onChanged={() => setTodayRefreshKey((value) => value + 1)}
         />
       )}
@@ -448,10 +565,14 @@ export default function CampingWorkspace({
 
 function EnrichedStayList({
   items,
+  highlightId,
+  departingId,
   timezone,
   onSelect,
 }: {
   items: Stay[]
+  highlightId?: string
+  departingId?: string
   timezone: string
   onSelect: (selection: StaySelection) => void
 }) {
@@ -489,6 +610,8 @@ function EnrichedStayList({
   return (
     <StayList
       items={items}
+      highlightId={highlightId}
+      departingId={departingId}
       timezone={timezone}
       onSelect={onSelect}
       typeNames={
@@ -558,12 +681,14 @@ function StayDetail({
   action,
   timezone,
   onClose,
+  onCheckout,
   onChanged,
 }: {
   id: string
   action: StayAction
   timezone: string
   onClose: () => void
+  onCheckout: (stay: Stay, previous: Stay) => void
   onChanged?: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -572,7 +697,6 @@ function StayDetail({
   const [addExtra, addState] = useAddExtraMutation()
   const [updateExtra] = useUpdateExtraMutation()
   const [deleteExtra] = useDeleteExtraMutation()
-  const [quote, quoteState] = useQuoteMutation()
   const [closeStay, closeState] = useCloseStayMutation()
   const [addPayment, paymentState] = useAddPaymentMutation()
   const [selectedTemplate, setSelectedTemplate] = useState('')
@@ -580,10 +704,8 @@ function StayDetail({
   const [quantity, setQuantity] = useState(1)
   const [description, setDescription] = useState('')
   const [unitPriceMinor, setUnitPriceMinor] = useState(0)
-  const [departureDate, setDepartureDate] = useState(
-    action === 'close' ? todayInTimezone(timezone) : '',
-  )
-  const [preview, setPreview] = useState<StayQuote | null>(null)
+  const today = todayInTimezone(timezone)
+  const [selectedDeparture, setSelectedDeparture] = useState<string>()
   const [paymentAmountMinor, setPaymentAmountMinor] = useState<number | ''>('')
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentInput['method']>('cash')
@@ -592,8 +714,31 @@ function StayDetail({
   const [paymentKey, setPaymentKey] = useState(createUuid)
   const [error, setError] = useState('')
   const stay = stayQuery.data
+  const reservationId = stay?.reservationId
+  const departureDate = checkoutDepartureDate(stay, selectedDeparture ?? today)
   const editable = !!stay && !stay.closure
   const minDeparture = stay?.arrivalDate ?? ''
+  const checkout = action === 'close'
+  const invalidDeparture =
+    !!departureDate && (departureDate < minDeparture || departureDate > today)
+  const missingAgreedDeparture = Boolean(reservationId && !departureDate)
+  const departureHelp = missingAgreedDeparture
+    ? t('stay.agreedDepartureMissing')
+    : reservationId && departureDate > today
+      ? t('stay.agreedDepartureFuture')
+      : invalidDeparture
+        ? t('stay.departureDateInvalid')
+        : undefined
+  const quote = useQuoteQuery(
+    { id, departureDate },
+    {
+      skip: !checkout || !editable || !departureDate || invalidDeparture,
+      refetchOnMountOrArgChange: true,
+    },
+  )
+  const preview = quote.currentData
+  const checkoutBalance = preview?.account.balanceMinor
+  const checkoutBusy = quote.isFetching || closeState.isLoading
   const effectivePaymentAmount =
     paymentAmountMinor === '' && stay?.closure && stay.account.balanceMinor > 0
       ? stay.account.balanceMinor
@@ -611,7 +756,6 @@ function StayDetail({
             quantity,
           }
       await addExtra({ id: stay.id, input }).unwrap()
-      setPreview(null)
       setDescription('')
       setCategory('')
       setUnitPriceMinor(0)
@@ -621,43 +765,26 @@ function StayDetail({
       setError(t('stay.extraError'))
     }
   }
-  const paymentInput = (): PaymentInput | undefined => {
+  const paymentInput = (
+    amount = effectivePaymentAmount,
+  ): PaymentInput | undefined => {
     if (
       !stay ||
-      typeof effectivePaymentAmount !== 'number' ||
-      !Number.isSafeInteger(effectivePaymentAmount) ||
-      effectivePaymentAmount < 1
+      typeof amount !== 'number' ||
+      !Number.isSafeInteger(amount) ||
+      amount < 1
     )
       return undefined
     const paidOn = paymentDate || todayInTimezone(timezone)
     if (paidOn > todayInTimezone(timezone)) return undefined
     const result = paymentInputSchema.safeParse({
-      amountMinor: effectivePaymentAmount,
+      amountMinor: amount,
       method: paymentMethod,
       paidOn,
       note: paymentNote.trim(),
       idempotencyKey: paymentKey,
     })
     return result.success ? result.data : undefined
-  }
-  const requestQuote = async () => {
-    if (!stay || !departureDate) return
-    setError('')
-    try {
-      const result = await quote({ id: stay.id, departureDate }).unwrap()
-      setPreview(result)
-      setPaymentAmountMinor(
-        result.account.balanceMinor > 0 ? result.account.balanceMinor : '',
-      )
-      setPaymentKey(createUuid())
-    } catch (e) {
-      setPreview(null)
-      setError(
-        errorStatus(e) === '409'
-          ? t('stay.versionConflict')
-          : t('stay.quoteError'),
-      )
-    }
   }
   const submitPayment = async () => {
     if (!stay) return
@@ -681,7 +808,6 @@ function StayDetail({
         updated.account.balanceMinor > 0 ? updated.account.balanceMinor : '',
       )
       setPaymentKey(createUuid())
-      setPreview(null)
       onChanged?.()
       if (action === 'payment') onClose()
     } catch (e) {
@@ -693,46 +819,35 @@ function StayDetail({
     }
   }
   const confirmClose = async () => {
-    if (!stay || !preview) return
-    const balance = preview.account.balanceMinor
-    const payment = balance > 0 ? paymentInput() : undefined
-    if (balance < 0) {
-      setError(t('stay.closeCredit'))
+    if (!stay || !preview || checkoutBusy || preview.account.balanceMinor < 0)
       return
-    }
-    if (balance > 0) {
-      if (!payment) {
-        setError(t('stay.paymentValidation'))
-        return
-      }
-      if (payment.amountMinor !== balance) {
-        setError(t('stay.closeBalanceRequired'))
-        return
-      }
+    const balance = preview.account.balanceMinor
+    const payment = balance > 0 ? paymentInput(balance) : undefined
+    if (balance > 0 && !payment) {
+      setError(t('stay.paymentValidation'))
+      return
     }
     setError('')
     try {
-      await closeStay({
+      const result = await closeStay({
         id: stay.id,
         departureDate: preview.departureDate,
         version: preview.version,
-        ...(payment && balance > 0 ? { payment } : {}),
+        ...(payment ? { payment } : {}),
       }).unwrap()
-      onChanged?.()
-      onClose()
+      onCheckout(result, stay)
     } catch (e) {
       setError(
         errorStatus(e) === '409'
-          ? t('stay.versionConflict')
+          ? t('stay.checkoutConflict')
           : t('stay.closeError'),
       )
-      setPreview(null)
+      if (errorStatus(e) === '409') void quote.refetch()
     }
   }
   const handleUpdateExtra = async (arg: UpdateExtraArg) => {
     try {
       await updateExtra(arg).unwrap()
-      setPreview(null)
     } catch {
       setError(t('stay.extraError'))
     }
@@ -740,121 +855,121 @@ function StayDetail({
   const handleDeleteExtra = async (arg: DeleteExtraArg) => {
     try {
       await deleteExtra(arg).unwrap()
-      setPreview(null)
     } catch {
       setError(t('stay.extraError'))
     }
   }
-  const closePanel =
-    stay && editable ? (
-      <Stack {...uiProps.stackStandard}>
-        <Divider />
-        <Typography variant="h6">{t('stay.closeTitle')}</Typography>
-        <Stack
-          {...uiProps.responsiveRowSmall}
-
-          sx={uiStyles.stayDetailStack}
-        >
-          <TextField
-            type="date"
-            label={t('stay.departureDate')}
-            value={departureDate}
-            onChange={(e) => {
-              setDepartureDate(e.target.value)
-              setPreview(null)
-            }}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: {
-                min: minDeparture,
-                max: todayInTimezone(timezone),
-              },
-            }}
-          />
-          <Button
-            variant="outlined"
-            onClick={() => void requestQuote()}
-            disabled={!departureDate || quoteState.isLoading}
-          >
-            {t('stay.previewTotal')}
-          </Button>
-        </Stack>
-        {preview && (
-          <Paper variant="outlined" sx={uiStyles.panelPadding}>
-            <Stack {...uiProps.stackCompact}>
-              <Info label={t('stay.nights')} value={String(preview.nights)} />
-              <Info
-                label={t('stay.accommodation')}
-                value={formatMoney(
-                  preview.accommodationMinor,
-                  stay.currency,
-                  i18n.language,
-                )}
-              />
-              <Info
-                label={t('stay.extrasTotal')}
-                value={formatMoney(
-                  preview.extrasMinor,
-                  stay.currency,
-                  i18n.language,
-                )}
-              />
-              {preview.roundingMinor !== undefined && (
-                <Info
-                  label={t('stay.rounding')}
-                  value={formatMoney(
-                    preview.roundingMinor,
-                    stay.currency,
-                    i18n.language,
-                  )}
-                />
-              )}
-              <Typography variant="h6">
-                {t('stay.total')}:{' '}
-                {formatMoney(preview.totalMinor, stay.currency, i18n.language)}
-              </Typography>
-              {preview.account.balanceMinor > 0 && (
-                <Typography variant="body2" color="text.secondary">
-                  {t('stay.closePaymentHelp', {
-                    amount: formatMoney(
-                      preview.account.balanceMinor,
-                      stay.currency,
-                      i18n.language,
-                    ),
-                  })}
-                </Typography>
-              )}
-              {preview.account.balanceMinor < 0 && (
-                <Typography variant="body2" color="error">
-                  {t('stay.closeCredit')}
-                </Typography>
-              )}
-              <Button
-                variant="contained"
-                onClick={() => void confirmClose()}
-                disabled={
-                  closeState.isLoading ||
-                  preview.account.balanceMinor < 0 ||
-                  (preview.account.balanceMinor > 0 &&
-                    (typeof effectivePaymentAmount !== 'number' ||
-                      effectivePaymentAmount !== preview.account.balanceMinor))
-                }
-              >
-                {preview.account.balanceMinor > 0
-                  ? t('stay.confirmPaymentClose')
-                  : t('stay.confirmClose')}
-              </Button>
-            </Stack>
-          </Paper>
+  const closePanel = stay && editable && (
+    <Stack {...uiProps.stackStandard}>
+      <TextField
+        type="date"
+        label={t(
+          reservationId ? 'stay.agreedDepartureDate' : 'stay.departureDate',
         )}
-      </Stack>
-    ) : null
+        value={departureDate}
+        error={invalidDeparture || missingAgreedDeparture}
+        helperText={departureHelp}
+        disabled={closeState.isLoading}
+        onChange={(event) => {
+          setSelectedDeparture(event.target.value)
+          setPaymentKey(createUuid())
+          setError('')
+        }}
+        slotProps={{
+          input: { readOnly: Boolean(reservationId) },
+          inputLabel: { shrink: true },
+          htmlInput: { min: minDeparture, max: today },
+        }}
+      />
+      {reservationId && (invalidDeparture || missingAgreedDeparture) && (
+        <Button
+          onClick={() =>
+            openWorkspaceDialog({
+              kind: 'reservation-detail',
+              id: reservationId,
+            })
+          }
+        >
+          {t('reservationCreate.detailTitle')}
+        </Button>
+      )}
+      {quote.isError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button onClick={() => void quote.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
+        >
+          {t('stay.quoteError')}
+        </Alert>
+      ) : quote.isFetching ? (
+        <Typography role="status" color="text.secondary">
+          {t('home.loading')}
+        </Typography>
+      ) : (
+        checkoutBalance !== undefined && (
+          <>
+            <Stack {...uiProps.stackSmall} sx={uiStyles.checkoutBalance}>
+              <Typography color="text.secondary">
+                {t(checkoutBalance < 0 ? 'stay.credit' : 'stay.balanceDue')}
+              </Typography>
+              <Typography variant="metric">
+                {formatMoney(
+                  Math.abs(checkoutBalance),
+                  stay.currency,
+                  i18n.language,
+                )}
+              </Typography>
+            </Stack>
+            {checkoutBalance > 0 && (
+              <TextField
+                select
+                label={t('stay.paymentMethod')}
+                value={paymentMethod}
+                disabled={closeState.isLoading}
+                onChange={(event) => {
+                  const method = paymentMethodSchema.safeParse(
+                    event.target.value,
+                  )
+                  if (method.success) setPaymentMethod(method.data)
+                  setPaymentKey(createUuid())
+                }}
+              >
+                <MenuItem value="cash">
+                  {t('stay.paymentMethods.cash')}
+                </MenuItem>
+                <MenuItem value="transfer">
+                  {t('stay.paymentMethods.transfer')}
+                </MenuItem>
+                <MenuItem value="card">
+                  {t('stay.paymentMethods.card')}
+                </MenuItem>
+              </TextField>
+            )}
+            {checkoutBalance < 0 && (
+              <Alert severity="warning">{t('stay.closeCredit')}</Alert>
+            )}
+          </>
+        )
+      )}
+      <Accordion disableGutters>
+        <AccordionSummary expandIcon={<LucideIcon icon={ChevronDown} />}>
+          {t('stay.paymentHistory')}
+        </AccordionSummary>
+        <AccordionDetails>
+          <PaymentHistory stay={stay} />
+        </AccordionDetails>
+      </Accordion>
+    </Stack>
+  )
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={closeState.isLoading ? undefined : onClose}
       fullWidth
-      maxWidth="md"
+      maxWidth={checkout || action === 'history' ? 'sm' : 'md'}
       slotProps={{
         paper: {
           sx: uiStyles.stayDialogPaper,
@@ -868,7 +983,9 @@ function StayDetail({
             ? `${t('stay.addExtraAction')} · `
             : action === 'close'
               ? `${t('stay.closeTitle')} · `
-              : ''}
+              : action === 'history'
+                ? `${t('stay.paymentHistory')} · `
+                : ''}
         {stay?.responsibleName ?? t('home.loading')}
       </DialogTitle>
       <DialogContent dividers>
@@ -877,7 +994,8 @@ function StayDetail({
         )}
         {stay && (
           <Stack {...uiProps.stackStandard}>
-            {action === 'close' && closePanel}
+            {checkout && closePanel}
+            {action === 'history' && <PaymentHistory stay={stay} />}
             {action === 'detail' && (
               <>
                 <Stack {...uiProps.responsiveRow}>
@@ -958,7 +1076,7 @@ function StayDetail({
                 )}
               </>
             )}
-            {action !== 'extras' && (
+            {(action === 'detail' || action === 'payment') && (
               <>
                 <Paper variant="outlined" sx={uiStyles.panelPadding}>
                   <Typography variant="h6">{t('stay.account')}</Typography>
@@ -1008,40 +1126,7 @@ function StayDetail({
                 </Paper>
                 <Paper variant="outlined" sx={uiStyles.panelPadding}>
                   <Typography variant="h6">{t('stay.payments')}</Typography>
-                  {action === 'detail' &&
-                    (stay.payments.length === 0 ? (
-                      <Typography color="text.secondary">
-                        {t('stay.noPayments')}
-                      </Typography>
-                    ) : (
-                      <Stack {...uiProps.stackSmall} sx={uiStyles.smallTopGap}>
-                        {stay.payments.map((payment) => (
-                          <Stack
-                            key={payment.id}
-                            {...uiProps.responsiveRowSmall}
-
-                            sx={uiStyles.campingWorkspaceStack4}
-                          >
-                            <Typography>
-                              {formatDate(payment.paidOn, i18n.language)} ·{' '}
-                              {t(`stay.paymentMethods.${payment.method}`)}
-                            </Typography>
-                            <Typography sx={uiStyles.boldText}>
-                              {formatMoney(
-                                payment.amountMinor,
-                                stay.currency,
-                                i18n.language,
-                              )}
-                            </Typography>
-                            {payment.note && (
-                              <Typography color="text.secondary">
-                                {payment.note}
-                              </Typography>
-                            )}
-                          </Stack>
-                        ))}
-                      </Stack>
-                    ))}
+                  {action === 'detail' && <PaymentHistory stay={stay} />}
                   <Stack {...uiProps.stackSmall} sx={uiStyles.topGap}>
                     <Box sx={uiStyles.formGrid}>
                       <MoneyField
@@ -1241,15 +1326,78 @@ function StayDetail({
                 )}
               </>
             )}
-            {action === 'detail' && closePanel}
+            {action === 'detail' && editable && (
+              <Button
+                variant="outlined"
+                onClick={() =>
+                  replaceWorkspaceDialog({ kind: 'stay', id, action: 'close' })
+                }
+              >
+                {t('stay.closeTitle')}
+              </Button>
+            )}
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t('common.close')}</Button>
+        <Button onClick={onClose} disabled={closeState.isLoading}>
+          {t(checkout ? 'common.cancel' : 'common.close')}
+        </Button>
+        {checkout && editable && (
+          <Button
+            variant="contained"
+            disabled={
+              checkoutBusy ||
+              quote.isError ||
+              checkoutBalance === undefined ||
+              checkoutBalance < 0
+            }
+            onClick={() => void confirmClose()}
+          >
+            {t(
+              closeState.isLoading
+                ? 'stay.closing'
+                : checkoutBalance && checkoutBalance > 0
+                  ? 'stay.confirmPaymentClose'
+                  : 'stay.confirmClose',
+            )}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
+  )
+}
+
+function PaymentHistory({ stay }: { stay: Stay }) {
+  const { t, i18n } = useTranslation()
+  if (!stay.payments.length)
+    return (
+      <Typography color="text.secondary">{t('stay.noPayments')}</Typography>
+    )
+
+  return (
+    <Stack {...uiProps.stackSmall} sx={uiStyles.smallTopGap}>
+      {stay.payments.map((payment) => (
+        <Stack
+          key={payment.id}
+          {...uiProps.responsiveRowSmall}
+          sx={uiStyles.campingWorkspaceStack4}
+        >
+          <Typography>
+            {formatDate(payment.paidOn, i18n.language)} ·{' '}
+            {t(`stay.paymentMethods.${payment.method}`)}
+            {payment.voidedAt && ` · ${t('stay.voidedPayment')}`}
+          </Typography>
+          <Typography sx={uiStyles.boldText}>
+            {formatMoney(payment.amountMinor, stay.currency, i18n.language)}
+          </Typography>
+          {payment.note && (
+            <Typography color="text.secondary">{payment.note}</Typography>
+          )}
+        </Stack>
+      ))}
+    </Stack>
   )
 }
 

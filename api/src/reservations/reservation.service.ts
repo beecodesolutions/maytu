@@ -1,3 +1,4 @@
+import { ReservationPaymentsService } from './reservation-payments.service'
 import { capacitySuitability, humanOccupancy } from '@camping/contracts'
 import { availableBeds, assignBeds } from '../accommodations/bed-inventory'
 import { createHash } from 'node:crypto'
@@ -161,6 +162,7 @@ export class ReservationService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly availabilityService: AvailabilityService,
+    private readonly reservationPayments: ReservationPaymentsService,
   ) {}
 
   async search(
@@ -382,8 +384,11 @@ export class ReservationService {
         })
         const snapshot = this.calculateSnapshot(input, type, camping, undefined)
         ensureAccepted(input, snapshot.totalMinor)
+        const { payment, ...details } = input
+        if (payment && payment.amountMinor > snapshot.totalMinor)
+          throw conflict('El pago supera el saldo pendiente', 'OVERPAYMENT')
         const row = manager.create(ReservationEntity, {
-          ...input,
+          ...details,
           campingId: context.camping.id,
           unitId: input.unitId ?? null,
           email: input.email ?? null,
@@ -415,6 +420,13 @@ export class ReservationService {
           null,
           state(saved),
         )
+        if (payment)
+          await this.reservationPayments.recordWithinTransaction(
+            manager,
+            context,
+            saved,
+            payment,
+          )
         return reservationView(manager, context, saved)
       },
     )

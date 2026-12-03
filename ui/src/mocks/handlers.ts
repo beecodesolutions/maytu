@@ -196,8 +196,9 @@ export const handlers = [
       result.data.arrivalDate > todayInTimezone(profile.timezone)
     )
       return jsonError(400)
+    const { payment, ...details } = result.data
     const stay: Stay = {
-      ...result.data,
+      ...details,
       id: `demo-stay-${Date.now()}`,
       reservationId: null,
       accommodationPriceSnapshot: null,
@@ -216,6 +217,24 @@ export const handlers = [
       },
       closure: null,
       createdAt: new Date().toISOString(),
+    }
+    if (payment) {
+      const today = todayInTimezone(profile.timezone)
+      const balance = quote(stay, stay.estimatedDeparture || today).totalMinor
+      if (payment.amountMinor > balance || payment.paidOn > today)
+        return jsonError(409)
+      stay.payments.push({
+        ...payment,
+        id: createUuid(),
+        reservationId: null,
+        createdAt: new Date().toISOString(),
+        recordedBy: user.id,
+        voidedAt: null,
+        voidedBy: null,
+        voidReason: null,
+      })
+      stay.version += 1
+      stay.account = stayAccount(stay, stayTotal(stay))
     }
     stays.push(stay)
     updateProfile()

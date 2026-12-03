@@ -35,7 +35,7 @@ export class StayController {
       required: ['id'],
       additionalProperties: false,
     },
-    errors: [400, 401, 403, 413, 500],
+    errors: [400, 401, 403, 409, 413, 500],
   })
   create(@Req() request: AuthenticatedRequest) {
     assertAllowedOrigin(request)

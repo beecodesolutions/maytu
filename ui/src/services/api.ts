@@ -240,6 +240,7 @@ export const apiSlice = createApi({
         vehicleDescription: string
         licensePlate: string
         location: string
+        payment?: PaymentInput
       }
     >({
       query: ({ id, ...body }) => ({
@@ -311,13 +312,14 @@ export const apiSlice = createApi({
         { type: 'Stays', id: 'LIST' },
       ],
     }),
-    quote: builder.mutation<StayQuote, { id: string; departureDate: string }>({
+    quote: builder.query<StayQuote, { id: string; departureDate: string }>({
       query: ({ id, departureDate }) => ({
         url: `/stays/${id}/quote`,
         method: 'POST',
         body: { departureDate },
       }),
       transformResponse: (response) => parse(stayQuoteSchema, response),
+      providesTags: (_result, _error, arg) => [{ type: 'Stay', id: arg.id }],
     }),
     closeStay: builder.mutation<
       Stay,
@@ -567,7 +569,7 @@ export const {
   useLazyStaysQuery,
   useStayQuery,
   useCreateStayMutation,
-  useQuoteMutation,
+  useQuoteQuery,
   useCloseStayMutation,
   useAddPaymentMutation,
   useExtraTemplatesQuery,
