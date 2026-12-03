@@ -1,3 +1,4 @@
+import type { UnitOccupancyEvent } from '@camping/contracts'
 import { addDays, type CalendarDay } from './calendar'
 
 type EventDates = { startDate: string; endDate: string }
@@ -10,6 +11,10 @@ type Segment<T> = {
   lane: number
   continuesBefore: boolean
   continuesAfter: boolean
+}
+
+export function occupancyEventKey(event: UnitOccupancyEvent): string {
+  return `${event.kind}:${event.id}`
 }
 
 export function occupiesDate(event: EventDates, date: string): boolean {

@@ -11,15 +11,6 @@ const dialogSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('reservation-check-in'), id: z.string() }),
   z.object({ kind: z.literal('reservation-detail'), id: z.string() }),
-  z.object({
-    kind: z.literal('unit-occupancy'),
-    unitId: z.uuid().optional(),
-    month: z
-      .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-      .optional(),
-    date: z.iso.date().optional(),
-  }),
 ])
 type WorkspaceDialog = z.infer<typeof dialogSchema>
 const changeEvent = 'camping-dialog-change'

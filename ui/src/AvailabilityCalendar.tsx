@@ -12,11 +12,21 @@ import {
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material'
+import { skipToken } from '@reduxjs/toolkit/query'
 import Calendar, { type CalendarDayStatus } from './components/Calendar'
 import CalendarLegend from './components/CalendarLegend'
-import LucideIcon from './components/LucideIcon'
-import { CalendarDays } from 'lucide-react'
+import UnitOccupancyDetail, {
+  UnitOccupancyLegend,
+  type EventSelection,
+} from './UnitOccupancyDetail'
+import {
+  replaceReservationCalendarFilters,
+  useReservationCalendarFilters,
+} from './app/workspaceLocation'
+import { occupiesDate, occupancyEventKey } from './services/calendarEvents'
 import { openWorkspaceDialog } from './app/workspaceDialog'
 import AccommodationIdentity from './AccommodationIdentity'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
@@ -31,6 +41,7 @@ import {
   useAccommodationUnitsQuery,
   useAvailabilityQuery,
   useLazyReservationsQuery,
+  useUnitOccupancyQuery,
 } from './services/api'
 import {
   addDays,
@@ -262,6 +273,7 @@ function DayDetail({
               <AccommodationIdentity
                 identity={buildAccommodationIdentity({
                   reservation,
+                  unitOnly: typeId !== undefined,
                   typeNames,
                   typeModes,
                   unitNames,
@@ -298,24 +310,65 @@ export default function AvailabilityCalendar({
   refreshKey = 0,
 }: Props) {
   const { t } = useTranslation()
+  const theme = useTheme()
+  const compact = useMediaQuery(theme.breakpoints.down('sm'))
+  const filters = useReservationCalendarFilters()
   const today = todayInTimezone(profile.timezone)
-  const [month, setMonth] = useState(monthKey(today))
-  const [selectedType, setSelectedType] = useState(allTypes)
-  const [selectedDate, setSelectedDate] = useState('')
+  const visibleDate = filters.date ?? today
+  const month = monthKey(visibleDate)
+  const [eventSelection, setEventSelection] = useState<EventSelection | null>(
+    null,
+  )
   const range = useMemo(() => monthRange(month), [month])
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
-  const enabledTypes = (types.data ?? []).filter((type) => type.enabled)
-  const displayedType = enabledTypes.find((type) => type.id === selectedType)
+  const enabledTypes = (types.currentData ?? []).filter((type) => type.enabled)
+  const linkedUnit = (units.currentData ?? []).find(
+    (unit) => unit.id === filters.unitId && unit.typeId === filters.typeId,
+  )
+  const displayedType = (types.currentData ?? []).find(
+    (type) => type.id === filters.typeId && (type.enabled || linkedUnit),
+  )
   const activeTypeId = displayedType?.id
+  const unitOptions = activeTypeId
+    ? (units.currentData ?? []).filter(
+        (unit) =>
+          unit.typeId === activeTypeId &&
+          (unit.enabled || unit.id === linkedUnit?.id),
+      )
+    : []
+  const unit =
+    unitOptions.find(({ id }) => id === filters.unitId) ??
+    (unitOptions.length === 1 ? unitOptions[0] : undefined)
+  const unitLabel =
+    unit && displayedType ? `${unit.name} · ${displayedType.name}` : undefined
   const availability = useAvailabilityQuery(
     {
       checkInDate: range.start,
       checkOutDate: range.end,
       ...(activeTypeId === undefined ? {} : { typeId: activeTypeId }),
     },
-    { skip: !types.data?.length },
+    { skip: Boolean(unit) || !types.currentData?.length },
   )
+  const occupancy = useUnitOccupancyQuery(
+    unit
+      ? { unitId: unit.id, checkInDate: range.start, checkOutDate: range.end }
+      : skipToken,
+    { refetchOnMountOrArgChange: true },
+  )
+  const occupancyToday = occupancy.currentData?.today ?? today
+  const events = occupancy.isError ? [] : (occupancy.currentData?.events ?? [])
+  const daysEvents = events.filter((event) => occupiesDate(event, visibleDate))
+  const selectableTypes =
+    displayedType && !displayedType.enabled
+      ? [...enabledTypes, displayedType]
+      : enabledTypes
+  const updateDate = (nextDate: string) =>
+    replaceReservationCalendarFilters({ ...filters, date: nextDate })
+  const selectType = (typeId?: string) => {
+    setEventSelection(null)
+    replaceReservationCalendarFilters({ typeId, date: filters.date })
+  }
   const unitNames = useMemo(
     () => new Map((units.data ?? []).map((unit) => [unit.id, unit.name])),
     [units.data],
@@ -326,11 +379,6 @@ export default function AvailabilityCalendar({
       new Map((types.data ?? []).map((type) => [type.id, type.inventoryMode])),
     [types.data],
   )
-  const visibleDate = selectedDate.startsWith(month)
-    ? selectedDate
-    : month === monthKey(today)
-      ? today
-      : range.start
   const displayedTypes = displayedType ? [displayedType] : enabledTypes
   const availabilityByType = new Map(
     availability.currentData?.types.map((item) => [item.typeId, item]),
@@ -363,6 +411,31 @@ export default function AvailabilityCalendar({
     }
   }
 
+  const occupancyDays: Record<string, CalendarDayStatus> = {}
+  if (unit) {
+    for (const { date, inMonth } of range.days) {
+      if (!inMonth) continue
+      const kinds = new Set(
+        events
+          .filter((event) => occupiesDate(event, date))
+          .map((event) => event.kind),
+      )
+      occupancyDays[date] = kinds.size
+        ? {
+            ...(kinds.has('reservation') && {
+              tone: 'none',
+              hideMarkers: true,
+            }),
+            label: [...kinds]
+              .map((kind) => t(`unitOccupancy.${kind}`))
+              .join(', '),
+          }
+        : occupancy.currentData && !occupancy.isError
+          ? { tone: 'free', label: t('calendar.free') }
+          : {}
+    }
+  }
+
   return (
     <Box sx={uiStyles.availabilityWorkspace}>
       <SectionCard
@@ -370,13 +443,13 @@ export default function AvailabilityCalendar({
         subtitle={t('navigation.reservationsHelp')}
       >
         <Box sx={uiStyles.availabilityToolbar}>
-          {Boolean(types.data?.length) && (
+          {Boolean(types.currentData?.length) && (
             <Box sx={uiStyles.availabilityTypeFilters}>
               <Button
                 variant={activeTypeId ? 'outlined' : 'contained'}
                 size="small"
                 aria-pressed={!activeTypeId}
-                onClick={() => setSelectedType(allTypes)}
+                onClick={() => selectType()}
               >
                 {t('calendar.allTypes')}
               </Button>
@@ -386,10 +459,10 @@ export default function AvailabilityCalendar({
                 fullWidth
                 label={t('reservationCreate.type')}
                 value={activeTypeId ?? ''}
-                disabled={enabledTypes.length === 0}
-                onChange={(event) => setSelectedType(event.target.value)}
+                disabled={selectableTypes.length === 0}
+                onChange={(event) => selectType(event.target.value)}
               >
-                {enabledTypes.map((type) => (
+                {selectableTypes.map((type) => (
                   <MenuItem key={type.id} value={type.id}>
                     {type.name}
                   </MenuItem>
@@ -397,82 +470,192 @@ export default function AvailabilityCalendar({
               </TextField>
             </Box>
           )}
+          {unitOptions.length > 1 && (
+            <TextField
+              select
+              size="small"
+              label={t('unitOccupancy.unit')}
+              slotProps={uiProps.selectWithEmptyOption}
+              sx={uiStyles.availabilityUnitFilter}
+              value={unit?.id ?? ''}
+              onChange={(event) => {
+                setEventSelection(null)
+                replaceReservationCalendarFilters({
+                  ...filters,
+                  unitId: event.target.value || undefined,
+                })
+              }}
+            >
+              <MenuItem value="">{t('unitOccupancy.allUnits')}</MenuItem>
+              {unitOptions.map((option) => (
+                <MenuItem key={option.id} value={option.id}>
+                  {option.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          {unitOptions.length === 1 && unit && (
+            <Typography
+              variant="body2"
+              noWrap
+              sx={uiStyles.availabilityUnitFilter}
+            >
+              {unit.name}
+            </Typography>
+          )}
           <Button
             size="small"
-            disabled={!types.data?.length}
+            sx={uiStyles.availabilityToday}
+            disabled={!types.currentData?.length}
             onClick={() => {
-              setMonth(monthKey(today))
-              setSelectedDate(today)
+              setEventSelection(null)
+              const date = todayInTimezone(profile.timezone)
+              updateDate(date)
+              if (unit && monthKey(date) === month && date !== occupancyToday)
+                void occupancy.refetch()
             }}
           >
             {t('calendar.today')}
           </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<LucideIcon icon={CalendarDays} />}
-            onClick={() => openWorkspaceDialog({ kind: 'unit-occupancy' })}
-          >
-            {t('unitOccupancy.title')}
-          </Button>
         </Box>
-        {types.isLoading || availability.isLoading ? (
+        <Stack {...uiProps.stackMedium}>
+          {Boolean(types.currentData?.length) && (
+            <Box component="section">
+              <Calendar
+                mode="single"
+                reserveEventSpace
+                today={unit ? occupancyToday : today}
+                month={month}
+                selectedDate={visibleDate}
+                onMonthChange={(nextMonth) => {
+                  setEventSelection(null)
+                  updateDate(
+                    nextMonth === monthKey(today) ? today : `${nextMonth}-01`,
+                  )
+                }}
+                onChange={(nextDate) => {
+                  const matches =
+                    unit && compact
+                      ? events.filter((event) => occupiesDate(event, nextDate))
+                      : []
+                  const event = matches.length === 1 ? matches[0] : undefined
+                  setEventSelection(
+                    event
+                      ? {
+                          key: occupancyEventKey(event),
+                          date: nextDate,
+                          focus: true,
+                        }
+                      : null,
+                  )
+                  updateDate(nextDate)
+                }}
+                days={unit ? occupancyDays : days}
+                disabled={Boolean(
+                  unit && (!occupancy.currentData || occupancy.isError),
+                )}
+                events={
+                  unit
+                    ? {
+                        items: events.map((event) => {
+                          const category = t(`unitOccupancy.${event.kind}`)
+                          return {
+                            id: occupancyEventKey(event),
+                            kind: event.kind,
+                            startDate: event.startDate,
+                            endDate: event.endDate,
+                            label:
+                              event.kind === 'block'
+                                ? category
+                                : event.responsibleName,
+                            accessibleLabel:
+                              event.kind === 'block'
+                                ? category
+                                : `${event.responsibleName} · ${category}`,
+                          }
+                        }),
+                        onSelect: (event, date) => {
+                          setEventSelection({
+                            key: event.id,
+                            date,
+                            focus: true,
+                          })
+                          updateDate(date)
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </Box>
+          )}
+          {unit ? <UnitOccupancyLegend /> : <CalendarLegend />}
+        </Stack>
+        {(types.isLoading ||
+          availability.isLoading ||
+          (activeTypeId && units.isLoading)) && (
           <Typography color="text.secondary">{t('common.loading')}</Typography>
-        ) : null}
-        {(types.isError || availability.isError) && (
+        )}
+        {(types.isError ||
+          (!unit && availability.isError) ||
+          (activeTypeId && units.isError)) && (
           <Alert
             severity="error"
             action={
               <Button
                 onClick={() => {
-                  void types.refetch()
-                  if (!availability.isUninitialized) void availability.refetch()
+                  if (types.isError) void types.refetch()
+                  if (units.isError) void units.refetch()
+                  if (!unit && availability.isError) void availability.refetch()
                 }}
               >
                 {t('common.retry')}
               </Button>
             }
           >
-            {t('calendar.loadError')}
+            {t(
+              activeTypeId && units.isError
+                ? 'unitOccupancy.loadError'
+                : 'calendar.loadError',
+            )}
           </Alert>
         )}
-        {!types.isLoading && enabledTypes.length === 0 && (
+        {!types.isLoading && !types.isError && selectableTypes.length === 0 && (
           <Alert severity="info">{t('calendar.empty')}</Alert>
         )}
-        <Stack {...uiProps.stackMedium}>
-          {Boolean(types.data?.length) && (
-            <Box component="section">
-              <Calendar
-                mode="single"
-                today={today}
-                month={month}
-                selectedDate={visibleDate}
-                onMonthChange={setMonth}
-                onChange={setSelectedDate}
-                days={days}
-              />
-            </Box>
-          )}
-          <CalendarLegend />
-        </Stack>
       </SectionCard>
-      {Boolean(types.data?.length) && (
-        <DayDetail
-          key={`${visibleDate}:${activeTypeId ?? allTypes}:${refreshKey}`}
+      {unit && unitLabel ? (
+        <UnitOccupancyDetail
+          key={unit.id}
           date={visibleDate}
-          today={today}
-          typeId={activeTypeId}
-          availability={
-            availabilityByDate.find(({ date }) => date === visibleDate)
-              ?.typeSummaries ?? []
-          }
-          availabilityPending={
-            availability.isFetching && !availability.currentData
-          }
-          typeNames={typeNames}
-          typeModes={typeModes}
-          unitNames={unitNames}
+          today={occupancyToday}
+          unit={unitLabel}
+          events={occupancy.currentData ? daysEvents : undefined}
+          emptyMonth={events.length === 0}
+          loading={occupancy.isFetching && !occupancy.currentData}
+          error={occupancy.isError}
+          onRetry={() => void occupancy.refetch()}
+          selection={eventSelection}
+          onSelectionChange={setEventSelection}
         />
+      ) : (
+        Boolean(types.currentData?.length) && (
+          <DayDetail
+            key={`${visibleDate}:${activeTypeId ?? allTypes}:${refreshKey}`}
+            date={visibleDate}
+            today={today}
+            typeId={activeTypeId}
+            availability={
+              availabilityByDate.find(({ date }) => date === visibleDate)
+                ?.typeSummaries ?? []
+            }
+            availabilityPending={
+              availability.isFetching && !availability.currentData
+            }
+            typeNames={typeNames}
+            typeModes={typeModes}
+            unitNames={unitNames}
+          />
+        )
       )}
     </Box>
   )

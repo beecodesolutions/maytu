@@ -96,7 +96,7 @@ it('uses the same calendar days and navigation when rendering named events', () 
         today="2026-10-31"
         month="2026-10"
         selectedDate="2026-10-23"
-        days={{ '2026-10-23': {} }}
+        days={{ '2026-10-23': {}, '2026-10-26': {} }}
         events={{
           items: [
             {
@@ -119,5 +119,11 @@ it('uses the same calendar days and navigation when rendering named events', () 
   expect(markup).toContain('rdp-day_button')
   expect(markup).toContain('Ir al mes siguiente')
   expect(markup.match(/aria-label="Mateo Ruiz · Estadía"/g)).toHaveLength(2)
-  expect(markup.match(/colSpan="7"/g)).toHaveLength(2)
+  const cellsWithEvent = [...markup.matchAll(/<td\b[^>]*>[\s\S]*?<\/td>/g)]
+    .map(([cell]) => cell)
+    .filter((cell) => cell.includes('aria-label="Mateo Ruiz · Estadía"'))
+  expect(cellsWithEvent).toHaveLength(2)
+  expect(cellsWithEvent.every((cell) => cell.includes('rdp-day_button'))).toBe(
+    true,
+  )
 })

@@ -105,7 +105,6 @@ import {
 import PendingBalanceCard from './PendingBalanceCard'
 import { useTimeOfDay } from './app/timeOfDay'
 import AvailabilityCalendar from './AvailabilityCalendar'
-import UnitOccupancyDialog from './UnitOccupancyDialog'
 import DashboardToday from './DashboardToday'
 import { createUuid } from './services/uuid'
 import {
@@ -216,9 +215,6 @@ export default function CampingWorkspace({
           onClose={closeWorkspaceDialog}
           onCheckInSuccess={() => setTodayRefreshKey((value) => value + 1)}
         />
-      )}
-      {dialog?.kind === 'unit-occupancy' && profile && (
-        <UnitOccupancyDialog profile={profile} selection={dialog} />
       )}
       <WorkspaceNavigation
         section={section}

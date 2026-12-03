@@ -336,10 +336,9 @@ const es = {
       '“{{name}}” dejará de estar disponible para nuevos cargos. Su historial se conserva y puedes reactivarlo después.',
   },
   unitOccupancy: {
-    title: 'Ocupación por unidad',
     unit: 'Unidad',
-    chooseUnit: 'Elige una unidad para consultar su calendario.',
-    noUnits: 'Todavía no hay unidades para consultar.',
+    allUnits: 'Todas las unidades',
+    viewCalendar: 'Ver en calendario',
     loadError: 'No pudimos cargar las unidades.',
     eventsError: 'No pudimos cargar la ocupación de esta unidad.',
     emptyMonth: 'Este mes no tiene eventos.',

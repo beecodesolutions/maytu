@@ -26,40 +26,47 @@ export default function AccommodationIdentity({
 
       sx={uiStyles.accommodationIdentityStack(compactMobile)}
     >
-      <LucideIcon
-        icon={icon}
-        aria-hidden="true"
-        focusable="false"
-        sx={uiStyles.accommodationIdentityLucideIcon(identity.kind)}
-      />
-      <Box
-        component="span"
-        sx={uiStyles.accommodationIdentityBox(compactMobile)}
-      >
-        {compactMobile ? (
-          <>
-            <Box component="span" sx={uiStyles.mobileOnlyInline}>
-              {identity.compactLabel ?? identity.label}
-            </Box>
-            <Box component="span" sx={uiStyles.desktopInline}>
-              {identity.label}
-            </Box>
-          </>
-        ) : (
-          identity.label
-        )}
-      </Box>
+      {identity.label && (
+        <>
+          <LucideIcon
+            icon={icon}
+            aria-hidden="true"
+            focusable="false"
+            sx={uiStyles.accommodationIdentityLucideIcon(identity.kind)}
+          />
+          <Box
+            component="span"
+            sx={uiStyles.accommodationIdentityBox(compactMobile)}
+          >
+            {compactMobile ? (
+              <>
+                <Box component="span" sx={uiStyles.mobileOnlyInline}>
+                  {identity.compactLabel ?? identity.label}
+                </Box>
+                <Box component="span" sx={uiStyles.desktopInline}>
+                  {identity.label}
+                </Box>
+              </>
+            ) : (
+              identity.label
+            )}
+          </Box>
+        </>
+      )}
       {meta !== undefined && (
         <Box
           component="span"
           sx={uiStyles.accommodationIdentityBox4(compactMobile)}
         >
-          · {meta}
+          {identity.label && '· '}
+          {meta}
         </Box>
       )}
       {people !== undefined && (
         <>
-          <Box component="span">·</Box>
+          {(identity.label || meta !== undefined) && (
+            <Box component="span">·</Box>
+          )}
           <Stack
             component="span"
             {...uiProps.rowTight}

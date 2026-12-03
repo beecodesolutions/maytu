@@ -27,8 +27,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
 import LucideIcon from './components/LucideIcon'
-import { openWorkspaceDialog } from './app/workspaceDialog'
-import { monthKey } from './services/calendar'
+import {
+  navigateWorkspace,
+  reservationCalendarHref,
+} from './app/workspaceLocation'
 import { formatCalendarDate } from './services/dateFormatting'
 import { countryFlag } from './services/countryFlag'
 import { formatMoney } from './services/money'
@@ -201,16 +203,14 @@ export default function ReservationDetailDialog({
                 <Button
                   variant="outlined"
                   startIcon={<LucideIcon icon={CalendarDays} />}
-                  onClick={() =>
-                    openWorkspaceDialog({
-                      kind: 'unit-occupancy',
-                      unitId,
-                      date: reservation.checkInDate,
-                      month: monthKey(reservation.checkInDate),
-                    })
-                  }
+                  href={reservationCalendarHref({
+                    typeId: reservation.accommodationTypeId,
+                    unitId,
+                    date: reservation.checkInDate,
+                  })}
+                  onClick={navigateWorkspace}
                 >
-                  {t('unitOccupancy.title')}
+                  {t('unitOccupancy.viewCalendar')}
                 </Button>
               </Box>
             )}

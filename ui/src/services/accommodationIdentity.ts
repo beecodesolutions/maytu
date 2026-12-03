@@ -27,6 +27,7 @@ export function indexReservationsById<
 export function buildAccommodationIdentity({
   reservation,
   hasReservation = false,
+  unitOnly = false,
   location,
   typeNames,
   typeModes,
@@ -35,6 +36,7 @@ export function buildAccommodationIdentity({
 }: {
   reservation?: ReservationIdentity
   hasReservation?: boolean
+  unitOnly?: boolean
   location?: string | null
   typeNames?: Map<string, string>
   typeModes?: Map<string, string>
@@ -50,6 +52,7 @@ export function buildAccommodationIdentity({
       : mode === 'unlimited'
         ? labels.freeCamping
         : ''
+    const unitOnlyLabel = reservation.unitId ? unitName : ''
     return {
       kind:
         mode === 'individual' || Boolean(reservation.unitId)
@@ -57,11 +60,13 @@ export function buildAccommodationIdentity({
           : mode === 'unlimited'
             ? 'camping'
             : 'neutral',
-      compactLabel:
-        unitName ||
-        (mode === 'unlimited' ? labels.freeCamping : labels.unknownUnit),
-      label:
-        !unitName || unitName === typeName
+      compactLabel: unitOnly
+        ? unitOnlyLabel
+        : unitName ||
+          (mode === 'unlimited' ? labels.freeCamping : labels.unknownUnit),
+      label: unitOnly
+        ? unitOnlyLabel
+        : !unitName || unitName === typeName
           ? typeName
           : `${typeName} · ${unitName}`,
     }

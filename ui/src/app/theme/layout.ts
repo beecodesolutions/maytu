@@ -5,6 +5,7 @@ export const uiProps = {
     partial: 'calendar-partial',
     none: 'calendar-none',
     unlimited: 'calendar-unlimited',
+    hideMarkers: 'calendar-hide-markers',
   },
   compactWidget: { contentSpacing: 1 },
   rowCompact: { direction: 'row', spacing: 0.5 },

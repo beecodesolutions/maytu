@@ -1,5 +1,11 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
-import { DayPicker, Week, type WeekProps } from '@daypicker/react'
+import {
+  Day,
+  DayPicker,
+  Week,
+  type DayProps,
+  type WeekProps,
+} from '@daypicker/react'
 import { es } from '@daypicker/react/locale/es'
 import { createContext, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +17,7 @@ import { calendarWeekSegments } from '../services/calendarEvents'
 export type CalendarDayStatus = {
   tone?: 'free' | 'partial' | 'none' | 'unlimited'
   label?: string
+  hideMarkers?: boolean
 }
 
 type CommonProps = {
@@ -45,6 +52,13 @@ const CalendarEventsContext = createContext<CalendarEvents | undefined>(
   undefined,
 )
 
+type WeekEvents = {
+  segments: ReturnType<typeof calendarWeekSegments<CalendarEvent>>
+  lanes: number
+}
+
+const WeekEventsContext = createContext<WeekEvents | undefined>(undefined)
+
 function WeekWithEvents(props: WeekProps) {
   const events = useContext(CalendarEventsContext)
   const days = props.week.days.map(({ isoDate, outside }) => ({
@@ -57,42 +71,48 @@ function WeekWithEvents(props: WeekProps) {
     0,
   )
   return (
-    <>
-      <Box component={Week} {...props} sx={uiStyles.calendarEventWeek(lanes)} />
-      {events && segments.length > 0 && (
-        <tr>
-          <Box
-            component="td"
-            colSpan={days.length}
-            sx={uiStyles.calendarEventCell}
-          >
-            <Box sx={uiStyles.calendarWeekEvents}>
-              {segments.map((segment) => (
-                <ButtonBase
-                  key={segment.event.id}
-                  aria-label={segment.event.accessibleLabel}
-                  title={segment.event.label}
-                  sx={uiStyles.calendarEvent(segment.event.kind, segment)}
-                  onClick={() => events.onSelect(segment.event, segment.date)}
-                >
-                  <Typography component="span" variant="caption" noWrap>
-                    {segment.event.label}
-                  </Typography>
-                </ButtonBase>
-              ))}
-            </Box>
-            <Box aria-hidden="true" sx={uiStyles.calendarInlineEvents}>
-              {segments.map((segment) => (
-                <Box
-                  key={segment.event.id}
-                  sx={uiStyles.calendarInlineEvent(segment.event.kind, segment)}
-                />
-              ))}
-            </Box>
+    <WeekEventsContext value={{ segments, lanes }}>
+      <Week {...props} />
+    </WeekEventsContext>
+  )
+}
+
+function DayWithEvents(props: DayProps) {
+  const events = useContext(CalendarEventsContext)
+  const week = useContext(WeekEventsContext)
+  const segments = week?.segments.filter(
+    ({ date }) => date === props.day.isoDate,
+  )
+  return (
+    <Box component={Day} {...props} sx={uiStyles.calendarEventDay}>
+      {props.children}
+      {events &&
+        week &&
+        segments?.map((segment) => (
+          <Box key={segment.event.id} sx={uiStyles.calendarEventSpan(segment)}>
+            {segment.lane === 0 && (
+              <ButtonBase
+                aria-label={segment.event.accessibleLabel}
+                title={segment.event.label}
+                sx={uiStyles.calendarEvent(segment.event.kind, week.lanes > 1)}
+                onClick={() => events.onSelect(segment.event, segment.date)}
+              >
+                <Typography component="span" variant="caption" noWrap>
+                  {segment.event.label}
+                </Typography>
+              </ButtonBase>
+            )}
+            <Box
+              aria-hidden="true"
+              sx={uiStyles.calendarInlineEvent(
+                segment.event.kind,
+                segment.lane,
+                week.lanes,
+              )}
+            />
           </Box>
-        </tr>
-      )}
-    </>
+        ))}
+    </Box>
   )
 }
 
@@ -101,6 +121,7 @@ type SingleProps = CommonProps & {
   month: string
   selectedDate?: string
   events?: CalendarEvents
+  reserveEventSpace?: boolean
   days: Record<string, CalendarDayStatus>
   onMonthChange: (month: string) => void
   onChange: (date: string) => void
@@ -120,6 +141,8 @@ export default function Calendar(props: RangeProps | SingleProps) {
       free: (date: Date) => props.days?.[isoDate(date)]?.tone === 'free',
       partial: (date: Date) => props.days?.[isoDate(date)]?.tone === 'partial',
       none: (date: Date) => props.days?.[isoDate(date)]?.tone === 'none',
+      hideMarkers: (date: Date) =>
+        Boolean(props.days?.[isoDate(date)]?.hideMarkers),
       unlimited: (date: Date) =>
         props.days?.[isoDate(date)]?.tone === 'unlimited',
     },
@@ -194,7 +217,11 @@ export default function Calendar(props: RangeProps | SingleProps) {
         <DayPicker
           {...common}
           mode="single"
-          components={props.events ? { Week: WeekWithEvents } : undefined}
+          components={
+            props.events || props.reserveEventSpace
+              ? { Week: WeekWithEvents, Day: DayWithEvents }
+              : undefined
+          }
           month={dateFromIso(`${props.month}-01`)}
           onMonthChange={(month) =>
             props.onMonthChange(isoDate(month).slice(0, 7))

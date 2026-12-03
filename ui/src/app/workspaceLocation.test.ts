@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import {
   migrateWorkspaceHash,
   navigateWorkspace,
+  reservationCalendarHref,
   settingsTabFromPath,
   settingsTabHref,
   workspaceHref,
@@ -59,7 +60,10 @@ it('leaves clean URLs unchanged', () => {
   expect(replaceState).not.toHaveBeenCalled()
 })
 
-function linkEvent(overrides: Partial<MouseEvent<HTMLAnchorElement>> = {}) {
+function linkEvent(
+  overrides: Partial<MouseEvent<HTMLAnchorElement>> = {},
+  href = 'http://localhost/estadias',
+) {
   // Minimal event fixture: only fields consumed by the navigation handler.
   return {
     defaultPrevented: false,
@@ -69,7 +73,7 @@ function linkEvent(overrides: Partial<MouseEvent<HTMLAnchorElement>> = {}) {
     shiftKey: false,
     altKey: false,
     currentTarget: {
-      href: 'http://localhost/estadias',
+      href,
       target: '',
       hasAttribute: () => false,
     },
@@ -108,4 +112,28 @@ it.each([
   const event = linkEvent(modifier)
   navigateWorkspace(event)
   expect(event.preventDefault).not.toHaveBeenCalled()
+})
+
+it('opens a reservation calendar link from a dialog on the same page', () => {
+  const pushState = vi.fn()
+  const dispatchEvent = vi.fn()
+  const href = reservationCalendarHref({
+    typeId: 'type-1',
+    unitId: 'unit-2',
+    date: '2026-12-03',
+  })
+  expect(href).toBe('/reservas?tipo=type-1&unidad=unit-2&fecha=2026-12-03')
+  vi.stubGlobal('window', {
+    location: { pathname: '/reservas', search: href.slice('/reservas'.length) },
+    history: {
+      pushState,
+      state: { campingDialog: { kind: 'reservation-detail' } },
+    },
+    dispatchEvent,
+    scrollTo: vi.fn(),
+  })
+  vi.stubGlobal('document', { getElementById: () => null })
+  navigateWorkspace(linkEvent({}, `http://localhost${href}`))
+  expect(pushState).toHaveBeenCalledWith(null, '', href)
+  expect(dispatchEvent.mock.calls[0]?.[0].type).toBe('popstate')
 })
