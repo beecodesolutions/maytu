@@ -355,7 +355,6 @@ const es = {
     blockStart: 'Inicio del bloqueo',
     blockEnd: 'Fin del bloqueo',
     noReason: 'Sin motivo registrado.',
-    viewReservation: 'Ver reserva',
     viewStay: 'Ver estadía',
   },
   calendar: {

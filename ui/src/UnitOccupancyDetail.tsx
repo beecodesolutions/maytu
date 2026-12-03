@@ -14,6 +14,7 @@ import type { UnitOccupancyEvent } from '@camping/contracts'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
 import { openWorkspaceDialog } from './app/workspaceDialog'
+import CalendarReservationRow from './CalendarReservationRow'
 import SectionCard from './components/SectionCard'
 import LucideIcon from './components/LucideIcon'
 import {
@@ -54,7 +55,8 @@ export function UnitOccupancyLegend() {
 export default function UnitOccupancyDetail({
   date,
   today,
-  unit,
+  accommodationLabel,
+  unitName,
   events,
   emptyMonth,
   loading,
@@ -65,7 +67,8 @@ export default function UnitOccupancyDetail({
 }: {
   date: string
   today: string
-  unit: string
+  accommodationLabel: string
+  unitName?: string
   events?: UnitOccupancyEvent[]
   emptyMonth: boolean
   loading: boolean
@@ -78,7 +81,7 @@ export default function UnitOccupancyDetail({
   return (
     <SectionCard
       title={formatCalendarDate(date, i18n.language, { style: 'full' })}
-      subtitle={unit}
+      subtitle={accommodationLabel}
     >
       <Stack {...uiProps.stackMedium} sx={uiStyles.dayDetailBox}>
         {loading && (
@@ -103,20 +106,35 @@ export default function UnitOccupancyDetail({
               )}
             </Typography>
           ) : (
-            <Box key={date}>
+            <Stack key={date} {...uiProps.stackMedium}>
               {events.map((event) => {
                 const key = occupancyEventKey(event)
+                const selected =
+                  selection?.key === key && selection.date === date
+                    ? selection
+                    : null
+                if (event.kind === 'reservation') {
+                  return (
+                    <CalendarReservationRow
+                      key={key}
+                      reservation={{
+                        ...event,
+                        checkInDate: event.startDate,
+                        checkOutDate: event.endDate,
+                      }}
+                      identity={{ kind: 'individual', label: unitName ?? '' }}
+                      today={today}
+                      focusRequest={selected ?? undefined}
+                    />
+                  )
+                }
                 return (
                   <OccupancyEvent
                     key={key}
                     event={event}
                     today={today}
-                    unit={unit}
-                    selection={
-                      selection?.key === key && selection.date === date
-                        ? selection
-                        : null
-                    }
+                    unitName={unitName}
+                    selection={selected}
                     onExpand={(expanded) =>
                       onSelectionChange(
                         expanded ? { key, date, focus: false } : null,
@@ -125,7 +143,7 @@ export default function UnitOccupancyDetail({
                   />
                 )
               })}
-            </Box>
+            </Stack>
           ))}
       </Stack>
     </SectionCard>
@@ -135,13 +153,13 @@ export default function UnitOccupancyDetail({
 function OccupancyEvent({
   event,
   today,
-  unit,
+  unitName,
   selection,
   onExpand,
 }: {
-  event: UnitOccupancyEvent
+  event: Exclude<UnitOccupancyEvent, { kind: 'reservation' }>
   today: string
-  unit: string
+  unitName?: string
   selection: EventSelection | null
   onExpand: (expanded: boolean) => void
 }) {
@@ -157,11 +175,7 @@ function OccupancyEvent({
     event.kind === 'block' ? t('unitOccupancy.block') : event.responsibleName
   const category = t(`unitOccupancy.${event.kind}`)
   const status =
-    event.kind === 'stay'
-      ? t(`unitOccupancy.${event.status}`)
-      : event.kind === 'reservation'
-        ? t(`calendar.status.${event.status}`)
-        : null
+    event.kind === 'stay' ? t(`unitOccupancy.${event.status}`) : null
   const dates =
     event.kind === 'block'
       ? [
@@ -172,11 +186,9 @@ function OccupancyEvent({
           [t('unitOccupancy.start'), formatted(event.startDate)],
           [
             t('unitOccupancy.estimatedDeparture'),
-            formatted(
-              event.kind === 'stay' ? event.estimatedDeparture : event.endDate,
-            ),
+            formatted(event.estimatedDeparture),
           ],
-          ...(event.kind === 'stay' && event.actualDeparture
+          ...(event.actualDeparture
             ? [
                 [
                   t('unitOccupancy.actualDeparture'),
@@ -185,7 +197,7 @@ function OccupancyEvent({
               ]
             : []),
         ]
-  let facts = [[t('unitOccupancy.unit'), unit], ...dates]
+  let facts = unitName ? [[t('unitOccupancy.unit'), unitName], ...dates] : dates
   if (event.kind !== 'block') {
     const money = (amount: number) =>
       formatMoney(amount, event.account.currency, i18n.language)
@@ -269,18 +281,14 @@ function OccupancyEvent({
               <Button
                 variant="outlined"
                 onClick={() =>
-                  openWorkspaceDialog(
-                    event.kind === 'reservation'
-                      ? { kind: 'reservation-detail', id: event.id }
-                      : { kind: 'stay', id: event.id, action: 'detail' },
-                  )
+                  openWorkspaceDialog({
+                    kind: 'stay',
+                    id: event.id,
+                    action: 'detail',
+                  })
                 }
               >
-                {t(
-                  event.kind === 'reservation'
-                    ? 'unitOccupancy.viewReservation'
-                    : 'unitOccupancy.viewStay',
-                )}
+                {t('unitOccupancy.viewStay')}
               </Button>
             </Box>
           )}

@@ -7,7 +7,6 @@ import {
   Box,
   Button,
   Chip,
-  ListItemButton,
   MenuItem,
   Stack,
   TextField,
@@ -27,8 +26,7 @@ import {
   useReservationCalendarFilters,
 } from './app/workspaceLocation'
 import { occupiesDate, occupancyEventKey } from './services/calendarEvents'
-import { openWorkspaceDialog } from './app/workspaceDialog'
-import AccommodationIdentity from './AccommodationIdentity'
+import CalendarReservationRow from './CalendarReservationRow'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
 import type {
   AccommodationType,
@@ -52,10 +50,7 @@ import {
   typeNameById,
   type AvailabilitySummary,
 } from './services/calendar'
-import {
-  formatCalendarDate,
-  formatCalendarDateRange,
-} from './services/dateFormatting'
+import { formatCalendarDate } from './services/dateFormatting'
 
 type Props = { profile: CampingProfile; refreshKey?: number }
 const allTypes = 'all'
@@ -152,6 +147,7 @@ function DayDetail({
   typeNames,
   typeModes,
   unitNames,
+  singletonUnits,
 }: {
   date: string
   today: string
@@ -161,6 +157,7 @@ function DayDetail({
   typeNames: Map<string, string>
   typeModes: Map<string, string>
   unitNames: Map<string, string>
+  singletonUnits: Map<string, string | null>
 }) {
   const { t, i18n } = useTranslation()
   const [readReservations] = useLazyReservationsQuery()
@@ -250,54 +247,27 @@ function DayDetail({
           )}
         <Stack {...uiProps.stackMedium}>
           {currentReservations.map((reservation) => (
-            <ListItemButton
+            <CalendarReservationRow
               key={reservation.id}
-              disableGutters
-              sx={uiStyles.dayDetailReservationButton}
-              onClick={() =>
-                openWorkspaceDialog({
-                  kind: 'reservation-detail',
-                  id: reservation.id,
-                })
-              }
-            >
-              <Stack {...uiProps.row} sx={uiStyles.availabilityCalendarStack}>
-                <Typography sx={uiStyles.boldText}>
-                  {reservation.responsibleName}
-                </Typography>
-                <Chip
-                  size="small"
-                  label={t(`calendar.status.${reservation.status}`)}
-                />
-              </Stack>
-              <AccommodationIdentity
-                identity={buildAccommodationIdentity({
-                  reservation,
-                  unitOnly: typeId !== undefined,
-                  typeNames,
-                  typeModes,
-                  unitNames,
-                  labels: {
-                    accommodation: t('home.accommodation'),
-                    freeCamping: t('home.freeCamping'),
-                    unknownUnit: t('home.unknownUnit'),
-                  },
-                })}
-                people={
-                  reservation.adults +
-                  reservation.children +
-                  reservation.infants
-                }
-              />
-              <Typography variant="caption" color="text.secondary">
-                {formatCalendarDateRange(
-                  reservation.checkInDate,
-                  reservation.checkOutDate,
-                  today,
-                  i18n.language,
-                )}
-              </Typography>
-            </ListItemButton>
+              reservation={reservation}
+              today={today}
+              identity={buildAccommodationIdentity({
+                reservation,
+                unitOnly: typeId !== undefined,
+                showUnit:
+                  reservation.unitId === null ||
+                  singletonUnits.get(reservation.accommodationTypeId) !==
+                    reservation.unitId,
+                typeNames,
+                typeModes,
+                unitNames,
+                labels: {
+                  accommodation: t('home.accommodation'),
+                  freeCamping: t('home.freeCamping'),
+                  unknownUnit: t('home.unknownUnit'),
+                },
+              })}
+            />
           ))}
         </Stack>
       </Box>
@@ -340,8 +310,12 @@ export default function AvailabilityCalendar({
   const unit =
     unitOptions.find(({ id }) => id === filters.unitId) ??
     (unitOptions.length === 1 ? unitOptions[0] : undefined)
-  const unitLabel =
-    unit && displayedType ? `${unit.name} · ${displayedType.name}` : undefined
+  const unitName = unitOptions.length > 1 ? unit?.name : undefined
+  const accommodationLabel = displayedType
+    ? unitName && unitName !== displayedType.name
+      ? `${unitName} · ${displayedType.name}`
+      : displayedType.name
+    : undefined
   const availability = useAvailabilityQuery(
     {
       checkInDate: range.start,
@@ -373,6 +347,14 @@ export default function AvailabilityCalendar({
     () => new Map((units.data ?? []).map((unit) => [unit.id, unit.name])),
     [units.data],
   )
+  const singletonUnits = useMemo(() => {
+    const byType = new Map<string, string | null>()
+    for (const unit of units.currentData ?? []) {
+      if (!unit.enabled) continue
+      byType.set(unit.typeId, byType.has(unit.typeId) ? null : unit.id)
+    }
+    return byType
+  }, [units.currentData])
   const typeNames = useMemo(() => typeNameById(types.data ?? []), [types.data])
   const typeModes = useMemo(
     () =>
@@ -494,15 +476,6 @@ export default function AvailabilityCalendar({
               ))}
             </TextField>
           )}
-          {unitOptions.length === 1 && unit && (
-            <Typography
-              variant="body2"
-              noWrap
-              sx={uiStyles.availabilityUnitFilter}
-            >
-              {unit.name}
-            </Typography>
-          )}
           <Button
             size="small"
             sx={uiStyles.availabilityToday}
@@ -623,12 +596,13 @@ export default function AvailabilityCalendar({
           <Alert severity="info">{t('calendar.empty')}</Alert>
         )}
       </SectionCard>
-      {unit && unitLabel ? (
+      {unit && accommodationLabel ? (
         <UnitOccupancyDetail
           key={unit.id}
           date={visibleDate}
           today={occupancyToday}
-          unit={unitLabel}
+          accommodationLabel={accommodationLabel}
+          unitName={unitName}
           events={occupancy.currentData ? daysEvents : undefined}
           emptyMonth={events.length === 0}
           loading={occupancy.isFetching && !occupancy.currentData}
@@ -654,6 +628,7 @@ export default function AvailabilityCalendar({
             typeNames={typeNames}
             typeModes={typeModes}
             unitNames={unitNames}
+            singletonUnits={singletonUnits}
           />
         )
       )}

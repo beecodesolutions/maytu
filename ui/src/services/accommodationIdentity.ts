@@ -28,6 +28,7 @@ export function buildAccommodationIdentity({
   reservation,
   hasReservation = false,
   unitOnly = false,
+  showUnit = true,
   location,
   typeNames,
   typeModes,
@@ -37,6 +38,7 @@ export function buildAccommodationIdentity({
   reservation?: ReservationIdentity
   hasReservation?: boolean
   unitOnly?: boolean
+  showUnit?: boolean
   location?: string | null
   typeNames?: Map<string, string>
   typeModes?: Map<string, string>
@@ -47,11 +49,13 @@ export function buildAccommodationIdentity({
     const mode = typeModes?.get(reservation.accommodationTypeId)
     const typeName =
       typeNames?.get(reservation.accommodationTypeId) ?? labels.accommodation
-    const unitName = reservation.unitId
-      ? (unitNames?.get(reservation.unitId) ?? labels.unknownUnit)
-      : mode === 'unlimited'
-        ? labels.freeCamping
-        : ''
+    const unitName = !showUnit
+      ? ''
+      : reservation.unitId
+        ? (unitNames?.get(reservation.unitId) ?? labels.unknownUnit)
+        : mode === 'unlimited'
+          ? labels.freeCamping
+          : ''
     const unitOnlyLabel = reservation.unitId ? unitName : ''
     return {
       kind:
@@ -62,8 +66,10 @@ export function buildAccommodationIdentity({
             : 'neutral',
       compactLabel: unitOnly
         ? unitOnlyLabel
-        : unitName ||
-          (mode === 'unlimited' ? labels.freeCamping : labels.unknownUnit),
+        : !showUnit
+          ? typeName
+          : unitName ||
+            (mode === 'unlimited' ? labels.freeCamping : labels.unknownUnit),
       label: unitOnly
         ? unitOnlyLabel
         : !unitName || unitName === typeName

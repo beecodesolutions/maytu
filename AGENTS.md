@@ -2,6 +2,10 @@
 
 - Escribe todos los textos dirigidos al usuario en español neutro. Usa el tuteo (tú) y evita el voseo (vos) y los regionalismos. Aplica esta regla a la interfaz y a los mensajes de validación y error de la API.
 
+# Tipos y unidades de alojamiento
+
+- Si un tipo tiene una sola unidad habilitada, usa el nombre del tipo para identificar el alojamiento. Selecciona la unidad automáticamente cuando el flujo la requiera y omite el selector y el nombre de la unidad, aunque el nombre de la unidad sea distinto. Cuando una lista ya está filtrada por tipo, omite también ese nombre en cada fila. Si hay varias unidades habilitadas, permite distinguirlas por nombre.
+
 # MUI theme and visual styles
 
 - Define all visual styling in `ui/src/app/theme.ts` and `ui/src/app/theme/`. Both light and dark themes must use the same shared definitions; keep palette values mode-specific where needed.
