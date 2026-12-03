@@ -7,7 +7,7 @@ const dialogSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('stay'),
     id: z.string(),
-    action: z.enum(['detail', 'payment', 'close', 'extras']),
+    action: z.enum(['detail', 'payment', 'close', 'extras', 'history']),
   }),
   z.object({ kind: z.literal('reservation-check-in'), id: z.string() }),
   z.object({ kind: z.literal('reservation-detail'), id: z.string() }),

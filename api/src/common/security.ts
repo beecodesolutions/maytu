@@ -3,7 +3,7 @@ import type { Request } from 'express'
 import { ForbiddenException } from '@nestjs/common'
 
 export const SESSION_COOKIE = 'camping_session'
-export const SESSION_TTL_SECONDS = 12 * 60 * 60
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')

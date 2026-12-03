@@ -1,9 +1,24 @@
 import { todayInTimezone } from '@camping/contracts'
 import { expect, it } from 'vitest'
-import { groupStayDepartures } from './stayDepartures'
+import { checkoutDepartureDate, groupStayDepartures } from './stayDepartures'
 
 const activeStay = { closure: null, estimatedDeparture: '2026-11-23' }
 const tomorrowStay = { closure: null, estimatedDeparture: '2026-11-24' }
+
+it('quotes a linked stay on its accepted departure even when it is overdue', () => {
+  expect(
+    checkoutDepartureDate(
+      { reservationId: 'reservation', estimatedDeparture: '2026-11-28' },
+      '2026-11-29',
+    ),
+  ).toBe('2026-11-28')
+  expect(
+    checkoutDepartureDate(
+      { reservationId: null, estimatedDeparture: '2026-11-28' },
+      '2026-11-29',
+    ),
+  ).toBe('2026-11-29')
+})
 
 it('uses the camping date when UTC has already crossed midnight', () => {
   const now = new Date('2026-11-24T02:00:00Z')

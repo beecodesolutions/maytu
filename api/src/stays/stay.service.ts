@@ -68,8 +68,44 @@ export class StayService {
         })
         const parsed = checkInSchemaForTimezone(camping.timezone).safeParse(raw)
         if (!parsed.success) throw zodBadRequest(parsed.error)
+        const { payment, ...details } = parsed.data
+        if (payment) {
+          const replay = await this.findIdempotentPayment(
+            manager,
+            camping.id,
+            payment.idempotencyKey,
+          )
+          if (replay) {
+            if (!replay.stayId || replay.reservationId)
+              throw this.idempotencyConflict()
+            const previous = await this.findStay(
+              camping.id,
+              replay.stayId,
+              manager,
+            )
+            const matchingDetails =
+              previous.responsibleName === details.responsibleName &&
+              previous.document === details.document &&
+              previous.nationality === details.nationality &&
+              previous.phone === details.phone &&
+              previous.arrivalDate === details.arrivalDate &&
+              previous.estimatedDeparture ===
+                (details.estimatedDeparture || null) &&
+              previous.adults === details.adults &&
+              previous.children === details.children &&
+              previous.infants === details.infants &&
+              previous.pets === (details.pets ?? 0) &&
+              previous.hasVehicle === details.hasVehicle &&
+              previous.vehicleDescription === details.vehicleDescription &&
+              previous.licensePlate === details.licensePlate &&
+              previous.location === details.location
+            if (!matchingDetails) throw this.idempotencyConflict()
+            this.assertSamePayment(replay, previous.id, payment)
+            return { id: previous.id }
+          }
+        }
         const stay = manager.create(StayEntity, {
-          ...parsed.data,
+          ...details,
           campingId: camping.id,
           createdById: context.user.id,
           estimatedDeparture: parsed.data.estimatedDeparture || null,
@@ -88,6 +124,19 @@ export class StayService {
           stay.arrivalDate,
         )
         const saved = await manager.save(StayEntity, stay)
+        if (payment) {
+          saved.payments = []
+          const departure =
+            saved.estimatedDeparture ?? todayInTimezone(camping.timezone)
+          const balance = this.calculate(saved, departure).totalMinor
+          await this.recordCheckInPayment(
+            manager,
+            context,
+            saved,
+            payment,
+            balance,
+          )
+        }
         return { id: saved.id }
       },
     )
@@ -518,6 +567,47 @@ export class StayService {
       )
     stay.reservation = reservation
     return { stay, reservation }
+  }
+
+  async recordCheckInPayment(
+    manager: EntityManager,
+    context: AuthContext,
+    stay: StayEntity,
+    input: PaymentValues,
+    balance: number,
+    reservation?: ReservationEntity,
+  ): Promise<void> {
+    if (input.amountMinor > balance)
+      throw conflict('El pago supera el saldo pendiente', 'OVERPAYMENT')
+    this.validatePaymentDate(input.paidOn, context.camping.timezone)
+    const { payment, created } = await this.appendPayment(
+      manager,
+      context,
+      stay,
+      input,
+    )
+    if (reservation && created)
+      await this.advanceLinkedReservationPayment(
+        manager,
+        context,
+        reservation,
+        stay,
+        payment,
+      )
+  }
+
+  async verifyCheckInPaymentReplay(
+    manager: EntityManager,
+    stay: StayEntity,
+    input: PaymentValues,
+  ): Promise<void> {
+    const existing = await this.findIdempotentPayment(
+      manager,
+      stay.campingId,
+      input.idempotencyKey,
+    )
+    if (!existing) throw this.idempotencyConflict()
+    this.assertSamePayment(existing, stay.id, input)
   }
 
   private async appendPayment(

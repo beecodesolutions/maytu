@@ -16,17 +16,16 @@ import {
 } from '@mui/material'
 import type { CampingProfile, ReservationResponse } from '@camping/contracts'
 import { todayInTimezone } from '@camping/contracts'
-import {
-  IdCard,
-  Mail,
-  NotebookPen,
-  Phone,
-  Signpost,
-} from 'lucide-react'
+import { IdCard, Mail, NotebookPen, Phone, Signpost } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
 import LucideIcon from './components/LucideIcon'
+import {
+  navigateWorkspace,
+  reservationCalendarHref,
+} from './app/workspaceLocation'
+import { formatCalendarDate } from './services/dateFormatting'
 import { countryFlag } from './services/countryFlag'
 import { formatMoney } from './services/money'
 import {
@@ -36,12 +35,13 @@ import {
 } from './services/api'
 import ReservationReview from './ReservationReview'
 import ReservationCheckInDialog from './ReservationCheckInDialog'
+import { CalendarDays } from 'lucide-react'
 
 type Props = {
   id: string
   profile: CampingProfile
   onClose: () => void
-  onCheckInSuccess: () => void
+  onCheckInSuccess: (reservation: ReservationResponse) => void
 }
 
 const guestFields = [
@@ -55,8 +55,7 @@ const reservationFields = [
 ] as const
 
 type DetailField =
-  | (typeof guestFields)[number]
-  | (typeof reservationFields)[number]
+  (typeof guestFields)[number] | (typeof reservationFields)[number]
 
 export default function ReservationDetailDialog({
   id,
@@ -74,11 +73,12 @@ export default function ReservationDetailDialog({
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
   const reservation = query.currentData
+  const unitId = reservation?.unitId
   const document = reservation?.document?.trim()
   const country = reservation?.nationality
   const countryName = country
-    ? new Intl.DisplayNames(i18n.language, { type: 'region' }).of(country) ??
-      country
+    ? (new Intl.DisplayNames(i18n.language, { type: 'region' }).of(country) ??
+      country)
     : null
   const renderFields = (fields: readonly DetailField[]) =>
     fields.flatMap(({ name, label, icon }) => {
@@ -114,10 +114,6 @@ export default function ReservationDetailDialog({
     reservation.checkInDate <= today &&
     today < reservation.checkOutDate &&
     !checkedInName
-  const formatPaymentDate = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  })
   const type = types.data?.find(
     (item) => item.id === reservation?.accommodationTypeId,
   )
@@ -195,6 +191,22 @@ export default function ReservationDetailDialog({
                 },
               }}
             />
+            {unitId && (
+              <Box>
+                <Button
+                  variant="outlined"
+                  startIcon={<LucideIcon icon={CalendarDays} />}
+                  href={reservationCalendarHref({
+                    typeId: reservation.accommodationTypeId,
+                    unitId,
+                    date: reservation.checkInDate,
+                  })}
+                  onClick={navigateWorkspace}
+                >
+                  {t('unitOccupancy.viewCalendar')}
+                </Button>
+              </Box>
+            )}
             <Divider />
             <Stack {...uiProps.stackSmall}>
               <Typography component="h3" variant="subtitle1">
@@ -208,7 +220,7 @@ export default function ReservationDetailDialog({
               {reservation.payments.map((payment) => (
                 <Stack key={payment.id} {...uiProps.stackSmall}>
                   <Typography variant="body2">
-                    {formatPaymentDate.format(new Date(payment.paidOn))} ·{' '}
+                    {formatCalendarDate(payment.paidOn, i18n.language)} ·{' '}
                     {t(`stay.paymentMethods.${payment.method}`)} ·{' '}
                     {money(
                       payment.amountMinor,
@@ -276,7 +288,10 @@ export default function ReservationDetailDialog({
                         <Tooltip title={t('checkIn.nationality')}>
                           <Stack {...uiProps.rowSmall} role="group">
                             <span aria-hidden>{countryFlag(country)}</span>
-                            <Typography variant="body2" sx={uiStyles.wrappedText}>
+                            <Typography
+                              variant="body2"
+                              sx={uiStyles.wrappedText}
+                            >
                               {countryName}
                             </Typography>
                           </Stack>
@@ -290,7 +305,11 @@ export default function ReservationDetailDialog({
                           role="group"
                           sx={uiStyles.reservationDetailIdentity}
                         >
-                          <LucideIcon icon={IdCard} fontSize="small" aria-hidden />
+                          <LucideIcon
+                            icon={IdCard}
+                            fontSize="small"
+                            aria-hidden
+                          />
                           <Typography variant="body2" sx={uiStyles.wrappedText}>
                             {document}
                           </Typography>
@@ -332,10 +351,10 @@ export default function ReservationDetailDialog({
           reservation={checkInReservation}
           timezone={profile.timezone}
           onClose={() => setCheckInReservation(null)}
-          onSuccess={(name) => {
+          onSuccess={(updated) => {
             setCheckInReservation(null)
-            setCheckedInName(name)
-            onCheckInSuccess()
+            setCheckedInName(updated.responsibleName)
+            onCheckInSuccess(updated)
           }}
         />
       )}

@@ -335,6 +335,28 @@ const es = {
     deactivateHelp:
       '“{{name}}” dejará de estar disponible para nuevos cargos. Su historial se conserva y puedes reactivarlo después.',
   },
+  unitOccupancy: {
+    unit: 'Unidad',
+    allUnits: 'Todas las unidades',
+    viewCalendar: 'Ver en calendario',
+    loadError: 'No pudimos cargar las unidades.',
+    eventsError: 'No pudimos cargar la ocupación de esta unidad.',
+    emptyMonth: 'Este mes no tiene eventos.',
+    emptyDay: 'Este día no tiene eventos.',
+    reservation: 'Reserva',
+    stay: 'Estadía',
+    block: 'Bloqueo',
+    active: 'En curso',
+    overdue: 'Salida atrasada',
+    closed: 'Finalizada',
+    start: 'Entrada',
+    estimatedDeparture: 'Salida estimada',
+    actualDeparture: 'Salida efectiva',
+    blockStart: 'Inicio del bloqueo',
+    blockEnd: 'Fin del bloqueo',
+    noReason: 'Sin motivo registrado.',
+    viewStay: 'Ver estadía',
+  },
   calendar: {
     title: 'Disponibilidad',
     subtitle: 'Consulta el inventario por tipo y fecha.',
@@ -392,10 +414,15 @@ const es = {
     addExtraAction: 'Agregar extra',
     moreActions: 'Más acciones',
     extraError: 'No pudimos guardar el extra.',
-    closeTitle: 'Cerrar alojamiento',
+    closeTitle: 'Registrar salida',
     closedSummary: 'Cierre registrado',
     closedAt: 'Cerrado el',
     departureDate: 'Fecha de salida',
+    agreedDepartureDate: 'Fecha de salida acordada',
+    agreedDepartureFuture:
+      'La salida acordada todavía no ha llegado. Revisa la reserva si necesitas cerrar antes.',
+    agreedDepartureMissing: 'La reserva no tiene una fecha de salida acordada.',
+    departureDateInvalid: 'Elige una fecha entre el ingreso y hoy.',
     previewTotal: 'Previsualizar total',
     nights: 'Noches',
     accommodation: 'Alojamiento',
@@ -405,6 +432,7 @@ const es = {
     totalCalculated: 'Total calculado; los pagos se registran por separado.',
     account: 'Cuenta',
     paid: 'Pagado',
+    paidAmount: 'Pagado {{amount}}',
     remaining: 'Pendiente',
     balance: 'Saldo',
     credit: 'Saldo a favor',
@@ -426,6 +454,11 @@ const es = {
     },
     recordPayment: 'Registrar pago',
     confirmPaymentClose: 'Registrar pago y cerrar',
+    checkoutSuccess: 'Salida registrada. Saldo final: {{amount}}.',
+    checkoutConflict:
+      'La estadía cambió. Revisa el saldo actualizado antes de confirmar.',
+    closing: 'Registrando salida…',
+    paymentHistory: 'Historial de pagos',
     closePaymentHelp:
       'Para cerrar, registra exactamente {{amount}} con el pago incluido.',
     closeBalanceRequired:
@@ -435,7 +468,7 @@ const es = {
     paymentValidation: 'Revisa monto, fecha, medio de pago y nota del pago.',
     paymentTooLarge:
       'El pago no puede superar el saldo pendiente de este alojamiento.',
-    confirmClose: 'Confirmar cierre',
+    confirmClose: 'Confirmar salida',
     versionConflict:
       'El alojamiento cambió. Vuelve a previsualizar el total antes de confirmar.',
     quoteError: 'No pudimos calcular el total.',
@@ -446,7 +479,8 @@ const es = {
     register: 'Registrar ingreso',
     title: 'Registrar ingreso',
     responsibleSection: 'Responsable del grupo',
-    reservationSection: 'Reserva',
+    reservationSection: 'Fechas y huéspedes',
+    stayStep: 'Estadía',
     notesSection: 'Notas internas',
     responsibleName: 'Nombre',
     arrivalDate: 'Fecha de ingreso',
@@ -481,9 +515,19 @@ const es = {
     reservationSaveError:
       'No pudimos registrar el check-in de la reserva. Intenta de nuevo.',
     saving: 'Registrando…',
-    success: 'Ingreso de {{name}} registrado.',
+    success: 'Ingreso registrado · {{name}}',
     saveError:
       'No pudimos registrar el ingreso. Tus datos siguen aquí; intenta de nuevo.',
+    paymentUncertain:
+      'No pudimos confirmar el ingreso y el pago. Reintenta para comprobar el mismo registro.',
+  },
+  paymentStep: {
+    title: 'Registrar un pago inicial',
+    quickAmounts: 'Porcentajes del total',
+    percent: '{{percent}} %',
+    withPayment: 'Registrar pago y confirmar',
+    withoutPayment: 'Confirmar',
+    noBalance: 'No hay saldo para registrar un pago.',
   },
   validation: {
     money:

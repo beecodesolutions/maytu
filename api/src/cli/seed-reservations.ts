@@ -572,12 +572,16 @@ async function main(): Promise<void> {
     const anchor = first
       ? dateFrom(first.checkInDate, -RESERVATIONS[0].startOffset)
       : todayInTimezone(context.camping.timezone)
+    const paymentService = new ReservationPaymentsService(dataSource)
     const reservationService = new ReservationService(
       dataSource,
       new AvailabilityService(dataSource),
+      paymentService,
     )
-    const paymentService = new ReservationPaymentsService(dataSource)
-    const checkInService = new ReservationCheckInService(dataSource)
+    const checkInService = new ReservationCheckInService(
+      dataSource,
+      new StayService(dataSource),
+    )
     let added = 0
     for (const seed of RESERVATIONS) {
       try {

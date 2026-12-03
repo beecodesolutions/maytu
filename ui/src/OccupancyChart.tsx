@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { Box, Paper, Stack, Typography, useTheme } from '@mui/material'
 import { BarChart3 } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
+import { todayInTimezone } from '@camping/contracts'
+import { addDays } from './services/calendar'
+import { formatCalendarDate } from './services/dateFormatting'
 import {
   Bar,
   BarChart,
@@ -21,18 +24,15 @@ export default function OccupancyChart() {
   const { t, i18n } = useTranslation()
   const theme = useTheme()
   const chartStyles = occupancyChartProps(theme)
-  const today = new Date()
-  const data = exampleGroups.map((groups, index) => {
-    const date = new Date(today)
-    date.setDate(today.getDate() - (6 - index))
-    return {
-      day: date.toLocaleDateString(i18n.language, {
-        day: 'numeric',
-        month: 'numeric',
-      }),
-      groups,
-    }
-  })
+  const today = todayInTimezone(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  )
+  const data = exampleGroups.map((groups, index) => ({
+    day: formatCalendarDate(addDays(today, index - 6), i18n.language, {
+      style: 'numeric',
+    }),
+    groups,
+  }))
 
   return (
     <Paper

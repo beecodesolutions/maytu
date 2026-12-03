@@ -255,6 +255,12 @@ test('walk-in uses the quoted rate and concurrent retries share one stay', async
     ...body,
     responsibleName: 'Ingreso directo',
     checkInOnCreate: true,
+    payment: {
+      amountMinor: 100,
+      method: 'cash',
+      paidOn: todayUtc(),
+      idempotencyKey: randomUUID(),
+    },
     idempotencyKey: randomUUID(),
     acceptedTotalMinor: quote.value.priceSnapshot.totalMinor,
   }
@@ -272,8 +278,14 @@ test('walk-in uses the quoted rate and concurrent retries share one stay', async
   }
   assert.equal(first.value.stayId, retry.value.stayId)
   assert.equal(first.value.id, retry.value.id)
+  const payments = await dataSource.query(
+    'SELECT stay_id FROM camping_private.payments WHERE reservation_id = $1',
+    [first.value.id],
+  )
+  assert.deepEqual(payments, [{ stay_id: first.value.stayId }])
   const futureAttempt = {
     ...attempt,
+    payment: undefined,
     idempotencyKey: randomUUID(),
     checkInDate: dateShift(todayUtc(), 1),
     checkOutDate: dateShift(todayUtc(), 2),

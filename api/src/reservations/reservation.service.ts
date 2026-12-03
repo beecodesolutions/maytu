@@ -1,3 +1,5 @@
+import { StayService } from '../stays/stay.service'
+import { ReservationPaymentsService } from './reservation-payments.service'
 import { ReservationCheckInService } from './reservation-checkin.service'
 import { capacitySuitability, humanOccupancy } from '@camping/contracts'
 import { availableBeds, assignBeds } from '../accommodations/bed-inventory'
@@ -162,8 +164,10 @@ export class ReservationService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly availabilityService: AvailabilityService,
+    private readonly reservationPayments: ReservationPaymentsService,
     private readonly checkIns: ReservationCheckInService = new ReservationCheckInService(
       dataSource,
+      new StayService(dataSource),
     ),
   ) {}
 
@@ -386,8 +390,11 @@ export class ReservationService {
         })
         const snapshot = this.calculateSnapshot(input, type, camping, undefined)
         ensureAccepted(input, snapshot.totalMinor)
+        const { payment, ...details } = input
+        if (payment && payment.amountMinor > snapshot.totalMinor)
+          throw conflict('El pago supera el saldo pendiente', 'OVERPAYMENT')
         const row = manager.create(ReservationEntity, {
-          ...input,
+          ...details,
           campingId: context.camping.id,
           unitId: input.unitId ?? null,
           email: input.email ?? null,
@@ -419,6 +426,13 @@ export class ReservationService {
           null,
           state(saved),
         )
+        if (payment)
+          await this.reservationPayments.recordWithinTransaction(
+            manager,
+            context,
+            saved,
+            payment,
+          )
         if (input.checkInOnCreate)
           return this.checkIns.checkInWithManager(manager, context, saved.id, {
             version: saved.version,
@@ -1094,7 +1108,7 @@ export class ReservationService {
       )
     await assertUnitAvailable(
       manager,
-      campingId,
+      camping,
       input.unitId,
       input.checkInDate,
       input.checkOutDate,

@@ -91,7 +91,10 @@ async function countRows(sql, parameters = []) {
   return Number(row.count)
 }
 
-async function createAndCheckIn() {
+async function createAndCheckIn({
+  payAtBothSteps = false,
+  unitId = ids.unit,
+} = {}) {
   const today = todayUtc()
   const checkInDate = dateShift(today, -2)
   const checkOutDate = today
@@ -100,7 +103,7 @@ async function createAndCheckIn() {
     method: 'POST',
     body: {
       accommodationTypeId: ids.type,
-      unitId: ids.unit,
+      unitId,
       checkInDate,
       checkOutDate,
       adults: 1,
@@ -109,24 +112,40 @@ async function createAndCheckIn() {
     },
   })
   assert.equal(quote.response.status, 201, JSON.stringify(quote.value))
-  const created = await request('/api/reservations', {
-    method: 'POST',
-    body: {
-      accommodationTypeId: ids.type,
-      unitId: ids.unit,
-      checkInDate,
-      checkOutDate,
-      responsibleName: 'Linked stay guest',
-      adults: 1,
-      children: 0,
-      infants: 0,
-      idempotencyKey: randomUUID(),
-      acceptedTotalMinor: quote.value.priceSnapshot.totalMinor - 200,
-      agreedTotalMinor: quote.value.priceSnapshot.totalMinor - 200,
-      priceAdjustmentReason: 'Direct booking discount',
-    },
-  })
+  const reservationInput = {
+    accommodationTypeId: ids.type,
+    unitId,
+    checkInDate,
+    checkOutDate,
+    responsibleName: 'Linked stay guest',
+    adults: 1,
+    children: 0,
+    infants: 0,
+    idempotencyKey: randomUUID(),
+    acceptedTotalMinor: quote.value.priceSnapshot.totalMinor - 200,
+    agreedTotalMinor: quote.value.priceSnapshot.totalMinor - 200,
+    priceAdjustmentReason: 'Direct booking discount',
+    ...(payAtBothSteps
+      ? {
+          payment: {
+            amountMinor: 100,
+            method: 'cash',
+            paidOn: today,
+            idempotencyKey: randomUUID(),
+          },
+        }
+      : {}),
+  }
+  const reserve = (body) =>
+    request('/api/reservations', { method: 'POST', body })
+  const created = await reserve(reservationInput)
   assert.equal(created.response.status, 201, JSON.stringify(created.value))
+  if (payAtBothSteps) {
+    const replayed = await reserve(reservationInput)
+    assert.equal(replayed.value.id, created.value.id)
+    assert.equal(replayed.value.payments.length, 1)
+    assert.equal(replayed.value.account.paidMinor, 100)
+  }
   const checkInQuote = await request(
     `/api/reservations/${created.value.id}/check-in/quote`,
     {
@@ -139,19 +158,50 @@ async function createAndCheckIn() {
     201,
     JSON.stringify(checkInQuote.value),
   )
-  const checkedIn = await request(
-    `/api/reservations/${created.value.id}/check-in`,
-    {
+  const total = checkInQuote.value.priceSnapshot.totalMinor
+  const checkIn = (body) =>
+    request(`/api/reservations/${created.value.id}/check-in`, {
       method: 'POST',
-      body: {
-        version: created.value.version,
-        arrivalDate,
-        acceptedTotalMinor: checkInQuote.value.priceSnapshot.totalMinor,
-      },
-    },
-  )
+      body,
+    })
+  const arrival = {
+    version: created.value.version,
+    arrivalDate,
+    acceptedTotalMinor: total,
+    ...(payAtBothSteps
+      ? {
+          payment: {
+            amountMinor: total - 100,
+            method: 'card',
+            paidOn: today,
+            idempotencyKey: randomUUID(),
+          },
+        }
+      : {}),
+  }
+  if (arrival.payment) {
+    const rejected = await checkIn({
+      ...arrival,
+      payment: { ...arrival.payment, amountMinor: total },
+    })
+    assert.equal(rejected.response.status, 409, JSON.stringify(rejected.value))
+    assert.equal(errorCode(rejected), 'OVERPAYMENT')
+    const stillConfirmed = await request(
+      `/api/reservations/${created.value.id}`,
+    )
+    assert.equal(stillConfirmed.value.status, 'confirmed')
+    assert.equal(stillConfirmed.value.payments.length, 1)
+  }
+  const checkedIn = await checkIn(arrival)
   assert.equal(checkedIn.response.status, 201, JSON.stringify(checkedIn.value))
   assert.ok(checkedIn.value.stayId)
+  if (payAtBothSteps) {
+    const replayed = await checkIn(arrival)
+    assert.equal(replayed.response.status, 201, JSON.stringify(replayed.value))
+    assert.equal(replayed.value.stayId, checkedIn.value.stayId)
+    assert.equal(replayed.value.payments.length, 2)
+    assert.equal(replayed.value.account.balanceMinor, 0)
+  }
   return {
     reservation: checkedIn.value,
     stayId: checkedIn.value.stayId,
@@ -279,6 +329,39 @@ after(async () => {
     [campingIds],
   )
   await dataSource.destroy()
+})
+
+test('reservation deposit and check-in settlement produce one linked account', async () => {
+  const unitId = randomUUID()
+  await dataSource.query(
+    `INSERT INTO camping_private.accommodation_units
+      (id, camping_id, accommodation_type_id, name, max_occupancy)
+     VALUES ($1, $2, $3, 'A-2', 4)`,
+    [unitId, ids.camping, ids.type],
+  )
+  const fixture = await createAndCheckIn({ payAtBothSteps: true, unitId })
+  const stay = await request(`/api/stays/${fixture.stayId}`)
+  assert.equal(stay.value.payments.length, 2)
+  assert.equal(stay.value.account.balanceMinor, 0)
+  assert.ok(
+    stay.value.payments.every(
+      (payment) => payment.reservationId === fixture.reservation.id,
+    ),
+  )
+
+  const quote = await request(`/api/stays/${fixture.stayId}/quote`, {
+    method: 'POST',
+    body: { departureDate: fixture.departureDate },
+  })
+  assert.equal(quote.value.account.balanceMinor, 0)
+  const closed = await request(`/api/stays/${fixture.stayId}/close`, {
+    method: 'POST',
+    body: {
+      departureDate: fixture.departureDate,
+      version: quote.value.version,
+    },
+  })
+  assert.equal(closed.response.status, 201, JSON.stringify(closed.value))
 })
 
 test('linked stays enforce accepted dates, extras, frozen payments, and close atomically', async () => {
