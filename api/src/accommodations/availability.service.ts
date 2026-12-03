@@ -7,6 +7,10 @@ import {
 } from '@camping/contracts'
 import { notFound, zodBadRequest } from '../common/errors'
 import type { AuthContext } from '../auth/auth.types'
+import {
+  reservationOccupancies,
+  type ReservationOccupancy,
+} from './reservation-occupancy'
 
 type AvailabilityQuery = ReturnType<typeof availabilityQuerySchema.parse>
 
@@ -22,16 +26,6 @@ type UnitRow = {
   accommodation_type_id: string
   name: string
   enabled: boolean
-}
-
-type ReservationRow = {
-  accommodation_type_id: string
-  unit_id: string | null
-  check_in_date: string
-  check_out_date: string
-  adults: number
-  children: number
-  infants: number
 }
 
 type BlockRow = {
@@ -57,7 +51,6 @@ type UnlimitedNight = {
   infants: number
 }
 
-const activeReservationStatuses = ['confirmed', 'checked_in']
 const databaseSchema = 'camping_private'
 
 function dateList(checkInDate: string, checkOutDate: string): string[] {
@@ -145,26 +138,12 @@ export class AvailabilityService {
       [campingId, typeIds],
     )) as UnitRow[]
 
-    const reservations = (await manager.query(
-      `SELECT accommodation_type_id, unit_id,
-              check_in_date::text AS check_in_date,
-              check_out_date::text AS check_out_date,
-              adults, children, infants
-       FROM ${databaseSchema}.reservations
-       WHERE camping_id = $1
-         AND accommodation_type_id = ANY($2::uuid[])
-         AND check_in_date < $4::date
-         AND check_out_date > $3::date
-         AND status = ANY($5::varchar[])
-       ORDER BY check_in_date ASC, check_out_date ASC, id ASC`,
-      [
-        campingId,
-        typeIds,
-        query.checkInDate,
-        query.checkOutDate,
-        activeReservationStatuses,
-      ],
-    )) as ReservationRow[]
+    const reservations = await reservationOccupancies(
+      manager,
+      context.camping,
+      query,
+      typeIds,
+    )
 
     const blocks = (await manager.query(
       `SELECT accommodation_type_id, unit_id,
@@ -186,7 +165,7 @@ export class AvailabilityService {
       typeUnits.push(unit)
       unitsByType.set(unit.accommodation_type_id, typeUnits)
     }
-    const reservationsByType = new Map<string, ReservationRow[]>()
+    const reservationsByType = new Map<string, ReservationOccupancy[]>()
     for (const reservation of reservations) {
       const typeReservations =
         reservationsByType.get(reservation.accommodation_type_id) ?? []
@@ -300,7 +279,7 @@ export class AvailabilityService {
   private individualNights(
     dates: string[],
     enabledUnits: UnitRow[],
-    reservations: ReservationRow[],
+    reservations: ReservationOccupancy[],
     blocks: BlockRow[],
   ): IndividualNight[] {
     const enabledUnitIds = new Set(enabledUnits.map((unit) => unit.id))
@@ -339,7 +318,7 @@ export class AvailabilityService {
 
   private unlimitedNights(
     dates: string[],
-    reservations: ReservationRow[],
+    reservations: ReservationOccupancy[],
   ): UnlimitedNight[] {
     return dates.map((date) => {
       const covering = reservations.filter((reservation) =>
@@ -361,7 +340,7 @@ export class AvailabilityService {
 
   private availableUnitIds(
     enabledUnits: UnitRow[],
-    reservations: ReservationRow[],
+    reservations: ReservationOccupancy[],
     blocks: BlockRow[],
     query: AvailabilityQuery,
   ): string[] {

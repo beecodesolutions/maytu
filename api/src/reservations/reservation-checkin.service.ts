@@ -345,7 +345,7 @@ export class ReservationCheckInService {
     if (reservation.unitId && reservation.priceSnapshot.basis !== 'per_bed')
       await assertUnitAvailable(
         manager,
-        context.camping.id,
+        context.camping,
         reservation.unitId,
         arrivalDate,
         reservation.checkOutDate,
