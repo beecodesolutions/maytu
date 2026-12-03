@@ -78,11 +78,9 @@ import {
   useInfiniteStaysInfiniteQuery,
   useUpdateExtraMutation,
   useUpdateExtraTemplateMutation,
-  useUpdateRatesMutation,
   useUpdateMoneySettingsMutation,
   useUpdateOccupancySettingsMutation,
 } from './services/api'
-import CheckInDialog from './CheckInDialog'
 import ReservationCreateDialog from './ReservationCreateDialog'
 import ReservationDetailDialog from './ReservationDetailDialog'
 import { todayInTimezone } from './checkIn/schema'
@@ -121,9 +119,6 @@ type WorkspaceProps = {
 
 function countPeople(stay: Stay) {
   return stay.adults + stay.children + stay.infants
-}
-function ageLabel(range: { min: number; max: number | null }) {
-  return range.max === null ? `${range.min}+` : `${range.min}–${range.max}`
 }
 function errorStatus(error: unknown) {
   return typeof error === 'object' && error !== null && 'status' in error
@@ -178,14 +173,16 @@ export default function CampingWorkspace({
 
   return (
     <>
-      {checkInOpen && profile && (
-        <CheckInDialog
-          ageRanges={profile.ageRanges}
-          timezone={profile.timezone}
-          onClose={() => closeWorkspaceDialog()}
-          onSuccess={(name) => {
+      {profile && (
+        <ReservationCreateDialog
+          key={`arrival:${user.id}:${profile.id}`}
+          open={checkInOpen}
+          checkInOnCreate
+          profile={profile}
+          onClose={closeWorkspaceDialog}
+          onSuccess={(reservation) => {
             closeWorkspaceDialog()
-            setRegisteredName(name)
+            setRegisteredName(reservation.responsibleName)
             setTodayRefreshKey((value) => value + 1)
           }}
         />
@@ -364,7 +361,8 @@ export default function CampingWorkspace({
               )}
               {stayItems &&
                 profile &&
-                (stayItems.length > 0 || (!stays.isFetching && !stays.isError)) && (
+                (stayItems.length > 0 ||
+                  (!stays.isFetching && !stays.isError)) && (
                   <EnrichedStayList
                     items={stayItems}
                     timezone={profile.timezone}
@@ -1393,11 +1391,6 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
   const [inlineCategory, setInlineCategory] = useState<string | null>(null)
   const templates = useExtraTemplatesQuery()
   const [update] = useUpdateExtraTemplateMutation()
-  const [updateRates, ratesState] = useUpdateRatesMutation()
-  const [rates, setRates] = useState(profile.rates)
-  const [editingRate, setEditingRate] = useState<
-    keyof typeof profile.rates | null
-  >(null)
   const [moneyDecimals, setMoneyDecimals] = useState(profile.moneyDecimals)
   const [updateMoneySettings, moneyState] = useUpdateMoneySettingsMutation()
   const [updateOccupancy, occupancyState] = useUpdateOccupancySettingsMutation()
@@ -1427,15 +1420,6 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
     infantMax !== profile.ageRanges.infants.max ||
     childMax !== profile.ageRanges.children.max
   const [error, setError] = useState('')
-  const saveRates = async () => {
-    try {
-      setError('')
-      await updateRates(rates).unwrap()
-      setEditingRate(null)
-    } catch {
-      setError(t('settings.saveError'))
-    }
-  }
   const extrasByCategory = new Map<string, ExtraTemplate[]>()
   for (const template of templates.data ?? []) {
     const key = template.category?.trim() ?? ''
@@ -1603,109 +1587,6 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
                 {t('common.save')}
               </Button>
             </Box>
-          </SectionCard>
-          <SectionCard
-            title={t('settings.rates')}
-            subtitle={t('settings.ratesHelp')}
-          >
-            <Stack {...uiProps.stackStandard}>
-              {(['adults', 'children', 'infants'] as const).map((category) => (
-                <Stack
-                  key={category}
-                  {...uiProps.responsiveRow}
-
-                  sx={uiStyles.tabletAlignCenter}
-                >
-                  <Typography sx={uiStyles.flexGrow}>
-                    {t(`checkIn.${category}`)} (
-                    {ageLabel(profile.ageRanges[category])})
-                  </Typography>
-                  {editingRate === category ? (
-                    <Stack
-                      {...uiProps.responsiveRowSmall}
-
-                      sx={uiStyles.tabletAlignCenter}
-                    >
-                      <MoneyField
-                        autoFocus
-                        size="small"
-                        label={`${t('stay.unitPrice')} (${profile.currency})`}
-                        helperText=""
-                        currency={profile.currency}
-                        moneyDecimals={profile.moneyDecimals}
-                        valueMinor={rates[category]}
-                        disabled={ratesState.isLoading}
-                        onChangeMinor={(value) =>
-                          setRates({
-                            ...rates,
-                            [category]: value === '' ? NaN : value,
-                          })
-                        }
-                      />
-                      <Stack {...uiProps.rowSmall}>
-                        <Button
-                          variant="contained"
-                          color="primary"
-                          onClick={() => void saveRates()}
-                          disabled={
-                            ratesState.isLoading ||
-                            !Number.isSafeInteger(rates[category]) ||
-                            rates[category] < 0
-                          }
-                        >
-                          {t('common.save')}
-                        </Button>
-                        <Button
-                          variant="text"
-                          color="error"
-                          sx={uiStyles.campingWorkspaceButton2}
-                          disabled={ratesState.isLoading}
-                          onClick={() => {
-                            setEditingRate(null)
-                            setError('')
-                          }}
-                        >
-                          {t('common.cancel')}
-                        </Button>
-                      </Stack>
-                    </Stack>
-                  ) : (
-                    <Stack
-                      {...uiProps.rowStandard}
-
-                      sx={uiStyles.alignCenter}
-                    >
-                      <Typography>
-                        {formatMoney(
-                          profile.rates[category],
-                          profile.currency,
-                          i18n.language,
-                        )}
-                      </Typography>
-                      <Tooltip title={t('settings.editRate')}>
-                        <span>
-                          <IconButton
-                            size="small"
-                            color="primary"
-                            aria-label={t('settings.editRate')}
-                            disabled={
-                              editingRate !== null || ratesState.isLoading
-                            }
-                            onClick={() => {
-                              setRates(profile.rates)
-                              setError('')
-                              setEditingRate(category)
-                            }}
-                          >
-                            <LucideIcon icon={Pencil} fontSize="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                    </Stack>
-                  )}
-                </Stack>
-              ))}
-            </Stack>
           </SectionCard>
         </Stack>
       </Box>

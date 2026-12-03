@@ -215,7 +215,16 @@ export const apiSlice = createApi({
         transformResponse: (response) =>
           parse(reservationResponseSchema, response),
         invalidatesTags: (result) =>
-          result ? ['Reservations', 'Availability'] : [],
+          result?.status === 'checked_in'
+            ? [
+                'Reservations',
+                'Availability',
+                'Camping',
+                { type: 'Stays', id: 'LIST' },
+              ]
+            : result
+              ? ['Reservations', 'Availability']
+              : [],
       },
     ),
     reservationCheckInQuote: builder.mutation<

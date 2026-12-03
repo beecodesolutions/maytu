@@ -237,6 +237,59 @@ after(async () => {
   await dataSource.destroy()
 })
 
+test('walk-in uses the quoted rate and concurrent retries share one stay', async () => {
+  const body = {
+    accommodationTypeId: ids.unlimitedType,
+    checkInDate: todayUtc(),
+    checkOutDate: dateShift(todayUtc(), 1),
+    adults: 2,
+    children: 0,
+    infants: 0,
+  }
+  const quote = await request('/api/reservations/quote', {
+    method: 'POST',
+    body,
+  })
+  assert.equal(quote.response.status, 201)
+  const attempt = {
+    ...body,
+    responsibleName: 'Ingreso directo',
+    checkInOnCreate: true,
+    idempotencyKey: randomUUID(),
+    acceptedTotalMinor: quote.value.priceSnapshot.totalMinor,
+  }
+  const send = () =>
+    request('/api/reservations', { method: 'POST', body: attempt })
+  const [first, retry] = await Promise.all([send(), send()])
+  for (const result of [first, retry]) {
+    assert.equal(result.response.status, 201, JSON.stringify(result.value))
+    assert.equal(result.value.status, 'checked_in')
+    assert.ok(result.value.stayId)
+    assert.equal(
+      result.value.priceSnapshot.totalMinor,
+      attempt.acceptedTotalMinor,
+    )
+  }
+  assert.equal(first.value.stayId, retry.value.stayId)
+  assert.equal(first.value.id, retry.value.id)
+  const futureAttempt = {
+    ...attempt,
+    idempotencyKey: randomUUID(),
+    checkInDate: dateShift(todayUtc(), 1),
+    checkOutDate: dateShift(todayUtc(), 2),
+  }
+  const failed = await request('/api/reservations', {
+    method: 'POST',
+    body: futureAttempt,
+  })
+  assert.equal(errorCode(failed), 'FUTURE_CHECKIN')
+  const rows = await dataSource.query(
+    'SELECT id FROM camping_private.reservations WHERE camping_id=$1 AND idempotency_key=$2',
+    [ids.camping, futureAttempt.idempotencyKey],
+  )
+  assert.equal(rows.length, 0)
+})
+
 test('check-in quote enforces date bounds and accepted price', async () => {
   const { reservation } = await makeConfirmed({ unitId: ids.units[0] })
   const today = todayUtc()

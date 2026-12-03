@@ -23,6 +23,7 @@ import { ArrowLeft, ChevronDown, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   accommodationPricingSchema,
+  defaultTypePricing,
   type AccommodationPricing,
   type AccommodationType,
   type AccommodationUnit,
@@ -48,23 +49,11 @@ function initialPricing(
   type: AccommodationType | undefined,
   profile: CampingProfile,
 ): AccommodationPricing {
-  return type?.pricing
-    ? { ...type.pricing, baseNightlyPriceMinor: type.baseNightlyPriceMinor }
-    : {
-        basis:
-          type?.inventoryMode === 'unlimited'
-            ? 'per_person'
-            : type?.inventoryMode === 'shared'
-              ? 'per_bed'
-              : 'per_unit',
-        baseNightlyPriceMinor: type?.baseNightlyPriceMinor ?? 0,
-        rates: profile.rates,
-        extraPersonRates: { adults: 0, children: 0, infants: 0 },
-        includedOccupancy: { adults: 0, children: 0, infants: 0 },
-        petNightlyPriceMinor: 0,
-        weekdays: [],
-        discounts: [],
-      }
+  return {
+    ...(type?.pricing ??
+      defaultTypePricing(type?.inventoryMode ?? 'individual', profile.rates)),
+    baseNightlyPriceMinor: type?.baseNightlyPriceMinor ?? 0,
+  }
 }
 export default function PricingSettings({
   profile,
