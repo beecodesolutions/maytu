@@ -1,4 +1,11 @@
-import { Box, Button, ButtonGroup, Stack, Typography } from '@mui/material'
+import {
+  Box,
+  Button,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material'
 import { moneyIncrement } from '@camping/contracts'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from '../app/theme'
@@ -11,6 +18,13 @@ export default function PaymentStep(
   const { t, i18n } = useTranslation()
   const increment = BigInt(moneyIncrement(props.currency, props.moneyDecimals))
   const percentageDivisor = 100n * increment
+  const currentAmount = props.payment.amount ?? props.balance
+  const quickAmounts = [0, 25, 50, 100].map((percent) => {
+    const numerator = BigInt(props.balance) * BigInt(percent)
+    const units = (numerator + percentageDivisor / 2n) / percentageDivisor
+    const amount = Math.min(props.balance, Number(units * increment))
+    return { percent, amount }
+  })
   return (
     <Stack {...uiProps.stackStandard}>
       <Box sx={uiStyles.reservationReviewBox2}>
@@ -20,33 +34,32 @@ export default function PaymentStep(
         </Typography>
       </Box>
       {props.balance > 0 ? (
-        <Stack {...uiProps.stackSmall}>
-          <Box>
-            <ButtonGroup
+        <PaymentFields
+          {...props}
+          amountActions={
+            <ToggleButtonGroup
               size="small"
+              color="primary"
+              fullWidth
+              value={quickAmounts
+                .filter(({ amount }) => amount === currentAmount)
+                .map(({ percent }) => percent)}
               aria-label={t('paymentStep.quickAmounts')}
               disabled={props.busy}
             >
-              {[25, 50, 100].map((percent) => (
-                <Button
+              {quickAmounts.map(({ percent, amount }) => (
+                <ToggleButton
                   key={percent}
+                  value={percent}
                   type="button"
-                  onClick={() => {
-                    const numerator = BigInt(props.balance) * BigInt(percent)
-                    const units =
-                      (numerator + percentageDivisor / 2n) / percentageDivisor
-                    props.payment.setAmount(
-                      Math.min(props.balance, Number(units * increment)),
-                    )
-                  }}
+                  onClick={() => props.payment.setAmount(amount)}
                 >
                   {t('paymentStep.percent', { percent })}
-                </Button>
+                </ToggleButton>
               ))}
-            </ButtonGroup>
-          </Box>
-          <PaymentFields {...props} />
-        </Stack>
+            </ToggleButtonGroup>
+          }
+        />
       ) : (
         <Typography color="text.secondary">
           {t('paymentStep.noBalance')}
