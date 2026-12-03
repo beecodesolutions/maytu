@@ -4,7 +4,25 @@ import { useTranslation } from 'react-i18next'
 import { Box, Stack } from '@mui/material'
 import { BedDouble, Tent, Users } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
-import type { AccommodationIdentityValue } from './services/accommodationIdentity'
+import type {
+  AccommodationIdentityKind,
+  AccommodationIdentityValue,
+} from './services/accommodationIdentity'
+
+export function AccommodationIdentityIcon({
+  kind,
+}: {
+  kind: AccommodationIdentityKind
+}) {
+  return (
+    <LucideIcon
+      icon={kind === 'camping' ? Tent : BedDouble}
+      aria-hidden="true"
+      focusable="false"
+      sx={uiStyles.accommodationIdentityLucideIcon(kind)}
+    />
+  )
+}
 
 export default function AccommodationIdentity({
   identity,
@@ -18,7 +36,6 @@ export default function AccommodationIdentity({
   compactMobile?: boolean
 }) {
   const { t } = useTranslation()
-  const icon = identity.kind === 'camping' ? Tent : BedDouble
   return (
     <Stack
       component="span"
@@ -28,12 +45,7 @@ export default function AccommodationIdentity({
     >
       {identity.label && (
         <>
-          <LucideIcon
-            icon={icon}
-            aria-hidden="true"
-            focusable="false"
-            sx={uiStyles.accommodationIdentityLucideIcon(identity.kind)}
-          />
+          <AccommodationIdentityIcon kind={identity.kind} />
           <Box
             component="span"
             sx={uiStyles.accommodationIdentityBox(compactMobile)}

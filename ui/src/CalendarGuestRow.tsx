@@ -1,37 +1,36 @@
 import { Chip, ListItemButton, Stack, Typography } from '@mui/material'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ReservationResponse } from '@camping/contracts'
 import AccommodationIdentity from './AccommodationIdentity'
 import { uiProps, uiStyles } from './app/theme'
-import { openWorkspaceDialog } from './app/workspaceDialog'
 import type { AccommodationIdentityValue } from './services/accommodationIdentity'
 import { formatCalendarDateRange } from './services/dateFormatting'
 
 type Props = {
-  reservation: Pick<
-    ReservationResponse,
-    | 'id'
-    | 'responsibleName'
-    | 'status'
-    | 'adults'
-    | 'children'
-    | 'infants'
-    | 'checkInDate'
-    | 'checkOutDate'
-  >
+  event: {
+    responsibleName: string
+    adults: number
+    children: number
+    infants: number
+    startDate: string
+    endDate: string
+  }
+  statusLabel: string
+  onOpen: () => void
   identity: AccommodationIdentityValue
   today: string
   focusRequest?: { focus: boolean }
 }
 
-export default function CalendarReservationRow({
-  reservation,
+export default function CalendarGuestRow({
+  event,
+  statusLabel,
+  onOpen,
   identity,
   today,
   focusRequest,
 }: Props) {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
   const rowRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (focusRequest?.focus) rowRef.current?.focus()
@@ -42,24 +41,20 @@ export default function CalendarReservationRow({
       ref={rowRef}
       disableGutters
       sx={uiStyles.dayDetailReservationButton}
-      onClick={() =>
-        openWorkspaceDialog({ kind: 'reservation-detail', id: reservation.id })
-      }
+      onClick={onOpen}
     >
       <Stack {...uiProps.row} sx={uiStyles.availabilityCalendarStack}>
-        <Typography sx={uiStyles.boldText}>
-          {reservation.responsibleName}
-        </Typography>
-        <Chip size="small" label={t(`calendar.status.${reservation.status}`)} />
+        <Typography sx={uiStyles.boldText}>{event.responsibleName}</Typography>
+        <Chip size="small" label={statusLabel} />
       </Stack>
       <AccommodationIdentity
         identity={identity}
-        people={reservation.adults + reservation.children + reservation.infants}
+        people={event.adults + event.children + event.infants}
       />
       <Typography variant="caption" color="text.secondary">
         {formatCalendarDateRange(
-          reservation.checkInDate,
-          reservation.checkOutDate,
+          event.startDate,
+          event.endDate,
           today,
           i18n.language,
         )}

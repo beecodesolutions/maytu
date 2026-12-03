@@ -14,7 +14,7 @@ import type { UnitOccupancyEvent } from '@camping/contracts'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
 import { openWorkspaceDialog } from './app/workspaceDialog'
-import CalendarReservationRow from './CalendarReservationRow'
+import CalendarGuestRow from './CalendarGuestRow'
 import SectionCard from './components/SectionCard'
 import LucideIcon from './components/LucideIcon'
 import {
@@ -22,7 +22,6 @@ import {
   formatCalendarDateRange,
 } from './services/dateFormatting'
 import { occupancyEventKey } from './services/calendarEvents'
-import { formatMoney } from './services/money'
 
 export type EventSelection = { key: string; date: string; focus: boolean }
 const eventKinds = ['reservation', 'stay', 'block'] as const
@@ -113,15 +112,34 @@ export default function UnitOccupancyDetail({
                   selection?.key === key && selection.date === date
                     ? selection
                     : null
-                if (event.kind === 'reservation') {
+                if (event.kind !== 'block') {
+                  const isStay = event.kind === 'stay'
+                  const statusLabel = isStay
+                    ? event.status === 'active'
+                      ? t('calendar.status.checked_in')
+                      : t(`unitOccupancy.${event.status}`)
+                    : t(`calendar.status.${event.status}`)
                   return (
-                    <CalendarReservationRow
+                    <CalendarGuestRow
                       key={key}
-                      reservation={{
-                        ...event,
-                        checkInDate: event.startDate,
-                        checkOutDate: event.endDate,
-                      }}
+                      event={
+                        isStay
+                          ? {
+                              ...event,
+                              endDate:
+                                event.actualDeparture ??
+                                event.estimatedDeparture,
+                            }
+                          : event
+                      }
+                      statusLabel={statusLabel}
+                      onOpen={() =>
+                        openWorkspaceDialog(
+                          isStay
+                            ? { kind: 'stay', id: event.id, action: 'detail' }
+                            : { kind: 'reservation-detail', id: event.id },
+                        )
+                      }
                       identity={{ kind: 'individual', label: unitName ?? '' }}
                       today={today}
                       focusRequest={selected ?? undefined}
@@ -129,7 +147,7 @@ export default function UnitOccupancyDetail({
                   )
                 }
                 return (
-                  <OccupancyEvent
+                  <BlockEvent
                     key={key}
                     event={event}
                     today={today}
@@ -150,14 +168,14 @@ export default function UnitOccupancyDetail({
   )
 }
 
-function OccupancyEvent({
+function BlockEvent({
   event,
   today,
   unitName,
   selection,
   onExpand,
 }: {
-  event: Exclude<UnitOccupancyEvent, { kind: 'reservation' }>
+  event: Extract<UnitOccupancyEvent, { kind: 'block' }>
   today: string
   unitName?: string
   selection: EventSelection | null
@@ -170,54 +188,20 @@ function OccupancyEvent({
   useEffect(() => {
     if (selection?.focus) summaryRef.current?.focus()
   }, [selection])
-  const formatted = (value: string) => formatCalendarDate(value, i18n.language)
-  const title =
-    event.kind === 'block' ? t('unitOccupancy.block') : event.responsibleName
-  const category = t(`unitOccupancy.${event.kind}`)
-  const status =
-    event.kind === 'stay' ? t(`unitOccupancy.${event.status}`) : null
-  const dates =
-    event.kind === 'block'
-      ? [
-          [t('unitOccupancy.blockStart'), formatted(event.startDate)],
-          [t('unitOccupancy.blockEnd'), formatted(event.endDate)],
-        ]
-      : [
-          [t('unitOccupancy.start'), formatted(event.startDate)],
-          [
-            t('unitOccupancy.estimatedDeparture'),
-            formatted(event.estimatedDeparture),
-          ],
-          ...(event.actualDeparture
-            ? [
-                [
-                  t('unitOccupancy.actualDeparture'),
-                  formatted(event.actualDeparture),
-                ],
-              ]
-            : []),
-        ]
-  let facts = unitName ? [[t('unitOccupancy.unit'), unitName], ...dates] : dates
-  if (event.kind !== 'block') {
-    const money = (amount: number) =>
-      formatMoney(amount, event.account.currency, i18n.language)
-    const { totalMinor, paidMinor, balanceMinor } = event.account
-    facts = [
-      ...facts,
-      [t('stay.people'), String(event.adults + event.children + event.infants)],
-      [t('stay.total'), money(totalMinor)],
-      [t('stay.paid'), money(paidMinor)],
-      [
-        t(balanceMinor < 0 ? 'stay.credit' : 'stay.balance'),
-        money(Math.abs(balanceMinor)),
-      ],
-    ]
-  }
+  const facts = [
+    ...(unitName ? [[t('unitOccupancy.unit'), unitName]] : []),
+    [
+      t('unitOccupancy.blockStart'),
+      formatCalendarDate(event.startDate, i18n.language),
+    ],
+    [
+      t('unitOccupancy.blockEnd'),
+      formatCalendarDate(event.endDate, i18n.language),
+    ],
+  ]
   const datesLabel = formatCalendarDateRange(
     event.startDate,
-    event.kind === 'stay'
-      ? (event.actualDeparture ?? event.estimatedDeparture)
-      : event.endDate,
+    event.endDate,
     today,
     i18n.language,
   )
@@ -243,14 +227,14 @@ function OccupancyEvent({
             variant="subtitle2"
             sx={uiStyles.wrappedText}
           >
-            {title}
+            {t('unitOccupancy.block')}
           </Typography>
           <Typography
             variant="caption"
             color="text.secondary"
-            sx={uiStyles.unitOccupancyLegend(event.kind)}
+            sx={uiStyles.unitOccupancyLegend('block')}
           >
-            {status ? `${category} · ${status}` : datesLabel}
+            {datesLabel}
           </Typography>
         </Stack>
       </AccordionSummary>
@@ -272,26 +256,9 @@ function OccupancyEvent({
               </Box>
             ))}
           </Box>
-          {event.kind === 'block' ? (
-            <Typography variant="body2" sx={uiStyles.wrappedText}>
-              {event.reason || t('unitOccupancy.noReason')}
-            </Typography>
-          ) : (
-            <Box>
-              <Button
-                variant="outlined"
-                onClick={() =>
-                  openWorkspaceDialog({
-                    kind: 'stay',
-                    id: event.id,
-                    action: 'detail',
-                  })
-                }
-              >
-                {t('unitOccupancy.viewStay')}
-              </Button>
-            </Box>
-          )}
+          <Typography variant="body2" sx={uiStyles.wrappedText}>
+            {event.reason || t('unitOccupancy.noReason')}
+          </Typography>
         </Stack>
       </AccordionDetails>
     </Accordion>

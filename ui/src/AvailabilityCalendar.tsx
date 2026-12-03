@@ -26,7 +26,9 @@ import {
   useReservationCalendarFilters,
 } from './app/workspaceLocation'
 import { occupiesDate, occupancyEventKey } from './services/calendarEvents'
-import CalendarReservationRow from './CalendarReservationRow'
+import CalendarGuestRow from './CalendarGuestRow'
+import { openWorkspaceDialog } from './app/workspaceDialog'
+import { AccommodationIdentityIcon } from './AccommodationIdentity'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
 import type {
   AccommodationType,
@@ -247,9 +249,20 @@ function DayDetail({
           )}
         <Stack {...uiProps.stackMedium}>
           {currentReservations.map((reservation) => (
-            <CalendarReservationRow
+            <CalendarGuestRow
               key={reservation.id}
-              reservation={reservation}
+              event={{
+                ...reservation,
+                startDate: reservation.checkInDate,
+                endDate: reservation.checkOutDate,
+              }}
+              statusLabel={t(`calendar.status.${reservation.status}`)}
+              onOpen={() =>
+                openWorkspaceDialog({
+                  kind: 'reservation-detail',
+                  id: reservation.id,
+                })
+              }
               today={today}
               identity={buildAccommodationIdentity({
                 reservation,
@@ -446,7 +459,22 @@ export default function AvailabilityCalendar({
               >
                 {selectableTypes.map((type) => (
                   <MenuItem key={type.id} value={type.id}>
-                    {type.name}
+                    <Stack
+                      component="span"
+                      {...uiProps.rowSmall}
+                      sx={uiStyles.alignCenter}
+                    >
+                      <AccommodationIdentityIcon
+                        kind={
+                          type.inventoryMode === 'unlimited'
+                            ? 'camping'
+                            : 'individual'
+                        }
+                      />
+                      <Typography component="span" noWrap>
+                        {type.name}
+                      </Typography>
+                    </Stack>
                   </MenuItem>
                 ))}
               </TextField>
