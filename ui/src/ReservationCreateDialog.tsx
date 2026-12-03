@@ -13,10 +13,7 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
-  Checkbox,
   FormControlLabel,
-  MobileStepper,
   Radio,
   RadioGroup,
   MenuItem,
@@ -40,8 +37,9 @@ import DateRangeCalendar from './components/DateRangeCalendar'
 import ReservationDateSummary from './components/ReservationDateSummary'
 import CountrySelect from './checkIn/CountrySelect'
 import ReservationReview from './ReservationReview'
-import OptionalPaymentFields from './components/OptionalPaymentFields'
-import { useOptionalPayment } from './components/useOptionalPayment'
+import FlowDialogTitle from './components/FlowDialogTitle'
+import PaymentStep, { PaymentStepConfirm } from './components/PaymentStep'
+import { usePaymentDraft } from './components/useOptionalPayment'
 import { departureForNights, reservationNights } from './reservations/dates'
 import {
   useReservationSearchMutation,
@@ -104,8 +102,7 @@ export default function ReservationCreateDialog({
     useState(false)
   const [typeFilter, setTypeFilter] = useState('')
   const [unitFilter, setUnitFilter] = useState('')
-  const [accepted, setAccepted] = useState(false)
-  const payment = useOptionalPayment()
+  const payment = usePaymentDraft()
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState(false)
   const [searchOffers] = useReservationSearchMutation()
@@ -176,11 +173,11 @@ export default function ReservationCreateDialog({
   const inventoryError = typesQuery.isError || unitsQuery.isError
   const noInventory = !loading && !inventoryError && usableTypes.length === 0
   const quote = state.quote
-  const paymentInput = payment.input(
-    quote?.priceSnapshot.totalMinor ?? 0,
-    todayInTimezone(profile.timezone),
-  )
-  const reviewing = step === 2 || step === 3
+  const balance = quote?.priceSnapshot.totalMinor ?? 0
+  const paymentInput = payment.input(balance, todayInTimezone(profile.timezone))
+  const canConfirm =
+    balance === 0 || payment.amount === 0 || paymentInput !== null
+  const reviewing = step >= 2
   useEffect(() => {
     if (open) {
       contentRef.current?.scrollTo({ top: 0 })
@@ -189,7 +186,6 @@ export default function ReservationCreateDialog({
   }, [open, reviewing, step])
   const changed = () => {
     dispatch({ type: 'change' })
-    setAccepted(false)
   }
   const searchChanged = () => {
     searchRevision.current += 1
@@ -272,7 +268,7 @@ export default function ReservationCreateDialog({
       return
     }
     const input = reservationQuoteInput(values, selectedType)
-    setAccepted(false)
+
     dispatch({ type: 'quote-start' })
     try {
       const result = await requestQuote(input).unwrap()
@@ -316,7 +312,7 @@ export default function ReservationCreateDialog({
       setSelected(null)
       setTypeFilter('')
       setUnitFilter('')
-      setAccepted(false)
+
       payment.reset()
       onSuccess(result)
     } catch (error) {
@@ -324,7 +320,6 @@ export default function ReservationCreateDialog({
         setError(name, { type: 'server', message: 'validation.invalid' })
       const failure = reservationFailure(error)
       if (!failure.uncertain) {
-        setAccepted(false)
         setStep(2)
       }
       dispatch({
@@ -339,8 +334,7 @@ export default function ReservationCreateDialog({
 
   const saveValues = () =>
     handleSubmit(async (values) => {
-      if (!quote || !accepted || paymentInput === null || sending.current)
-        return
+      if (!quote || locked || !canConfirm || sending.current) return
       const attempt = reservationCreateSchema.parse({
         ...quote.input,
         ...reservationContact(values),
@@ -351,12 +345,6 @@ export default function ReservationCreateDialog({
       await saveAttempt(attempt)
     })()
 
-  const money = (amount: number) =>
-    formatMoney(
-      amount,
-      quote?.priceSnapshot.currency ?? profile.currency,
-      i18n.language,
-    )
   const retryInventory = () => {
     void typesQuery.refetch()
     void unitsQuery.refetch()
@@ -372,40 +360,18 @@ export default function ReservationCreateDialog({
       slotProps={{ paper: { sx: uiStyles.reservationCreateDialogPaper } }}
       aria-labelledby="reservation-create-title"
     >
-      <DialogTitle component="div">
-        <MobileStepper
-          variant="dots"
-          steps={4}
-          activeStep={step}
-          position="static"
-          sx={uiStyles.reservationStepHeader}
-          nextButton={null}
-          backButton={
-            <Box>
-              <Typography
-                id="reservation-create-title"
-                component="p"
-                variant="subtitle2"
-                color="text.secondary"
-              >
-                {t('reservationCreate.title')}
-              </Typography>
-              <Typography component="h2" variant="h5" aria-live="polite">
-                {t(
-                  (
-                    [
-                      'reservationCreate.step1',
-                      'reservationCreate.step2',
-                      'reservationCreate.step3',
-                      'reservationCreate.step4',
-                    ] as const
-                  )[step],
-                )}
-              </Typography>
-            </Box>
-          }
-        />
-      </DialogTitle>
+      <FlowDialogTitle
+        id="reservation-create-title"
+        title={t('reservationCreate.title')}
+        steps={[
+          t('reservationCreate.step1'),
+          t('reservationCreate.step2'),
+          t('reservationCreate.step3'),
+          t('reservationCreate.step4'),
+          t('paymentStep.title'),
+        ]}
+        step={step}
+      />
       <Box
         component="form"
         noValidate
@@ -424,9 +390,11 @@ export default function ReservationCreateDialog({
           else if (step === 2) {
             if (quote) setStep(3)
             else void quoteValues()
-          } else if (step === 3) {
+          } else if (step === 3 && quote) {
+            void handleSubmit(() => setStep(4))()
+          } else if (step === 4) {
             if (state.attempt) void saveAttempt(state.attempt)
-            else if (quote && accepted) void saveValues()
+            else void saveValues()
           }
         }}
         sx={uiStyles.reservationCreateDialogForm}
@@ -623,7 +591,7 @@ export default function ReservationCreateDialog({
             )}
             <Box
               component="fieldset"
-              hidden={step === 1}
+              hidden={step === 1 || step === 4}
               disabled={
                 locked ||
                 loading ||
@@ -840,28 +808,15 @@ export default function ReservationCreateDialog({
                 </Box>
               </Stack>
             </Box>
-            {step === 3 && quote && (
-              <Stack {...uiProps.stackStandard}>
-                <OptionalPaymentFields
-                  payment={payment}
-                  balance={quote.priceSnapshot.totalMinor}
-                  currency={quote.priceSnapshot.currency}
-                  moneyDecimals={quote.priceSnapshot.moneyDecimals}
-                  busy={locked || saving}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={accepted}
-                      disabled={locked}
-                      onChange={(event) => setAccepted(event.target.checked)}
-                    />
-                  }
-                  label={t('reservationCreate.acceptAmount', {
-                    amount: money(quote.priceSnapshot.totalMinor),
-                  })}
-                />
-              </Stack>
+            {step === 4 && quote && (
+              <PaymentStep
+                totalLabel={t('reservationCreate.totalLabel')}
+                payment={payment}
+                balance={quote.priceSnapshot.totalMinor}
+                currency={quote.priceSnapshot.currency}
+                moneyDecimals={quote.priceSnapshot.moneyDecimals}
+                busy={locked || saving}
+              />
             )}
           </Stack>
         </DialogContent>
@@ -869,8 +824,7 @@ export default function ReservationCreateDialog({
           <Button
             onClick={() => {
               if (step > 0 && !locked) {
-                if (step === 3) setAccepted(false)
-                else changed()
+                if (step < 3) changed()
                 setStep(step - 1)
               } else onClose()
             }}
@@ -878,32 +832,37 @@ export default function ReservationCreateDialog({
           >
             {t(step > 0 && !locked ? 'reservationCreate.back' : 'common.close')}
           </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={
-              searching ||
-              (step === 0 && !nights) ||
-              (step === 1 && !selected) ||
-              (step === 3 &&
-                !!quote &&
-                (!accepted || paymentInput === null) &&
-                !locked) ||
-              saving ||
-              invalidNights ||
-              isSubmitting ||
-              quoteRequest.isLoading ||
-              (!locked && (loading || inventoryError || noInventory))
-            }
-          >
-            {saving
-              ? t('checkIn.saving')
-              : state.phase === 'uncertain'
-                ? t('reservationCreate.retrySave')
-                : step === 3 && quote
-                  ? t('reservationCreate.createFor', {
-                      amount: money(quote.priceSnapshot.totalMinor),
-                    })
+          {step === 4 && quote && !locked ? (
+            <PaymentStepConfirm
+              busy={
+                isSubmitting ||
+                saving ||
+                loading ||
+                inventoryError ||
+                noInventory
+              }
+              canConfirm={canConfirm}
+              hasPayment={paymentInput !== null}
+            />
+          ) : (
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={
+                searching ||
+                (step === 0 && !nights) ||
+                (step === 1 && !selected) ||
+                saving ||
+                invalidNights ||
+                isSubmitting ||
+                quoteRequest.isLoading ||
+                (!locked && (loading || inventoryError || noInventory))
+              }
+            >
+              {saving
+                ? t('checkIn.saving')
+                : state.phase === 'uncertain'
+                  ? t('reservationCreate.retrySave')
                   : quoteRequest.isLoading
                     ? t('checkIn.quoting')
                     : t(
@@ -913,7 +872,8 @@ export default function ReservationCreateDialog({
                             ? 'reservationCreate.enterDetails'
                             : 'reservationCreate.continue',
                       )}
-          </Button>
+            </Button>
+          )}
         </DialogActions>
       </Box>
     </Dialog>

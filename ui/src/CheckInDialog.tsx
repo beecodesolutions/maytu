@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { uiProps, uiStyles } from './app/theme'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { roundMoneyMinor, type CampingProfile } from '@camping/contracts'
@@ -10,7 +11,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   Stack,
   TextField,
@@ -20,8 +20,9 @@ import {
 } from '@mui/material'
 import GuestCountFields from './components/GuestCountFields'
 import CountrySelect from './checkIn/CountrySelect'
-import OptionalPaymentFields from './components/OptionalPaymentFields'
-import { useOptionalPayment } from './components/useOptionalPayment'
+import FlowDialogTitle from './components/FlowDialogTitle'
+import PaymentStep, { PaymentStepConfirm } from './components/PaymentStep'
+import { usePaymentDraft } from './components/useOptionalPayment'
 import { useCreateStayMutation } from './services/api'
 import {
   checkInDefaults,
@@ -44,16 +45,26 @@ export default function CheckInDialog({
 }: CheckInDialogProps) {
   const { t } = useTranslation()
   const { timezone, ageRanges, rates, currency, moneyDecimals } = profile
-  const payment = useOptionalPayment()
+  const payment = usePaymentDraft()
+  const [step, setStep] = useState(0)
+  const [retryPayment, setRetryPayment] = useState<CheckInRequest | null>(null)
+  const sending = useRef(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 })
+    if (step > 0) contentRef.current?.focus({ preventScroll: true })
+  }, [step])
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
-  const [createStay, { isError }] = useCreateStayMutation()
+  const [createStay, { isError, isLoading, reset: resetSave }] =
+    useCreateStayMutation()
   const {
     register,
     control,
     setValue,
     getFieldState,
     handleSubmit,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<CheckInValues, undefined, CheckInRequest>({
     resolver: zodResolver(checkInSchemaForTimezone(timezone)),
@@ -90,129 +101,114 @@ export default function CheckInDialog({
       ? roundMoneyMinor(total, currency, moneyDecimals)
       : 0
   const paymentInput = payment.input(balance, today)
+  const canConfirm =
+    balance === 0 || payment.amount === 0 || paymentInput !== null
   const errorText = (message: string | undefined) =>
     message ? t(message, { defaultValue: t('validation.invalid') }) : undefined
 
-  const submit = handleSubmit(async (values) => {
+  const busy = isSubmitting || isLoading
+  const save = async (attempt: CheckInRequest) => {
+    if (sending.current) return
+    sending.current = true
     try {
-      if (paymentInput === null) return
-      const result = await createStay({
+      const result = await createStay(attempt).unwrap()
+      onSuccess(attempt.responsibleName, result.id)
+    } catch (error) {
+      const status =
+        typeof error === 'object' && error !== null && 'status' in error
+          ? error.status
+          : undefined
+      const rejected =
+        typeof status === 'number' && status >= 400 && status < 500
+      setRetryPayment(attempt.payment && !rejected ? attempt : null)
+    } finally {
+      sending.current = false
+    }
+  }
+
+  const submit = () =>
+    handleSubmit(async (values) => {
+      if (retryPayment) return save(retryPayment)
+      if (!canConfirm) return
+      await save({
         ...values,
         ...(paymentInput ? { payment: paymentInput } : {}),
-      }).unwrap()
-      onSuccess(values.responsibleName, result.id)
-    } catch {
-      // The mutation error is shown below; entered values remain available to retry.
-    }
-  })
+      })
+    })()
 
   return (
     <Dialog
       open
-      onClose={isSubmitting ? undefined : onClose}
+      onClose={busy ? undefined : onClose}
       fullWidth
       maxWidth="sm"
       fullScreen={fullScreen}
+      slotProps={{ paper: { sx: uiStyles.reservationCreateDialogPaper } }}
       aria-labelledby="check-in-title"
     >
-      <DialogTitle id="check-in-title">{t('checkIn.title')}</DialogTitle>
+      <FlowDialogTitle
+        id="check-in-title"
+        title={t('checkIn.title')}
+        steps={[
+          t('checkIn.stayStep'),
+          t('reservationCreate.step4'),
+          t('paymentStep.title'),
+        ]}
+        step={step}
+      />
       <Box
         component="form"
         noValidate
-        onSubmit={submit}
-        sx={uiStyles.formColumn}
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (busy) return
+          if (step === 0) {
+            void trigger(
+              [
+                'arrivalDate',
+                'estimatedDeparture',
+                'adults',
+                'children',
+                'infants',
+                'pets',
+              ],
+              { shouldFocus: true },
+            ).then((valid) => {
+              if (valid) setStep(1)
+            })
+          } else if (step === 1) {
+            void handleSubmit(() => setStep(2))()
+          } else if (retryPayment) {
+            void save(retryPayment)
+          } else {
+            void submit()
+          }
+        }}
+        sx={uiStyles.reservationCreateDialogForm}
       >
-        <DialogContent dividers>
+        <DialogContent
+          dividers
+          ref={contentRef}
+          tabIndex={-1}
+          sx={uiStyles.reservationCreateDialogDialogContent}
+        >
           <Stack {...uiProps.stackForm}>
             {isError && (
-              <Alert severity="error">{t('checkIn.saveError')}</Alert>
+              <Alert severity="error">
+                {t(
+                  retryPayment
+                    ? 'checkIn.paymentUncertain'
+                    : 'checkIn.saveError',
+                )}
+              </Alert>
             )}
             <Box
               component="fieldset"
-              disabled={isSubmitting}
+              hidden={step === 2}
+              disabled={busy || Boolean(retryPayment)}
               sx={uiStyles.fieldsetReset}
             >
-              <Stack {...uiProps.stackForm}>
-                <Stack
-                  component="section"
-                  aria-labelledby="check-in-responsible-title"
-                  {...uiProps.stackStandard}
-                >
-                  <Typography
-                    id="check-in-responsible-title"
-                    component="h2"
-                    variant="subtitle1"
-                    sx={uiStyles.boldText}
-                  >
-                    {t('checkIn.responsibleSection')}
-                  </Typography>
-                  <TextField
-                    label={t('checkIn.responsibleName')}
-                    required
-                    autoFocus
-                    fullWidth
-                    autoComplete="name"
-                    error={!!errors.responsibleName}
-                    helperText={errorText(errors.responsibleName?.message)}
-                    slotProps={{ htmlInput: register('responsibleName') }}
-                  />
-                  <Stack {...uiProps.responsiveRow}>
-                    <Controller
-                      name="nationality"
-                      control={control}
-                      render={({ field }) => (
-                        <CountrySelect
-                          label={t('checkIn.nationality')}
-                          value={field.value}
-                          inputRef={field.ref}
-                          onBlur={field.onBlur}
-                          disabled={isSubmitting}
-                          error={errorText(errors.nationality?.message)}
-                          onChange={(country) => {
-                            field.onChange(country)
-                            if (!getFieldState('phoneCountry').isDirty)
-                              setValue('phoneCountry', country, {
-                                shouldValidate: true,
-                              })
-                          }}
-                        />
-                      )}
-                    />
-                    <TextField
-                      label={t('checkIn.document')}
-                      fullWidth
-                      slotProps={{ htmlInput: register('document') }}
-                    />
-                  </Stack>
-                  <Box sx={uiStyles.contactFields}>
-                    <Controller
-                      name="phoneCountry"
-                      control={control}
-                      render={({ field }) => (
-                        <CountrySelect
-                          label={t('checkIn.phoneCountryCode')}
-                          value={field.value}
-                          inputRef={field.ref}
-                          onBlur={field.onBlur}
-                          onChange={field.onChange}
-                          disabled={isSubmitting}
-                          error={errorText(errors.phoneCountry?.message)}
-                          callingCode
-                        />
-                      )}
-                    />
-                    <TextField
-                      label={t('checkIn.phone')}
-                      type="tel"
-                      autoComplete="tel-national"
-                      fullWidth
-                      error={!!errors.phone}
-                      helperText={errorText(errors.phone?.message)}
-                      slotProps={{ htmlInput: register('phone') }}
-                    />
-                  </Box>
-                </Stack>
-                <Divider />
+              <Box hidden={step !== 0}>
                 <Stack
                   component="section"
                   aria-labelledby="check-in-reservation-title"
@@ -267,104 +263,215 @@ export default function CheckInDialog({
                     </Box>
                   </Box>
                 </Stack>
-                <Divider />
-                <Stack
-                  component="section"
-                  aria-labelledby="check-in-vehicle-title"
-                  {...uiProps.stackStandard}
-                >
+              </Box>
+              <Box hidden={step !== 1}>
+                <Stack {...uiProps.stackForm} useFlexGap>
                   <Stack
-                    {...uiProps.rowSmall}
-
-                    sx={uiStyles.rowBetween}
+                    component="section"
+                    aria-labelledby="check-in-responsible-title"
+                    {...uiProps.stackStandard}
                   >
                     <Typography
-                      id="check-in-vehicle-title"
+                      id="check-in-responsible-title"
                       component="h2"
                       variant="subtitle1"
                       sx={uiStyles.boldText}
                     >
-                      {t('checkIn.vehicleSection')}
+                      {t('checkIn.responsibleSection')}
                     </Typography>
-                    <Button
-                      type="button"
-                      size="small"
-                      variant="outlined"
-                      disabled={isSubmitting}
-                      onClick={() =>
-                        setValue('hasVehicle', !hasVehicle, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      }
-                    >
-                      {t(
-                        hasVehicle
-                          ? 'checkIn.withoutVehicle'
-                          : 'checkIn.addVehicle',
-                      )}
-                    </Button>
-                  </Stack>
-                  {hasVehicle && (
+                    <TextField
+                      label={t('checkIn.responsibleName')}
+                      required
+                      fullWidth
+                      autoComplete="name"
+                      error={!!errors.responsibleName}
+                      helperText={errorText(errors.responsibleName?.message)}
+                      slotProps={{ htmlInput: register('responsibleName') }}
+                    />
                     <Stack {...uiProps.responsiveRow}>
-                      <TextField
-                        label={t('checkIn.vehicleDescription')}
-                        fullWidth
-                        slotProps={{
-                          htmlInput: register('vehicleDescription'),
-                        }}
+                      <Controller
+                        name="nationality"
+                        control={control}
+                        render={({ field }) => (
+                          <CountrySelect
+                            label={t('checkIn.nationality')}
+                            value={field.value}
+                            inputRef={field.ref}
+                            onBlur={field.onBlur}
+                            disabled={isSubmitting}
+                            error={errorText(errors.nationality?.message)}
+                            onChange={(country) => {
+                              field.onChange(country)
+                              if (!getFieldState('phoneCountry').isDirty)
+                                setValue('phoneCountry', country, {
+                                  shouldValidate: true,
+                                })
+                            }}
+                          />
+                        )}
                       />
                       <TextField
-                        label={t('checkIn.licensePlate')}
+                        label={t('checkIn.document')}
                         fullWidth
-                        slotProps={{ htmlInput: register('licensePlate') }}
+                        slotProps={{ htmlInput: register('document') }}
                       />
                     </Stack>
-                  )}
-                </Stack>
-                <Divider />
-                <Stack
-                  component="section"
-                  aria-labelledby="check-in-notes-title"
-                  {...uiProps.stackStandard}
-                >
-                  <Typography
-                    id="check-in-notes-title"
-                    component="h2"
-                    variant="subtitle1"
-                    sx={uiStyles.boldText}
+                    <Box sx={uiStyles.contactFields}>
+                      <Controller
+                        name="phoneCountry"
+                        control={control}
+                        render={({ field }) => (
+                          <CountrySelect
+                            label={t('checkIn.phoneCountryCode')}
+                            value={field.value}
+                            inputRef={field.ref}
+                            onBlur={field.onBlur}
+                            onChange={field.onChange}
+                            disabled={isSubmitting}
+                            error={errorText(errors.phoneCountry?.message)}
+                            callingCode
+                          />
+                        )}
+                      />
+                      <TextField
+                        label={t('checkIn.phone')}
+                        type="tel"
+                        autoComplete="tel-national"
+                        fullWidth
+                        error={!!errors.phone}
+                        helperText={errorText(errors.phone?.message)}
+                        slotProps={{ htmlInput: register('phone') }}
+                      />
+                    </Box>
+                  </Stack>
+                  <Divider />
+                  <Stack
+                    component="section"
+                    aria-labelledby="check-in-vehicle-title"
+                    {...uiProps.stackStandard}
                   >
-                    {t('checkIn.notesSection')}
-                  </Typography>
-                  <TextField
-                    label={t('checkIn.location')}
-                    fullWidth
-                    helperText={t('checkIn.locationHint')}
-                    slotProps={{ htmlInput: register('location') }}
-                  />
+                    <Stack
+                      {...uiProps.rowSmall}
+
+                      sx={uiStyles.rowBetween}
+                    >
+                      <Typography
+                        id="check-in-vehicle-title"
+                        component="h2"
+                        variant="subtitle1"
+                        sx={uiStyles.boldText}
+                      >
+                        {t('checkIn.vehicleSection')}
+                      </Typography>
+                      <Button
+                        type="button"
+                        size="small"
+                        variant="outlined"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          setValue('hasVehicle', !hasVehicle, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                      >
+                        {t(
+                          hasVehicle
+                            ? 'checkIn.withoutVehicle'
+                            : 'checkIn.addVehicle',
+                        )}
+                      </Button>
+                    </Stack>
+                    {hasVehicle && (
+                      <Stack {...uiProps.responsiveRow}>
+                        <TextField
+                          label={t('checkIn.vehicleDescription')}
+                          fullWidth
+                          slotProps={{
+                            htmlInput: register('vehicleDescription'),
+                          }}
+                        />
+                        <TextField
+                          label={t('checkIn.licensePlate')}
+                          fullWidth
+                          slotProps={{ htmlInput: register('licensePlate') }}
+                        />
+                      </Stack>
+                    )}
+                  </Stack>
+                  <Divider />
+                  <Stack
+                    component="section"
+                    aria-labelledby="check-in-notes-title"
+                    {...uiProps.stackStandard}
+                  >
+                    <Typography
+                      id="check-in-notes-title"
+                      component="h2"
+                      variant="subtitle1"
+                      sx={uiStyles.boldText}
+                    >
+                      {t('checkIn.notesSection')}
+                    </Typography>
+                    <TextField
+                      label={t('checkIn.location')}
+                      fullWidth
+                      helperText={t('checkIn.locationHint')}
+                      slotProps={{ htmlInput: register('location') }}
+                    />
+                  </Stack>
                 </Stack>
-                <OptionalPaymentFields
-                  payment={payment}
-                  balance={balance}
-                  currency={currency}
-                  moneyDecimals={moneyDecimals}
-                  busy={isSubmitting}
-                />
-              </Stack>
+              </Box>
             </Box>
+            {step === 2 && (
+              <PaymentStep
+                totalLabel={t('checkIn.totalAtArrival')}
+                payment={payment}
+                balance={balance}
+                currency={currency}
+                moneyDecimals={moneyDecimals}
+                busy={busy || Boolean(retryPayment)}
+              />
+            )}
           </Stack>
         </DialogContent>
-        <DialogActions sx={uiStyles.checkInDialogDialogActions}>
-          <Button onClick={onClose} disabled={isSubmitting}>
-            {t('common.cancel')}
-          </Button>
+        <DialogActions sx={uiStyles.reservationCreateDialogDialogActions}>
           <Button
-            type="submit"
-            variant="contained"
-            disabled={isSubmitting || paymentInput === null}
+            type="button"
+            onClick={() => {
+              if (step === 0 || retryPayment) onClose()
+              else {
+                resetSave()
+                setStep(step - 1)
+              }
+            }}
+            disabled={busy}
           >
-            {t(isSubmitting ? 'checkIn.saving' : 'checkIn.submit')}
+            {t(
+              step === 0
+                ? 'common.cancel'
+                : retryPayment
+                  ? 'common.close'
+                  : 'reservationCreate.back',
+            )}
           </Button>
+          {step === 2 && !retryPayment ? (
+            <PaymentStepConfirm
+              busy={busy}
+              canConfirm={canConfirm}
+              hasPayment={paymentInput !== null}
+            />
+          ) : (
+            <Button type="submit" variant="contained" disabled={busy}>
+              {t(
+                busy
+                  ? 'checkIn.saving'
+                  : retryPayment
+                    ? 'reservationCreate.retrySave'
+                    : 'reservationCreate.continue',
+              )}
+            </Button>
+          )}
         </DialogActions>
       </Box>
     </Dialog>

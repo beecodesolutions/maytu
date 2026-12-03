@@ -457,7 +457,8 @@ const es = {
     register: 'Registrar ingreso',
     title: 'Registrar ingreso',
     responsibleSection: 'Responsable del grupo',
-    reservationSection: 'Reserva',
+    reservationSection: 'Fechas y huéspedes',
+    stayStep: 'Estadía',
     notesSection: 'Notas internas',
     responsibleName: 'Nombre',
     arrivalDate: 'Fecha de ingreso',
@@ -495,6 +496,16 @@ const es = {
     success: 'Ingreso registrado · {{name}}',
     saveError:
       'No pudimos registrar el ingreso. Tus datos siguen aquí; intenta de nuevo.',
+    paymentUncertain:
+      'No pudimos confirmar el ingreso y el pago. Reintenta para comprobar el mismo registro.',
+  },
+  paymentStep: {
+    title: 'Registrar un pago inicial',
+    quickAmounts: 'Porcentajes del total',
+    percent: '{{percent}} %',
+    withPayment: 'Registrar pago y confirmar',
+    withoutPayment: 'Confirmar',
+    noBalance: 'No hay saldo para registrar un pago.',
   },
   validation: {
     money:
