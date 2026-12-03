@@ -6,6 +6,19 @@ import type { CSSProperties } from 'react'
 import { workspaceSpacing } from '../workspaceSpacing'
 import type { AvailabilityTone } from '../../services/calendar'
 
+type CalendarEventSpan = {
+  column: number
+  endColumn: number
+  continuesBefore: boolean
+  continuesAfter: boolean
+}
+
+const calendarEventMarkers = {
+  reservation: { color: 'info', width: 11, height: 4, borderRadius: '2px' },
+  stay: { color: 'success', width: 6, height: 6, borderRadius: '50%' },
+  block: { color: 'error', width: 6, height: 6, borderRadius: '1px' },
+} as const
+
 export const formGridStyles = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
@@ -193,7 +206,7 @@ export const uiStyles = {
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',
       md: 'minmax(0, 1.3fr) minmax(0, 1fr)',
-      lg: 'minmax(0, 0.9fr) minmax(0, 1.1fr)',
+      lg: 'minmax(0, 0.8fr) minmax(0, 1.2fr)',
     },
     gap: 3,
     alignItems: 'start',
@@ -201,23 +214,38 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   dateRangeCalendar,
   availabilityToolbar: {
-    display: 'flex',
+    display: 'grid',
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr) auto',
+      sm: 'minmax(0, 1.3fr) minmax(0, 1fr) auto',
+    },
+    gridTemplateAreas: {
+      xs: '"type today" "unit unit"',
+      sm: '"type unit today"',
+    },
+    gridTemplateRows: { xs: '44px 44px', sm: '44px' },
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 1,
-    flexWrap: 'wrap',
   } satisfies SxProps<Theme>,
   availabilityTypeFilters: {
+    gridArea: 'type',
     display: 'grid',
     gridTemplateColumns: 'auto minmax(0, 1fr)',
     alignItems: 'center',
     gap: 1,
-    flex: '1 1 16rem',
     minWidth: 0,
     maxWidth: '22rem',
   } satisfies SxProps<Theme>,
+  availabilityUnitFilter: {
+    gridArea: 'unit',
+    minWidth: 0,
+    maxWidth: '16rem',
+  } satisfies SxProps<Theme>,
+  availabilityToday: { gridArea: 'today' } satisfies SxProps<Theme>,
   availabilityDateCalendar: (theme: Theme) => ({
     ...dateRangeCalendar(theme),
+    '& .calendar-hide-markers .rdp-day_button::before, & .calendar-hide-markers .rdp-day_button::after':
+      { visibility: 'hidden' },
     '& .rdp-day_button': { paddingBottom: theme.spacing(0.75) },
     ...Object.fromEntries(
       (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => [
@@ -228,7 +256,9 @@ export const uiStyles = {
             '&::before': {
               ...availabilityMarker(tone),
               position: 'absolute' as const,
-              bottom: 3,
+              width: 10,
+              height: 10,
+              bottom: 'var(--availability-marker-inset, 6px)',
               left: '50%',
               transform: 'translateX(-50%)',
             },
@@ -243,6 +273,116 @@ export const uiStyles = {
     '& .rdp-day:not(.rdp-range_start):not(.rdp-range_end):not(.rdp-range_middle)':
       { padding: theme.spacing(0.25) },
   }),
+  calendarEventDay: (theme: Theme) => ({
+    position: 'relative',
+    [theme.breakpoints.up('sm')]: {
+      '--availability-marker-inset': theme.spacing(1.5),
+      '& .rdp-day_button': {
+        height: 70,
+        alignItems: 'flex-start',
+        paddingTop: theme.spacing(1),
+      },
+    },
+  }),
+  calendarEventSpan: ({
+    column,
+    endColumn,
+    continuesBefore,
+    continuesAfter,
+  }: CalendarEventSpan): SxProps<Theme> => ({
+    position: 'absolute',
+    insetInlineStart: 4,
+    bottom: 0,
+    width: `calc(${(endColumn - column) * 100}% - 8px)`,
+    zIndex: 1,
+    pointerEvents: 'none',
+    borderRadius: '6px',
+    ...(continuesBefore && {
+      borderStartStartRadius: 0,
+      borderEndStartRadius: 0,
+    }),
+    ...(continuesAfter && {
+      borderStartEndRadius: 0,
+      borderEndEndRadius: 0,
+    }),
+  }),
+  calendarEvent:
+    (kind: keyof typeof calendarEventMarkers, overlapping: boolean): SxProps<Theme> =>
+    (theme) => {
+      const accent = theme.palette[calendarEventMarkers[kind].color].main
+      return {
+        display: { xs: 'none', sm: 'flex' },
+        position: 'absolute',
+        insetInline: 0,
+        bottom: overlapping ? 13 : 6,
+        justifyContent: 'flex-start',
+        minWidth: 0,
+        minHeight: 24,
+        px: 0.75,
+        border: `1px solid ${alpha(accent, 0.55)}`,
+        borderRadius: 'inherit',
+        bgcolor: alpha(accent, 0.2),
+        color: theme.palette.text.primary,
+        pointerEvents: 'auto',
+        '&:hover': { bgcolor: alpha(accent, 0.32) },
+        '&.Mui-focusVisible': {
+          outline: `2px solid ${accent}`,
+          outlineOffset: -2,
+        },
+      }
+    },
+  calendarInlineEvent:
+    (kind: keyof typeof calendarEventMarkers, lane: number, lanes: number): SxProps<Theme> =>
+    (theme) => {
+      const mobileTrack = 10 / lanes
+      const desktopTrack = 6 / Math.max(1, lanes - 1)
+      return {
+        display: { xs: 'block', sm: lane === 0 ? 'none' : 'block' },
+        position: 'absolute',
+        insetInline: 0,
+        bottom: {
+          xs: 4 + (lanes - lane - 1) * mobileTrack,
+          sm: 5 + (lanes - lane - 1) * desktopTrack,
+        },
+        height: {
+          xs: `${Math.min(3, mobileTrack * 0.6)}px`,
+          sm: `${Math.min(3, desktopTrack * 0.6)}px`,
+        },
+        borderRadius: 'inherit',
+        backgroundColor: theme.palette[calendarEventMarkers[kind].color].main,
+      }
+    },
+  unitOccupancyLegend:
+    (kind: keyof typeof calendarEventMarkers): SxProps<Theme> =>
+    (theme) => {
+      const { color, ...shape } = calendarEventMarkers[kind]
+      return {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.75,
+        '&::before': {
+          content: '""',
+          ...shape,
+          flexShrink: 0,
+          backgroundColor: theme.palette[color].main,
+        },
+      }
+    },
+  unitOccupancyEventSummary: {
+    '& .MuiAccordionSummary-content': { minWidth: 0 },
+    '&.Mui-focusVisible': {
+      outline: '2px solid',
+      outlineColor: 'primary.main',
+      outlineOffset: -2,
+    },
+  } satisfies SxProps<Theme>,
+  unitOccupancyFacts: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 8rem), 1fr))',
+    gap: 1.5,
+    m: 0,
+    '& dd': { m: 0, overflowWrap: 'anywhere' },
+  } satisfies SxProps<Theme>,
   strongWrappedText: {
     fontWeight: 700,
     overflowWrap: 'anywhere',
@@ -966,17 +1106,24 @@ export const uiStyles = {
     justifyContent: 'space-between',
     gap: 1,
   } satisfies SxProps<Theme>,
-  dayDetailBox: { mt: 1.5 } satisfies SxProps<Theme>,
+  dayDetailBox: { mt: 1.5, containerType: 'inline-size' } satisfies SxProps<Theme>,
   bottomGap: { mb: 2 } satisfies SxProps<Theme>,
-  dayDetailTypes: (showAll: boolean): SxProps<Theme> => ({
-    display: 'grid',
-    gridTemplateColumns: {
-      xs: 'minmax(0, 1fr)',
-      xl: showAll ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
-    },
-    gap: 2,
-    mb: 2,
-  }),
+  dayDetailTypes:
+    (showAll: boolean): SxProps<Theme> =>
+    (theme) => ({
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      ...(showAll && {
+        [theme.breakpoints.up('lg')]: {
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          '@container (min-width: 40rem)': {
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          },
+        },
+      }),
+      gap: 2,
+      mb: 2,
+    }),
   dayDetailFilteredType: {
     alignItems: 'center',
     flexWrap: 'wrap',

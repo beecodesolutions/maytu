@@ -16,6 +16,7 @@ import {
   accommodationTypeSchema,
   accommodationUnitSchema,
   availabilityResponseSchema,
+  unitOccupancyResponseSchema,
   campingProfileSchema,
   extraTemplateSchema,
   reservationPageSchema,
@@ -32,6 +33,8 @@ import type {
   AccommodationUnit,
   AvailabilityQuery,
   AvailabilityResponse,
+  UnitOccupancyQuery,
+  UnitOccupancyResponse,
   CampingProfile,
   CampingProfileUpdate,
   OccupancySettings,
@@ -156,6 +159,22 @@ export const apiSlice = createApi({
       transformResponse: (response) =>
         parse(availabilityResponseSchema, response),
       providesTags: ['Availability'],
+    }),
+    unitOccupancy: builder.query<
+      UnitOccupancyResponse,
+      UnitOccupancyQuery & { unitId: string }
+    >({
+      query: ({ unitId, ...params }) => ({
+        url: `/accommodations/units/${encodeURIComponent(unitId)}/occupancy`,
+        params,
+      }),
+      transformResponse: (response) =>
+        parse(unitOccupancyResponseSchema, response),
+      providesTags: [
+        'Availability',
+        'Accommodations',
+        { type: 'Stays', id: 'LIST' },
+      ],
     }),
     reservations: builder.query<ReservationPage, ReservationListQuery>({
       query: ({
@@ -554,6 +573,7 @@ export const {
   useAccommodationTypesQuery,
   useAccommodationUnitsQuery,
   useAvailabilityQuery,
+  useUnitOccupancyQuery,
   useLazyAvailabilityQuery,
   useLazyReservationsQuery,
   useReservationsQuery,

@@ -1,6 +1,7 @@
 import { Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
-import { reservationNights, reservationRangeDates } from '../reservations/dates'
+import { reservationNights } from '../reservations/dates'
+import { formatCalendarDateRange } from '../services/dateFormatting'
 
 type Props = {
   startDate: string
@@ -25,7 +26,7 @@ export default function ReservationDateSummary({
       aria-live={announce ? 'polite' : undefined}
     >
       {count
-        ? `${reservationRangeDates(startDate, endDate, today, i18n.language)} · ${t('reservationCreate.nights', { count })}`
+        ? `${formatCalendarDateRange(startDate, endDate, today, i18n.language)} · ${t('reservationCreate.nights', { count })}`
         : ''}
     </Typography>
   )

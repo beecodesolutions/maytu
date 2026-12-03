@@ -1092,7 +1092,7 @@ export class ReservationService {
       )
     await assertUnitAvailable(
       manager,
-      campingId,
+      camping,
       input.unitId,
       input.checkInDate,
       input.checkOutDate,

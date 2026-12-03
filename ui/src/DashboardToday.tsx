@@ -35,6 +35,7 @@ import {
   retainDepartingStay,
 } from './services/stayDepartures'
 import { addDays, typeNameById } from './services/calendar'
+import { formatCalendarDate } from './services/dateFormatting'
 import AccommodationIdentity from './AccommodationIdentity'
 import {
   buildAccommodationIdentity,
@@ -76,14 +77,6 @@ type LoadState =
   | { status: 'ready'; data: DashboardState }
   | { status: 'error' }
 type Page<T> = { items: T[]; total: number; pageSize: number }
-
-function formatDate(value: string, language: string) {
-  return new Intl.DateTimeFormat(language, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(`${value}T12:00:00Z`))
-}
 
 function guestCount(reservation: ReservationResponse) {
   return reservation.adults + reservation.children + reservation.infants
@@ -462,7 +455,7 @@ export default function DashboardToday({
     <Stack {...uiProps.stackSection}>
       <SectionCard
         title={t('home.todayTitle')}
-        subtitle={`${formatDate(today, i18n.language)} · ${profile.timezone}`}
+        subtitle={`${formatCalendarDate(today, i18n.language, { today })} · ${profile.timezone}`}
       >
         <Stack {...uiProps.stackSmall} divider={<Divider />}>
           {departures.overdue.length > 0 && (

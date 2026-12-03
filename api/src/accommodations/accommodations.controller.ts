@@ -16,6 +16,7 @@ import type { AuthenticatedRequest } from '../auth/auth.types'
 import { assertAllowedOrigin } from '../common/security'
 import { ApiEndpoint } from '../openapi/decorators'
 import { openApiRef } from '../openapi/schemas'
+import { UnitOccupancyService } from './unit-occupancy.service'
 import { AccommodationsService } from './accommodations.service'
 
 @Controller('api/accommodations')
@@ -23,7 +24,39 @@ import { AccommodationsService } from './accommodations.service'
 @ApiTags('accommodations')
 @ApiCookieAuth('camping_session')
 export class AccommodationsController {
-  constructor(private readonly accommodationsService: AccommodationsService) {}
+  constructor(
+    private readonly accommodationsService: AccommodationsService,
+    private readonly unitOccupancyService: UnitOccupancyService,
+  ) {}
+
+  @Get('units/:id/occupancy')
+  @ApiEndpoint({
+    operationId: 'accommodationsUnitOccupancy',
+    summary: 'Consultar la ocupación de una unidad por período',
+    status: 200,
+    response: openApiRef('UnitOccupancyResponse'),
+    errors: [400, 401, 404, 500],
+  })
+  @ApiParam({ name: 'id', format: 'uuid', type: String })
+  @ApiQuery({
+    name: 'checkInDate',
+    required: true,
+    type: String,
+    format: 'date',
+  })
+  @ApiQuery({
+    name: 'checkOutDate',
+    required: true,
+    type: String,
+    format: 'date',
+  })
+  unitOccupancy(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.unitOccupancyService.read(request.auth!, id, query)
+  }
 
   @Get('units/:id/beds')
   @ApiEndpoint({

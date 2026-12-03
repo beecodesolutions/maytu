@@ -21,6 +21,8 @@ import {
 } from '@mui/material'
 import { ArrowLeft, ChevronDown, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { addDays } from './services/calendar'
+import { formatCalendarDate } from './services/dateFormatting'
 import {
   accommodationPricingSchema,
   type AccommodationPricing,
@@ -425,11 +427,10 @@ function TypePricingEditor({
                   return (
                     <Stack key={override.day} {...uiProps.stackSmall}>
                       <Typography>
-                        {new Intl.DateTimeFormat(i18n.language, {
-                          weekday: 'long',
-                          timeZone: 'UTC',
-                        }).format(
-                          new Date(Date.UTC(2026, 10, 1 + override.day)),
+                        {formatCalendarDate(
+                          addDays('2026-11-01', override.day),
+                          i18n.language,
+                          { style: 'weekday' },
                         )}
                       </Typography>
                       <Box sx={uiStyles.formGrid}>
@@ -502,10 +503,11 @@ function TypePricingEditor({
                     )
                     .map((day) => (
                       <MenuItem key={day} value={day}>
-                        {new Intl.DateTimeFormat(i18n.language, {
-                          weekday: 'long',
-                          timeZone: 'UTC',
-                        }).format(new Date(Date.UTC(2026, 10, 1 + day)))}
+                        {formatCalendarDate(
+                          addDays('2026-11-01', day),
+                          i18n.language,
+                          { style: 'weekday' },
+                        )}
                       </MenuItem>
                     ))}
                 </TextField>

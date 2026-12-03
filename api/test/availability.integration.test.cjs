@@ -3,6 +3,7 @@ const { after, before, test } = require('node:test')
 const { randomUUID } = require('node:crypto')
 const argon2 = require('argon2')
 const { Client } = require('pg')
+const { todayInTimezone } = require('@camping/contracts')
 
 process.env.NODE_ENV = 'test'
 process.env.DB_SCHEMA = 'camping_private'
@@ -86,6 +87,7 @@ function priceSnapshot() {
 
 async function insertReservation({
   typeId,
+  id = randomUUID(),
   unitId = null,
   checkInDate,
   checkOutDate,
@@ -102,7 +104,7 @@ async function insertReservation({
      VALUES ($1, $2, $3, $4, 'Availability fixture', $5, $6, $7, $8, $9,
        $10, $11, $12)`,
     [
-      randomUUID(),
+      id,
       ids.camping,
       typeId,
       unitId,
@@ -268,6 +270,14 @@ after(async () => {
   if (app) await app.close()
   if (dataSource?.isInitialized) {
     const campingIds = [ids.camping, ids.foreignCamping]
+    await dataSource.query(
+      `DELETE FROM camping_private.audit_logs WHERE camping_id = ANY($1::uuid[])`,
+      [campingIds],
+    )
+    await dataSource.query(
+      `DELETE FROM camping_private.outbox_events WHERE camping_id = ANY($1::uuid[])`,
+      [campingIds],
+    )
     await dataSource.query(
       `DELETE FROM camping_private.payments WHERE camping_id = ANY($1::uuid[])`,
       [campingIds],
@@ -454,4 +464,282 @@ test('availability rejects malformed, overlong, foreign, and anonymous queries',
     '/api/availability?checkInDate=2026-11-01&checkOutDate=2026-11-02',
   )
   assert.equal(anonymous.response.status, 401)
+})
+
+test('unit occupancy returns half-open consecutive ranges and stays scoped to the unit and camping', async () => {
+  const foreignUnit = randomUUID()
+  await dataSource.query(
+    `INSERT INTO camping_private.accommodation_units
+       (id, camping_id, accommodation_type_id, name, enabled, max_occupancy)
+     VALUES ($1, $2, $3, 'Foreign unit', true, 4)`,
+    [foreignUnit, ids.foreignCamping, ids.foreignType],
+  )
+  const occupancy = (unitId, start, end, authenticated = true) =>
+    request(
+      `/api/accommodations/units/${unitId}/occupancy?checkInDate=${start}&checkOutDate=${end}`,
+      authenticated ? { cookie } : {},
+    )
+
+  const first = await occupancy(ids.individualUnitA, '2026-11-01', '2026-11-03')
+  assert.equal(first.response.status, 200, JSON.stringify(first.value))
+  assert.deepEqual(
+    first.value.events.map(({ kind, startDate, endDate }) => [
+      kind,
+      startDate,
+      endDate,
+    ]),
+    [
+      ['reservation', '2026-11-01', '2026-11-03'],
+      ['reservation', '2026-11-02', '2026-11-04'],
+    ],
+  )
+  assert.equal(first.value.events[0].account.totalMinor, 3000)
+
+  const checkout = await occupancy(
+    ids.individualUnitA,
+    '2026-11-03',
+    '2026-11-04',
+  )
+  assert.deepEqual(
+    checkout.value.events.map(({ startDate }) => startDate),
+    ['2026-11-02'],
+  )
+  await insertReservation({
+    typeId: ids.alternating,
+    unitId: ids.alternatingUnitA,
+    checkInDate: '2027-01-02',
+    checkOutDate: '2027-01-04',
+  })
+  const nextReservation = await occupancy(
+    ids.alternatingUnitA,
+    '2027-01-02',
+    '2027-01-03',
+  )
+  assert.deepEqual(
+    nextReservation.value.events.map(({ startDate }) => startDate),
+    ['2027-01-02'],
+  )
+
+  const nextUnit = await occupancy(
+    ids.alternatingUnitB,
+    '2027-01-02',
+    '2027-01-03',
+  )
+  assert.deepEqual(
+    nextUnit.value.events.map(({ startDate }) => startDate),
+    ['2027-01-02'],
+  )
+  const block = await occupancy(ids.individualUnitB, '2026-11-02', '2026-11-04')
+  assert.equal(block.value.events.length, 1)
+  assert.deepEqual(
+    (({ kind, startDate, endDate, reason }) => ({
+      kind,
+      startDate,
+      endDate,
+      reason,
+    }))(block.value.events[0]),
+    {
+      kind: 'block',
+      startDate: '2026-11-02',
+      endDate: '2026-11-04',
+      reason: 'Fixture block',
+    },
+  )
+  assert.equal(
+    (await occupancy(foreignUnit, '2026-11-02', '2026-11-04')).response.status,
+    404,
+  )
+  assert.equal(
+    (await occupancy(ids.individualUnitA, '2026-11-04', '2026-11-04')).response
+      .status,
+    400,
+  )
+  assert.equal(
+    (await occupancy(ids.individualUnitA, '2026-11-02', '2026-11-04', false))
+      .response.status,
+    401,
+  )
+})
+
+test('an overdue stay keeps its unit out of tonight’s inventory until checkout', async () => {
+  const today = todayInTimezone('UTC')
+  const localDate = (offset) => {
+    const date = new Date(`${today}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + offset)
+    return date.toISOString().slice(0, 10)
+  }
+  const reservationId = randomUUID()
+  const stayId = randomUUID()
+  const arrival = localDate(-5)
+  const estimated = localDate(-1)
+  const unitId = randomUUID()
+  await dataSource.query(
+    `INSERT INTO camping_private.accommodation_units
+       (id, camping_id, accommodation_type_id, name, enabled, max_occupancy)
+     VALUES ($1, $2, $3, 'Overdue stay unit', true, 4)`,
+    [unitId, ids.camping, ids.individual],
+  )
+  await insertReservation({
+    id: reservationId,
+    typeId: ids.individual,
+    unitId,
+    checkInDate: localDate(-6),
+    checkOutDate: estimated,
+    status: 'checked_in',
+  })
+  await dataSource.query(
+    `INSERT INTO camping_private.stays
+      (id, camping_id, created_by_id, reservation_id, responsible_name, arrival_date,
+       estimated_departure, adults, children, infants, currency, age_ranges, rates,
+       accommodation_price_snapshot)
+     SELECT $1, id, $2, $3, 'Linked stay', $4, $5, 2, 1, 0, currency, age_ranges, rates, $6
+     FROM camping_private.campings WHERE id = $7`,
+    [
+      stayId,
+      ids.user,
+      reservationId,
+      arrival,
+      estimated,
+      priceSnapshot(),
+      ids.camping,
+    ],
+  )
+  const occupancy = (start, end) =>
+    request(
+      `/api/accommodations/units/${unitId}/occupancy?checkInDate=${start}&checkOutDate=${end}`,
+      { cookie },
+    )
+  const all = await occupancy(localDate(-7), localDate(2))
+  assert.equal(all.response.status, 200, JSON.stringify(all.value))
+  assert.deepEqual(all.value, {
+    today,
+    events: [
+      {
+        id: stayId,
+        kind: 'stay',
+        status: 'overdue',
+        startDate: arrival,
+        endDate: localDate(1),
+        estimatedDeparture: estimated,
+        actualDeparture: null,
+        responsibleName: 'Linked stay',
+        adults: 2,
+        children: 1,
+        infants: 0,
+        account: {
+          currency: 'CLP',
+          totalMinor: 4000,
+          paidMinor: 0,
+          balanceMinor: 4000,
+        },
+      },
+    ],
+  })
+  const todayOnly = await occupancy(today, localDate(1))
+  assert.equal(todayOnly.value.events[0].id, stayId)
+  const tomorrowOnly = await occupancy(localDate(1), localDate(2))
+  assert.deepEqual(tomorrowOnly.value.events, [])
+
+  const searchInput = {
+    checkInDate: today,
+    checkOutDate: localDate(1),
+    adults: 1,
+    children: 0,
+    infants: 0,
+  }
+  const quoteInput = {
+    ...searchInput,
+    accommodationTypeId: ids.individual,
+    unitId,
+  }
+  const createInput = {
+    ...quoteInput,
+    responsibleName: 'Next guest',
+    idempotencyKey: randomUUID(),
+    acceptedTotalMinor: 1000,
+  }
+  const post = (path, body) =>
+    request(`/api/reservations${path}`, {
+      method: 'POST',
+      cookie,
+      origin: ORIGIN,
+      body,
+    })
+  const search = async (input = searchInput) => {
+    const result = await post('/search', input)
+    assert.equal(result.response.status, 201, JSON.stringify(result.value))
+    return result.value.offers.some((offer) => offer.input.unitId === unitId)
+  }
+
+  assert.equal(await search(), false)
+  assert.equal(
+    await search({
+      ...searchInput,
+      checkInDate: localDate(1),
+      checkOutDate: localDate(2),
+    }),
+    true,
+  )
+  for (const result of [
+    await post('/quote', quoteInput),
+    await post('', createInput),
+  ]) {
+    assert.equal(result.response.status, 409, JSON.stringify(result.value))
+    assert.equal(result.value.code, 'INVENTORY_UNAVAILABLE')
+  }
+
+  const actual = today
+  await dataSource.query(
+    `UPDATE camping_private.stays
+       SET closed_at = CURRENT_TIMESTAMP, closed_by_id = $2, closure = $3
+     WHERE id = $1`,
+    [
+      stayId,
+      ids.user,
+      {
+        departureDate: actual,
+        closedAt: new Date().toISOString(),
+        closedBy: ids.user,
+        nights: 5,
+        accommodationMinor: 5000,
+        extrasMinor: 0,
+        totalMinor: 5000,
+        version: 2,
+      },
+    ],
+  )
+  await dataSource.query(
+    `UPDATE camping_private.reservations SET status = 'checked_out' WHERE id = $1`,
+    [reservationId],
+  )
+  const closed = await occupancy(localDate(-7), localDate(2))
+  assert.deepEqual(
+    closed.value.events.map(
+      ({ status, endDate, estimatedDeparture, actualDeparture }) => ({
+        status,
+        endDate,
+        estimatedDeparture,
+        actualDeparture,
+      }),
+    ),
+    [
+      {
+        status: 'closed',
+        endDate: actual,
+        estimatedDeparture: estimated,
+        actualDeparture: actual,
+      },
+    ],
+  )
+  const departureDay = await occupancy(actual, localDate(1))
+  assert.deepEqual(departureDay.value.events, [])
+  assert.equal(await search(), true)
+  const quote = await post('/quote', quoteInput)
+  assert.equal(quote.response.status, 201, JSON.stringify(quote.value))
+  const created = await post('', {
+    ...createInput,
+    acceptedTotalMinor: quote.value.priceSnapshot.totalMinor,
+  })
+  assert.equal(created.response.status, 201, JSON.stringify(created.value))
+  assert.equal(created.value.status, 'confirmed')
 })

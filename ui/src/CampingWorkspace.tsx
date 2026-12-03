@@ -12,6 +12,7 @@ import {
   selectAccommodationFilter,
 } from './app/accommodationFilterSlice'
 import { scrollWorkspaceToTop } from './app/workspaceScroll'
+import { formatCalendarDate as formatDate } from './services/dateFormatting'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -2257,12 +2258,4 @@ function TemplateRow({
       </Dialog>
     </Box>
   )
-}
-
-function formatDate(value: string, locale: string) {
-  return new Date(`${value}T12:00:00`).toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
 }
