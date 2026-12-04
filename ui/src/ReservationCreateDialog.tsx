@@ -364,6 +364,8 @@ export default function ReservationCreateDialog({
       aria-labelledby="reservation-create-title"
     >
       <FlowDialogTitle
+        onClose={onClose}
+        closeDisabled={saving}
         id="reservation-create-title"
         title={t(checkInOnCreate ? 'checkIn.title' : 'reservationCreate.title')}
         steps={[
@@ -824,17 +826,17 @@ export default function ReservationCreateDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={uiStyles.reservationCreateDialogDialogActions}>
-          <Button
-            onClick={() => {
-              if (step > 0 && !locked) {
+          {step > 0 && !locked && (
+            <Button
+              onClick={() => {
                 if (step < 3) changed()
                 setStep(step - 1)
-              } else onClose()
-            }}
-            disabled={saving || searching || quoteRequest.isLoading}
-          >
-            {t(step > 0 && !locked ? 'reservationCreate.back' : 'common.close')}
-          </Button>
+              }}
+              disabled={saving || searching || quoteRequest.isLoading}
+            >
+              {t('reservationCreate.back')}
+            </Button>
+          )}
           {step === 4 && quote && !locked ? (
             <PaymentStepConfirm
               busy={

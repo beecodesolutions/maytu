@@ -1,19 +1,24 @@
-import { Box, DialogTitle, MobileStepper, Typography } from '@mui/material'
+import { Box, MobileStepper, Typography } from '@mui/material'
+import ModalHeader from './ModalHeader'
 import { uiStyles } from '../app/theme'
 
 export default function FlowDialogTitle({
+  onClose,
+  closeDisabled,
   id,
   title,
   steps,
   step,
 }: {
+  onClose: () => void
+  closeDisabled: boolean
   id: string
   title: string
   steps: readonly string[]
   step: number
 }) {
   return (
-    <DialogTitle component="div">
+    <ModalHeader onClose={onClose} closeDisabled={closeDisabled}>
       <MobileStepper
         variant="dots"
         steps={steps.length}
@@ -37,6 +42,6 @@ export default function FlowDialogTitle({
           </Box>
         }
       />
-    </DialogTitle>
+    </ModalHeader>
   )
 }

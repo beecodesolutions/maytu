@@ -169,3 +169,81 @@ it('searches all priced offers in one request without per-unit quotation calls',
   expect(result.offers[0].priceSnapshot.totalMinor).toBe(1000)
   expect(result.offers[0].occupancyWarning).toEqual(quote.occupancyWarning)
 })
+
+it('quotes a date change against the existing reservation and submits its accepted price and version', async () => {
+  const edit = { checkOutDate: '2026-11-03', version: response.version }
+  const priceSnapshot = { ...quote.priceSnapshot, nights: 2, totalMinor: 2000 }
+  const accepted = { ...edit, acceptedTotalMinor: priceSnapshot.totalMinor }
+  server.use(
+    http.post(
+      `*/api/reservations/${response.id}/quote`,
+      async ({ request }) => {
+        expect(await request.json()).toEqual(edit)
+        return HttpResponse.json({
+          reservationId: response.id,
+          version: edit.version,
+          priceSnapshot,
+        })
+      },
+    ),
+    http.patch(`*/api/reservations/${response.id}`, async ({ request }) => {
+      expect(await request.json()).toEqual(accepted)
+      return HttpResponse.json({
+        ...response,
+        checkOutDate: edit.checkOutDate,
+        priceSnapshot,
+        version: 2,
+      })
+    }),
+  )
+  const result = await store
+    .dispatch(
+      api.endpoints.reservationEditQuote.initiate({
+        id: response.id,
+        body: edit,
+      }),
+    )
+    .unwrap()
+  const updated = await store
+    .dispatch(
+      api.endpoints.reservationChange.initiate({
+        id: response.id,
+        action: 'edit',
+        body: { ...edit, acceptedTotalMinor: result.priceSnapshot.totalMinor },
+      }),
+    )
+    .unwrap()
+  expect(updated.version).toBe(2)
+})
+
+it.each(['cancel', 'no-show'] as const)(
+  'sends the viewed version for %s and surfaces concurrent changes',
+  async (action) => {
+    server.use(
+      http.post(
+        `*/api/reservations/${response.id}/${action}`,
+        async ({ request }) => {
+          expect(await request.json()).toEqual({ version: response.version })
+          return HttpResponse.json(
+            { code: 'STALE_RESERVATION' },
+            { status: 409 },
+          )
+        },
+      ),
+    )
+    await expect(
+      store
+        .dispatch(
+          api.endpoints.reservationChange.initiate({
+            id: response.id,
+            action,
+            body: { version: response.version },
+          }),
+        )
+        .unwrap(),
+    ).rejects.toMatchObject({
+      status: 409,
+      data: { code: 'STALE_RESERVATION' },
+    })
+  },
+)

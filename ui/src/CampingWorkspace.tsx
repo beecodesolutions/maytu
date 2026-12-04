@@ -1,3 +1,4 @@
+import ModalHeader from './components/ModalHeader'
 import TabbedSection from './components/TabbedSection'
 import SectionTabs from './components/SectionTabs'
 import SectionCard from './components/SectionCard'
@@ -26,7 +27,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   Fab,
   FormControlLabel,
@@ -290,6 +290,7 @@ export default function CampingWorkspace({
           id={dialog.id}
           profile={profile}
           onClose={closeWorkspaceDialog}
+          onReservationChange={() => setTodayRefreshKey((value) => value + 1)}
           onCheckInSuccess={onReservationCheckIn}
         />
       )}
@@ -974,13 +975,18 @@ function StayDetail({
       onClose={closeState.isLoading ? undefined : onClose}
       fullWidth
       maxWidth={checkout || action === 'history' ? 'sm' : 'md'}
+      aria-labelledby="stay-dialog-title"
       slotProps={{
         paper: {
           sx: uiStyles.stayDialogPaper,
         },
       }}
     >
-      <DialogTitle sx={uiStyles.wrappedText}>
+      <ModalHeader
+        id="stay-dialog-title"
+        onClose={onClose}
+        closeDisabled={closeState.isLoading}
+      >
         {action === 'payment'
           ? `${t('stay.recordPayment')} · `
           : action === 'extras'
@@ -991,7 +997,7 @@ function StayDetail({
                 ? `${t('stay.paymentHistory')} · `
                 : ''}
         {stay?.responsibleName ?? t('home.loading')}
-      </DialogTitle>
+      </ModalHeader>
       <DialogContent dividers>
         {stayQuery.isError && (
           <Alert severity="error">{t('stay.loadError')}</Alert>
@@ -1344,11 +1350,8 @@ function StayDetail({
           </Stack>
         )}
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={closeState.isLoading}>
-          {t(checkout ? 'common.cancel' : 'common.close')}
-        </Button>
-        {checkout && editable && (
+      {checkout && editable && (
+        <DialogActions>
           <Button
             variant="contained"
             disabled={
@@ -1367,8 +1370,8 @@ function StayDetail({
                   : 'stay.confirmClose',
             )}
           </Button>
-        )}
-      </DialogActions>
+        </DialogActions>
+      )}
     </Dialog>
   )
 }
@@ -2112,13 +2115,20 @@ function TemplateRow({
       )}
       <Dialog
         open={confirmRemove}
+        aria-labelledby="deactivate-extra-title"
         onClose={() => {
           if (!saving) setConfirmRemove(false)
         }}
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>{t('settings.deactivateExtra')}</DialogTitle>
+        <ModalHeader
+          id="deactivate-extra-title"
+          onClose={() => setConfirmRemove(false)}
+          closeDisabled={saving}
+        >
+          {t('settings.deactivateExtra')}
+        </ModalHeader>
         <DialogContent>
           <Typography>
             {t('settings.deactivateHelp', { name: template.description })}
@@ -2130,9 +2140,6 @@ function TemplateRow({
           )}
         </DialogContent>
         <DialogActions>
-          <Button disabled={saving} onClick={() => setConfirmRemove(false)}>
-            {t('common.cancel')}
-          </Button>
           <Button
             disabled={saving}
             color="error"

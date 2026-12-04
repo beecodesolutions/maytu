@@ -1,11 +1,10 @@
+import ModalHeader from './components/ModalHeader'
 import {
   Alert,
   Box,
   Button,
   Dialog,
-  DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   Paper,
   Stack,
@@ -33,6 +32,7 @@ import {
   useAccommodationUnitsQuery,
   useReservationQuery,
 } from './services/api'
+import ReservationActions from './ReservationActions'
 import ReservationReview from './ReservationReview'
 import ReservationCheckInDialog from './ReservationCheckInDialog'
 import { CalendarDays } from 'lucide-react'
@@ -41,6 +41,7 @@ type Props = {
   id: string
   profile: CampingProfile
   onClose: () => void
+  onReservationChange: () => void
   onCheckInSuccess: (reservation: ReservationResponse) => void
 }
 
@@ -61,11 +62,13 @@ export default function ReservationDetailDialog({
   id,
   profile,
   onClose,
+  onReservationChange,
   onCheckInSuccess,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [checkInReservation, setCheckInReservation] =
     useState<ReservationResponse | null>(null)
+  const [saved, setSaved] = useState(false)
   const [checkedInName, setCheckedInName] = useState<string>()
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
@@ -129,10 +132,13 @@ export default function ReservationDetailDialog({
       onClose={onClose}
       aria-labelledby="reservation-detail-title"
     >
-      <DialogTitle id="reservation-detail-title">
+      <ModalHeader id="reservation-detail-title" onClose={onClose}>
         {t('reservationCreate.detailTitle')}
-      </DialogTitle>
+      </ModalHeader>
       <DialogContent dividers>
+        {saved && !checkedInName && (
+          <Alert severity="success">Cambios guardados.</Alert>
+        )}
         {checkedInName && (
           <Alert severity="success">
             {t('checkIn.success', { name: checkedInName })}
@@ -334,18 +340,32 @@ export default function ReservationDetailDialog({
           </Stack>
         )}
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t('common.close')}</Button>
-        {canCheckIn && (
-          <Button
-            variant="contained"
+      {reservation &&
+        !checkedInName &&
+        (reservation.status === 'confirmed' ||
+          reservation.status === 'checked_in') && (
+          <ReservationActions
+            reservation={reservation}
+            today={today}
             disabled={query.isFetching || query.isError}
-            onClick={() => setCheckInReservation(reservation)}
-          >
-            {t('home.checkInAction')}
-          </Button>
+            reload={() => query.refetch().unwrap()}
+            onSuccess={() => {
+              setSaved(true)
+              onReservationChange()
+            }}
+            checkInAction={
+              canCheckIn ? (
+                <Button
+                  variant="contained"
+                  disabled={query.isFetching || query.isError}
+                  onClick={() => setCheckInReservation(reservation)}
+                >
+                  {t('home.checkInAction')}
+                </Button>
+              ) : undefined
+            }
+          />
         )}
-      </DialogActions>
       {checkInReservation && (
         <ReservationCheckInDialog
           reservation={checkInReservation}

@@ -1,3 +1,4 @@
+import ModalHeader from './components/ModalHeader'
 import { uiProps, uiStyles } from './app/theme'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +9,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   Stack,
   TextField,
@@ -112,9 +112,13 @@ export default function ReservationCheckInDialog({
       maxWidth="sm"
       aria-labelledby="reservation-check-in-title"
     >
-      <DialogTitle id="reservation-check-in-title">
+      <ModalHeader
+        id="reservation-check-in-title"
+        onClose={onClose}
+        closeDisabled={busy}
+      >
         {t('checkIn.reservationTitle')}
-      </DialogTitle>
+      </ModalHeader>
       <DialogContent dividers>
         <Stack {...uiProps.stackForm}>
           {error && <Alert severity="error">{error}</Alert>}
@@ -237,9 +241,6 @@ export default function ReservationCheckInDialog({
         </Stack>
       </DialogContent>
       <DialogActions sx={uiStyles.reservationCheckInDialogDialogActions}>
-        <Button onClick={onClose} disabled={busy}>
-          {t('common.cancel')}
-        </Button>
         {quote ? (
           <Button
             variant="contained"

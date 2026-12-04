@@ -147,6 +147,8 @@ export default function CheckInDialog({
       aria-labelledby="check-in-title"
     >
       <FlowDialogTitle
+        onClose={onClose}
+        closeDisabled={busy}
         id="check-in-title"
         title={t('checkIn.title')}
         steps={[
@@ -436,25 +438,18 @@ export default function CheckInDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={uiStyles.reservationCreateDialogDialogActions}>
-          <Button
-            type="button"
-            onClick={() => {
-              if (step === 0 || retryPayment) onClose()
-              else {
+          {step > 0 && !retryPayment && (
+            <Button
+              type="button"
+              onClick={() => {
                 resetSave()
                 setStep(step - 1)
-              }
-            }}
-            disabled={busy}
-          >
-            {t(
-              step === 0
-                ? 'common.cancel'
-                : retryPayment
-                  ? 'common.close'
-                  : 'reservationCreate.back',
-            )}
-          </Button>
+              }}
+              disabled={busy}
+            >
+              {t('reservationCreate.back')}
+            </Button>
+          )}
           {step === 2 && !retryPayment ? (
             <PaymentStepConfirm
               busy={busy}
