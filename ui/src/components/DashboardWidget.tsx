@@ -9,6 +9,7 @@ type DashboardWidgetProps = {
   subtitle?: ReactNode
   action?: ReactNode
   children: ReactNode
+  flat?: boolean
   height?: CSSProperties['height']
   contentSpacing?: number | string
 }
@@ -19,6 +20,7 @@ export default function DashboardWidget({
   subtitle,
   action,
   children,
+  flat,
   height,
   contentSpacing = uiProps.stackStandard.spacing,
 }: DashboardWidgetProps) {
@@ -28,6 +30,7 @@ export default function DashboardWidget({
       titleId={titleId}
       subtitle={subtitle}
       action={action}
+      flat={flat}
       height={height}
     >
       <Stack spacing={contentSpacing}>{children}</Stack>

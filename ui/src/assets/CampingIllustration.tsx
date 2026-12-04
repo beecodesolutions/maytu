@@ -3,35 +3,51 @@ import { useState } from 'react'
 import { Box, useTheme } from '@mui/material'
 import type { DayPeriod } from '../app/timeOfDay'
 
+function Pine({ transform }: { transform: string }) {
+  return (
+    <path
+      transform={transform}
+      d="M0 2V-58 M0-57 -5-44 0-47 6-43 M0-49 -9-35 -2-38 9-33 M0-38 -13-23 -2-27 12-20 M0-28 -16-12 -4-16 15-8 M0-17 -18-3 -4-7 17 0"
+    />
+  )
+}
+
+function CampLandscape() {
+  return (
+    <g
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Box
+        component="path"
+        sx={uiStyles.mountainWash}
+        stroke="none"
+        d="M89 30 105 52 114 46 153 88Q135 85 118 78L105 72 94 74 84 83 76 85 87 63 81 65 90 46Z"
+      />
+      <path d="M5 96 38 70 51 73 89 30 105 52 114 46 153 88 175 66 203 91 228 68 268 105 M61 69 88 38 80 58 87 55 73 71 M93 43 98 56 108 63 M118 58 145 86 M159 88 174 72 170 82" />
+      <path d="M4 118Q48 99 85 105T167 103Q198 93 263 113 M9 122Q36 113 66 111 M186 107q31-7 60 3 M202 113q18-2 32 1" />
+      <Pine transform="translate(40 115) scale(.72)" />
+      <Pine transform="translate(55 110) scale(.47)" />
+      <Pine transform="translate(209 106) scale(.59)" />
+      <Pine transform="translate(221 109) scale(.42)" />
+      <path d="M156 106q-34 9-15 16t-39 37 M161 108q-25 7-8 13t-26 38 M58 141l17-3m-24 9 13-2m107-7 23-4m-8 10 27-4" />
+    </g>
+  )
+}
+
 export function CampingTrailIllustration() {
   return (
     <Box
       component="svg"
-      viewBox="0 0 100 64"
+      viewBox="15 52 181 110"
       aria-hidden="true"
       focusable="false"
       sx={uiStyles.campingTrailIllustration}
     >
-      <path
-        d="M3 45 31 9l24 31 15-19 27 24Z"
-        fill="currentColor"
-        opacity="0.22"
-      />
-      <path d="m25 17 6-8 7 9-7-2Z" fill="currentColor" opacity="0.6" />
-      <Box
-        component="circle"
-        cx="75"
-        cy="13"
-        r="5"
-        sx={uiStyles.campingTrailSun}
-      />
-      <path
-        d="M8 48h84m-57 10c8-3 23-6 23-9 0-2-4-5-5-8m20 17c2-4-8-7-11-10"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+      <CampLandscape />
     </Box>
   )
 }
@@ -69,39 +85,9 @@ export default function CampingIllustration({
           sx={uiStyles.campingIllustrationBox2}
         />
       )}
-      <path
-        d="M12 145 85 42l59 80 35-49 88 72Z"
-        fill="currentColor"
-        opacity="0.22"
-      />
-      <path d="m67 67 18-25 19 26-20-7Z" fill="currentColor" opacity="0.6" />
-      {period && (
-        <path
-          d="M26 124q21-15 41-19m-34 25q17-13 43-17m81 1q18-13 33-13 20 0 42 18m-61-6q11-7 23-6 10 1 22 7M54 166h28m116 0h28m-99 3h26"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          opacity="0.55"
-        />
-      )}
-      <path
-        d="M48 158Q29 155 20 133Q42 141 48 158ZM48 158Q29 136 32 116Q47 133 48 158ZM48 158Q41 129 51 113Q55 137 48 158ZM48 158Q52 132 68 122Q66 145 48 158ZM48 158Q62 141 79 141Q68 156 48 158Z"
-        fill="currentColor"
-      />
-      <path
-        d="M240 158Q223 155 216 137Q235 143 240 158ZM240 158Q224 139 227 122Q239 137 240 158ZM240 158Q234 133 243 119Q246 140 240 158ZM240 158Q244 136 258 127Q256 147 240 158ZM240 158Q252 143 267 143Q257 156 240 158Z"
-        fill="currentColor"
-      />
-      <path
-        d="M15 160h250"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
+      <CampLandscape />
       {showVehicle ? (
-        <g strokeLinejoin="round">
+        <g transform="translate(-14 -18)" strokeLinejoin="round">
           <path
             d="M88 142v-36h76l15 19 27 3 3 20H88Z"
             fill={theme.illustration.vehicle}
@@ -217,40 +203,29 @@ export default function CampingIllustration({
           )}
         </g>
       ) : (
-        <>
-          <Box
-            component="path"
-            d="m84 155 49-77h31l47 77Z"
-            sx={uiStyles.campingIllustrationBox3}
-          />
-          <Box
-            component="path"
-            d="m84 155 49-77 49 77Z"
-            sx={uiStyles.campingIllustrationBox4}
-          />
-          {isNight ? (
-            <path
-              d="M133 81v73m-4-8h8"
-              fill="none"
-              stroke={theme.palette.secondary.main}
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          ) : (
-            <Box
-              component="path"
-              d="m112 155 21-44 22 44Z"
-              sx={uiStyles.campingIllustrationBox5}
-            />
-          )}
+        <g
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        >
           <path
-            d="m133 78 49 77m-49-77-49 77"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinejoin="round"
+            d="M62 130 90 86h21l30 42-38 3Z"
+            fill={theme.illustration.canvas}
           />
-        </>
+          <path
+            d="m62 130 28-44 18 44Z"
+            fill={theme.illustration.canvasShadow}
+          />
+          <path
+            d="m78 129 11-25 9 25Z"
+            fill={isNight ? theme.illustration.canvas : 'currentColor'}
+          />
+          <path
+            d="m94 91 20 34m-14-33 19 31m-13-29 18 28M53 133l37-47m21 0 39 46"
+            fill="none"
+          />
+        </g>
       )}
     </Box>
   )

@@ -28,22 +28,12 @@ export const formGridStyles = {
 }
 
 function availabilityMarker(tone: Exclude<AvailabilityTone, 'unlimited'>) {
-  const backgroundImage = {
-    free: 'none',
-    partial: 'linear-gradient(to right, currentColor 50%, transparent 50%)',
-    none: 'linear-gradient(currentColor, currentColor)',
-  }[tone]
-
-  return {
-    content: '""',
-    display: 'inline-block',
-    boxSizing: 'border-box' as const,
-    width: 8,
-    height: 8,
-    border: '1px solid currentColor',
-    borderRadius: '50%',
-    backgroundImage,
+  const shapes = {
+    free: { width: 10, height: 10, border: '2px solid currentColor', borderRadius: '50%' },
+    partial: { width: 12, height: 10, backgroundColor: 'currentColor', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' },
+    none: { width: 12, height: 4, borderRadius: 1, backgroundColor: 'currentColor' },
   }
+  return { content: '""', display: 'inline-block', boxSizing: 'border-box' as const, ...shapes[tone] }
 }
 
 export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
@@ -130,14 +120,9 @@ export const uiStyles = {
     flexWrap: 'wrap',
   } satisfies SxProps<Theme>,
   tabbedSection: { minWidth: 0 } satisfies SxProps<Theme>,
-  fileCard: ((theme) => ({
-    p: { xs: 2, sm: 3 },
-    borderRadius: 2,
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-    minWidth: 0,
-    boxShadow: `0 8px 28px ${alpha(theme.palette.navigation.main, theme.palette.mode === 'dark' ? 0.24 : 0.08)}`,
-  })) satisfies SxProps<Theme>,
+  fileCard: {
+    p: { xs: 2, sm: 3 }, borderRadius: 2, borderTopLeftRadius: 0, borderTopRightRadius: 0, minWidth: 0,
+  } satisfies SxProps<Theme>,
   fileSection: {
     minWidth: 0,
     '&:not(:first-child)': {
@@ -263,8 +248,6 @@ export const uiStyles = {
               ...availabilityMarker(tone),
               color: availabilityTone(tone, theme).color,
               position: 'absolute' as const,
-              width: 10,
-              height: 10,
               bottom: 'var(--availability-marker-inset, 6px)',
               left: '50%',
               transform: 'translateX(-50%)',
@@ -420,22 +403,13 @@ export const uiStyles = {
     typography: 'body2',
     color: 'text.secondary',
   }),
-  accommodationIdentityLucideIcon:
-    (identityKind: 'camping' | 'individual' | 'neutral'): SxProps<Theme> =>
-    (theme) => ({
-      fontSize: 18,
-      flexShrink: 0,
-      color:
-        identityKind === 'camping'
-          ? theme.palette.mode === 'dark'
-            ? 'primary.main'
-            : 'primary.dark'
-          : identityKind === 'individual'
-            ? theme.palette.mode === 'dark'
-              ? 'secondary.main'
-              : 'secondary.dark'
-            : 'text.secondary',
-    }),
+  inventoryPictogram: (camping: boolean) => (theme: Theme) => ({
+    fontSize: 18,
+    flexShrink: 0,
+    color: camping
+      ? theme.palette.primary[theme.palette.mode === 'dark' ? 'main' : 'dark']
+      : theme.palette.secondary[theme.palette.mode === 'dark' ? 'main' : 'dark'],
+  }),
   accommodationIdentityBox: (compactMobile: boolean): SxProps<Theme> => ({
     minWidth: 0,
     overflow: compactMobile ? { xs: 'hidden', sm: 'visible' } : undefined,
@@ -726,9 +700,13 @@ export const uiStyles = {
     flexShrink: 0,
     color: 'primary.main',
   } satisfies SxProps<Theme>,
-  campingTrailSun: ((theme) => ({
-    fill: theme.palette.secondary.main,
-  })) satisfies SxProps<Theme>,
+  mountainWash: (theme: Theme) => ({
+    fill: theme.palette.mode === 'dark' ? '#AEC4AD' : '#738F76',
+    fillOpacity: theme.palette.mode === 'dark' ? 0.22 : 0.30,
+  }),
+  sectionIllustration: { width: 36, height: 36, flexShrink: 0, color: 'primary.main' } satisfies SxProps<Theme>,
+  calendarSurface: { bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, p: { xs: 1, sm: 2 } } satisfies SxProps<Theme>,
+  inventoryLabel: { display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0 } satisfies SxProps<Theme>,
   todayEmptySchedule: {
     flex: 1,
     color: 'text.secondary',
@@ -745,26 +723,18 @@ export const uiStyles = {
     stroke: theme.palette.secondary.dark,
     strokeWidth: 3,
   })) satisfies SxProps<Theme>,
-  campingIllustrationBox3: ((theme) => ({
-    fill: theme.palette.secondary.main,
-  })) satisfies SxProps<Theme>,
-  campingIllustrationBox4: ((theme) => ({
-    fill: theme.palette.secondary.light,
-  })) satisfies SxProps<Theme>,
-  campingIllustrationBox5: ((theme) => ({
-    fill: theme.palette.primary.dark,
-  })) satisfies SxProps<Theme>,
   pageHeader: (isHome: boolean): SxProps<Theme> => ({
     color: 'text.primary',
     display: 'flex',
     alignItems: 'center',
     gap: { xs: isHome ? 1 : 2, sm: 2 },
-    flexDirection: { xs: 'column', md: 'row' },
+    flexDirection: { xs: isHome ? 'column' : 'row', md: 'row' },
+    flexWrap: 'wrap',
   }),
   pageHeadingRow: (isHome: boolean): SxProps<Theme> => ({
     display: 'flex',
     alignItems: 'center',
-    gap: isHome ? { xs: 1, sm: 2, md: 3 } : 2,
+    gap: isHome ? { xs: 1, sm: 2, md: 3 } : 1,
     ...(isHome && {
       flexDirection: { xs: 'row-reverse', md: 'row' },
       justifyContent: { xs: 'space-between', md: 'flex-start' },
@@ -785,11 +755,11 @@ export const uiStyles = {
   pageTitle: {
     overflowWrap: 'anywhere',
   } satisfies SxProps<Theme>,
-  homeHeaderButton: {
-    width: { xs: '100%', md: 'auto' },
+  homeHeaderButton: (compact: boolean): SxProps<Theme> => ({
+    width: { xs: compact ? 'auto' : '100%', md: 'auto' },
     flexShrink: 0,
     minHeight: 44,
-  } satisfies SxProps<Theme>,
+  }),
   workspaceScroll: ((theme) => ({
     position: { md: 'fixed' },
     top: { md: theme.spacing(workspaceSpacing.desktopNavigationHeight) },
@@ -1269,11 +1239,12 @@ export const uiStyles = {
     gap: dashboardCardGap,
     alignItems: 'stretch',
   } satisfies SxProps<Theme>,
-  dashboardTodayPaper: {
+  dashboardTodayPaper: (attention: boolean) => (theme: Theme) => ({
     ...sectionCardLayout,
+    ...(attention && { borderColor: alpha(theme.palette.warning.main, 0.52), backgroundColor: alpha(theme.palette.warning.main, 0.07), boxShadow: `inset 3px 0 ${theme.palette.warning.main}` }),
     display: 'flex',
     flexDirection: 'column',
-  } satisfies SxProps<Theme>,
+  }),
   dashboardTodayOverdueIcon: ((theme) => ({
     color:
       theme.palette.error[theme.palette.mode === 'dark' ? 'light' : 'dark'],
@@ -1319,7 +1290,8 @@ export const uiStyles = {
       section === 'settings' ? 'selection.onNavigation' : 'transparent',
     borderRadius: 0,
   }),
-  campingWorkspaceBox2: {
+  campingWorkspaceBox2: (theme: Theme) => ({
+    '& > div > section': { borderColor: alpha(theme.palette.text.secondary, 0.38), boxShadow: `0 3px 8px ${alpha(theme.palette.common.black, theme.palette.mode === 'dark' ? 0.20 : 0.09)}` },
     display: 'grid',
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',
@@ -1327,7 +1299,7 @@ export const uiStyles = {
       lg: 'repeat(3, minmax(0, 1fr))',
     },
     gap: dashboardCardGap,
-  } satisfies SxProps<Theme>,
+  }),
   campingWorkspaceBox3: {
     minWidth: 0,
     gridColumn: { sm: 'span 2', lg: 'span 2' },

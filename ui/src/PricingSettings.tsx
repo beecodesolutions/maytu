@@ -1,3 +1,4 @@
+import { AccommodationIdentityIcon } from './AccommodationIdentity'
 import SectionCard from './components/SectionCard'
 import { useId, useState } from 'react'
 import {
@@ -148,7 +149,7 @@ export default function PricingSettings({
                   onClick={() => setSelection({ mode: 'edit', id: item.id })}
                 >
                   <ListItemText
-                    primary={item.name}
+                    primary={<Stack component="span" {...uiProps.rowSmall} sx={uiStyles.alignCenter}><AccommodationIdentityIcon kind={item.inventoryMode === 'unlimited' ? 'camping' : 'individual'} />{item.name}</Stack>}
                     secondary={t(`pricing.${item.inventoryMode}`)}
                     slotProps={{ primary: { sx: uiStyles.strongWrappedText } }}
                   />

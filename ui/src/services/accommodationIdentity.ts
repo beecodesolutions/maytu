@@ -1,6 +1,6 @@
 import type { ReservationResponse } from '@camping/contracts'
 
-export type AccommodationIdentityKind = 'individual' | 'camping' | 'neutral'
+export type AccommodationIdentityKind = 'individual' | 'camping' | 'shared' | 'neutral'
 export type AccommodationIdentityValue = {
   kind: AccommodationIdentityKind
   label: string
@@ -63,7 +63,9 @@ export function buildAccommodationIdentity({
           ? 'individual'
           : mode === 'unlimited'
             ? 'camping'
-            : 'neutral',
+            : mode === 'shared'
+              ? 'shared'
+              : 'neutral',
       compactLabel: unitOnly
         ? unitOnlyLabel
         : !showUnit

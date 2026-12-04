@@ -390,6 +390,7 @@ export default function CampingWorkspace({
         header={
           profile && (
             <HomeHeader
+              compactSection={section === 'stays' || section === 'reservations' ? section : undefined}
               name={profile.name}
               greeting={
                 section === 'home' ? t(greeting) : t(`navigation.${section}`)

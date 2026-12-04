@@ -9,6 +9,7 @@ type Props = {
   subtitle?: ReactNode
   action?: ReactNode
   children: ReactNode
+  flat?: boolean
   height?: CSSProperties['height']
 }
 
@@ -18,9 +19,10 @@ export default function SectionCard({
   subtitle,
   action,
   children,
+  flat,
   height,
 }: Props) {
-  const flat = useContext(FlatSectionsContext)
+  const insideFile = useContext(FlatSectionsContext)
   const generatedId = useId()
   const headingId = titleId ?? generatedId
   const content = (
@@ -50,7 +52,7 @@ export default function SectionCard({
       {children}
     </Stack>
   )
-  return flat ? (
+  return flat || insideFile ? (
     <Box
       component="section"
       aria-labelledby={title ? headingId : undefined}

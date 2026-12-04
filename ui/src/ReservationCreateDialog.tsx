@@ -23,8 +23,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material'
-import { BedDouble, Tent } from 'lucide-react'
-import LucideIcon from './components/LucideIcon'
+import { AccommodationIdentityIcon } from './AccommodationIdentity'
 import {
   reservationSearchSchema,
   reservationCreateSchema,
@@ -159,13 +158,11 @@ export default function ReservationCreateDialog({
     {
       title: 'reservationCreate.campingOptions' as const,
       kind: 'camping' as const,
-      icon: Tent,
       offers: visibleOffers.filter(({ input }) => !input.unitId),
     },
     {
       title: 'reservationCreate.roomOptions' as const,
       kind: 'individual' as const,
-      icon: BedDouble,
       offers: visibleOffers.filter(({ input }) => input.unitId),
     },
   ].filter((group) => group.offers.length > 0)
@@ -486,14 +483,7 @@ export default function ReservationCreateDialog({
                             {...uiProps.rowSmall}
                             sx={uiStyles.alignCenter}
                           >
-                            <LucideIcon
-                              icon={group.icon}
-                              aria-hidden="true"
-                              focusable="false"
-                              sx={uiStyles.accommodationIdentityLucideIcon(
-                                group.kind,
-                              )}
-                            />
+                            <AccommodationIdentityIcon kind={group.kind} />
                             <span>{t(group.title)}</span>
                           </Stack>
                         </Typography>
