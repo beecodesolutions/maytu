@@ -78,7 +78,7 @@ export default function UnitOccupancyDetail({
 }) {
   const { t, i18n } = useTranslation()
   return (
-    <SectionCard
+    <SectionCard flat
       title={formatCalendarDate(date, i18n.language, { style: 'full' })}
       subtitle={accommodationLabel}
     >

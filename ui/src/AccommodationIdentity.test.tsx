@@ -75,6 +75,16 @@ describe('accommodation identity', () => {
     )
   })
 
+  it('identifies a shared room before a unit is assigned', () => {
+    expect(
+      buildAccommodationIdentity({
+        reservation: { accommodationTypeId: 'dorm', unitId: null },
+        typeModes: new Map([['dorm', 'shared']]),
+        labels,
+      }).kind,
+    ).toBe('shared')
+  })
+
   it('keeps linked camping and unlinked camping distinct from an unknown stay', () => {
     expect(
       buildAccommodationIdentity({

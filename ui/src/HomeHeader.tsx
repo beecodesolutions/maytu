@@ -6,7 +6,10 @@ import LucideIcon from './components/LucideIcon'
 import CampingIllustration from './assets/CampingIllustration'
 import type { DayPeriod } from './app/timeOfDay'
 
+import SectionIllustration from './assets/SectionIllustration'
+
 type HomeHeaderProps = {
+  compactSection?: 'stays' | 'reservations'
   name: string
   greeting: string
   userName?: string
@@ -15,6 +18,7 @@ type HomeHeaderProps = {
 }
 
 export default function HomeHeader({
+  compactSection,
   name,
   greeting,
   userName,
@@ -26,11 +30,17 @@ export default function HomeHeader({
   return (
     <Box component="header" sx={uiStyles.pageHeader(isHome)}>
       <Box sx={uiStyles.pageHeadingRow(isHome)}>
-        <CampingIllustration period={period} />
+        {compactSection ? (
+          <SectionIllustration section={compactSection} />
+        ) : (
+          <CampingIllustration period={period} />
+        )}
         <Box sx={uiStyles.shrinkable}>
-          <Typography variant="overline" sx={uiStyles.campgroundEyebrow}>
-            {name}
-          </Typography>
+          {!compactSection && (
+            <Typography variant="overline" sx={uiStyles.campgroundEyebrow}>
+              {name}
+            </Typography>
+          )}
           <Typography
             component="h1"
             tabIndex={-1}
@@ -48,10 +58,12 @@ export default function HomeHeader({
           type="button"
           onClick={action.onClick}
           startIcon={
-            <LucideIcon icon={action.kind === 'check-in' ? LogIn : CalendarPlus} />
+            <LucideIcon
+              icon={action.kind === 'check-in' ? LogIn : CalendarPlus}
+            />
           }
           variant="contained"
-          sx={uiStyles.homeHeaderButton}
+          sx={uiStyles.homeHeaderButton(Boolean(compactSection))}
         >
           {action.kind === 'check-in'
             ? t('checkIn.register')

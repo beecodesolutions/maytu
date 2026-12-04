@@ -170,7 +170,7 @@ export const lightTheme = createTheme({
 export const darkTheme = createTheme({
   ui: uiStyles,
   layout: uiProps,
-  illustration: illustrationColors,
+  illustration: { ...illustrationColors, canvas: '#E9B775', canvasShadow: '#A57143' },
   typography: lightTheme.typography,
   shape: lightTheme.shape,
   components: lightTheme.components,

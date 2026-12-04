@@ -1,8 +1,8 @@
 import { uiProps, uiStyles } from './app/theme'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Box, Stack } from '@mui/material'
-import { BedDouble, Tent, Users } from 'lucide-react'
+import { Box, Stack, SvgIcon } from '@mui/material'
+import { Users } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import type {
   AccommodationIdentityKind,
@@ -14,13 +14,25 @@ export function AccommodationIdentityIcon({
 }: {
   kind: AccommodationIdentityKind
 }) {
+  if (kind === 'neutral') return null
   return (
-    <LucideIcon
-      icon={kind === 'camping' ? Tent : BedDouble}
+    <SvgIcon
       aria-hidden="true"
       focusable="false"
-      sx={uiStyles.accommodationIdentityLucideIcon(kind)}
-    />
+      sx={uiStyles.inventoryPictogram(kind === 'camping')}
+    >
+      {kind === 'camping' ? (
+        <>
+          <path fillRule="evenodd" d="M1 21 10.5 3.5 20 21H1Zm5 0h9l-4.5-9Z" />
+          <path d="M13 3.5h2L24 21h-2Z" />
+        </>
+      ) : (
+        <path
+          fillRule="evenodd"
+          d="M1 21v-6C1 8.7 5.6 3 12 3s11 5.7 11 12v6h-9v-8H9v8H1Zm15-8v4h4v-4Z"
+        />
+      )}
+    </SvgIcon>
   )
 }
 

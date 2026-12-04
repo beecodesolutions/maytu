@@ -30,7 +30,7 @@ it('también puede elegir la carpa de suelo', () => {
       <CampingIllustration />
     </ThemeProvider>,
   )
-  expect(markup).toContain('d="m84 155 49-77h31l47 77Z"')
+  expect(markup).toContain('d="M62 130 90 86h21l30 42-38 3Z"')
   expect(markup).not.toContain('cx="108" cy="147" r="12"')
 })
 

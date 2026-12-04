@@ -200,7 +200,7 @@ function DayDetail({
   }, [readReservations, date, typeId])
   const currentReservations = reservationState.items
   return (
-    <SectionCard
+    <SectionCard flat
       titleId="calendar-day-detail-title"
       title={formatCalendarDate(date, i18n.language, { style: 'full' })}
     >
@@ -228,7 +228,7 @@ function DayDetail({
                   variant={typeId === undefined ? 'body1' : 'h3'}
                   sx={typeId === undefined ? uiStyles.boldText : undefined}
                 >
-                  {type.name}
+                  <Box component="span" sx={uiStyles.inventoryLabel}><AccommodationIdentityIcon kind={type.inventoryMode === 'unlimited' ? 'camping' : 'individual'} />{type.name}</Box>
                 </Typography>
                 <TypeSummary type={type} summary={summary} />
               </Stack>
@@ -433,7 +433,7 @@ export default function AvailabilityCalendar({
 
   return (
     <Box sx={uiStyles.availabilityWorkspace}>
-      <SectionCard
+      <SectionCard flat
         title={t('calendar.title')}
         subtitle={t('navigation.reservationsHelp')}
       >
@@ -519,7 +519,7 @@ export default function AvailabilityCalendar({
             {t('calendar.today')}
           </Button>
         </Box>
-        <Stack {...uiProps.stackMedium}>
+        <Stack {...uiProps.stackMedium} sx={uiStyles.calendarSurface}>
           {Boolean(types.currentData?.length) && (
             <Box component="section">
               <Calendar

@@ -8,8 +8,8 @@ export const illustrationColors = {
   rubber: '#202823',
   metal: '#758378',
   glass: '#A9B4AC',
-  canvas: '#667066',
-  canvasShadow: '#39483F',
+  canvas: '#D69B55',
+  canvasShadow: '#AF743F',
   canvasFold: '#334037',
   canvasOutline: '#26342C',
 }

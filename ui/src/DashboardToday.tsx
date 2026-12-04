@@ -193,7 +193,7 @@ function TodayMovementCard({
   const { t } = useTranslation()
   const state = movementStates[kind]
   return (
-    <Paper variant="outlined" sx={uiStyles.dashboardTodayPaper}>
+    <Paper variant="outlined" sx={uiStyles.dashboardTodayPaper(kind === 'overdue' && count > 0)}>
       <Typography component="h3" variant="h6" sx={uiStyles.sectionCardTitle}>
         <LucideIcon
           icon={state.icon}
@@ -528,7 +528,7 @@ export default function DashboardToday({
           }}
         />
       )}
-      <DashboardWidget
+      <DashboardWidget flat
         titleId="active-stays-title"
         title={t('home.activeStays')}
         subtitle={t('home.activeStaysCount', { count: activeStays.length })}
