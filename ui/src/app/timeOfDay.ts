@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
 
+export type DayPeriod = 'morning' | 'afternoon' | 'night'
+
 export function timeOfDay(hour: number) {
   if (hour >= 6 && hour < 12)
-    return { mode: 'light', greeting: 'home.morning' } as const
+    return {
+      mode: 'light',
+      greeting: 'home.morning',
+      period: 'morning',
+    } as const
   if (hour >= 12 && hour < 19)
-    return { mode: 'light', greeting: 'home.afternoon' } as const
-  return { mode: 'dark', greeting: 'home.evening' } as const
+    return {
+      mode: 'light',
+      greeting: 'home.afternoon',
+      period: 'afternoon',
+    } as const
+  return { mode: 'dark', greeting: 'home.evening', period: 'night' } as const
 }
 
 export function useTimeOfDay() {

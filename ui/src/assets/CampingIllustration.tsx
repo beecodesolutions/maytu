@@ -1,18 +1,57 @@
 import { uiStyles } from '../app/theme'
 import { useState } from 'react'
 import { Box, useTheme } from '@mui/material'
+import type { DayPeriod } from '../app/timeOfDay'
 
-export default function CampingIllustration() {
+export function CampingTrailIllustration() {
+  return (
+    <Box
+      component="svg"
+      viewBox="0 0 100 64"
+      aria-hidden="true"
+      focusable="false"
+      sx={uiStyles.campingTrailIllustration}
+    >
+      <path
+        d="M3 45 31 9l24 31 15-19 27 24Z"
+        fill="currentColor"
+        opacity="0.22"
+      />
+      <path d="m25 17 6-8 7 9-7-2Z" fill="currentColor" opacity="0.6" />
+      <Box
+        component="circle"
+        cx="75"
+        cy="13"
+        r="5"
+        sx={uiStyles.campingTrailSun}
+      />
+      <path
+        d="M8 48h84m-57 10c8-3 23-6 23-9 0-2-4-5-5-8m20 17c2-4-8-7-11-10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </Box>
+  )
+}
+
+export default function CampingIllustration({
+  period,
+}: {
+  period?: DayPeriod
+}) {
   const [showVehicle] = useState(() => Math.random() < 0.5)
   const theme = useTheme()
-  const isNight = theme.palette.mode === 'dark'
+  const scene = period ?? (theme.palette.mode === 'dark' ? 'night' : 'morning')
+  const isNight = scene === 'night'
   return (
     <Box
       component="svg"
       viewBox="0 0 280 180"
       aria-hidden="true"
       focusable="false"
-      sx={uiStyles.campingIllustrationBox}
+      sx={uiStyles.campingIllustrationBox(Boolean(period))}
     >
       {isNight ? (
         <g fill={theme.palette.secondary.main}>
@@ -25,7 +64,7 @@ export default function CampingIllustration() {
         <Box
           component="circle"
           cx="220"
-          cy="35"
+          cy={scene === 'afternoon' ? 62 : 35}
           r="18"
           sx={uiStyles.campingIllustrationBox2}
         />
@@ -36,6 +75,16 @@ export default function CampingIllustration() {
         opacity="0.22"
       />
       <path d="m67 67 18-25 19 26-20-7Z" fill="currentColor" opacity="0.6" />
+      {period && (
+        <path
+          d="M26 124q21-15 41-19m-34 25q17-13 43-17m81 1q18-13 33-13 20 0 42 18m-61-6q11-7 23-6 10 1 22 7M54 166h28m116 0h28m-99 3h26"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      )}
       <path
         d="M48 158Q29 155 20 133Q42 141 48 158ZM48 158Q29 136 32 116Q47 133 48 158ZM48 158Q41 129 51 113Q55 137 48 158ZM48 158Q52 132 68 122Q66 145 48 158ZM48 158Q62 141 79 141Q68 156 48 158Z"
         fill="currentColor"

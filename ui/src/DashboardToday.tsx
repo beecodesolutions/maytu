@@ -1,22 +1,27 @@
-import SectionCard from './components/SectionCard'
 import { navigateWorkspace, workspaceHref } from './app/workspaceLocation'
 import { uiProps, uiStyles, checkoutActionStyles } from './app/theme'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
   Box,
   Button,
-  Divider,
   IconButton,
   List,
   ListItem,
   ListItemButton,
+  Paper,
   Stack,
   Tooltip,
   Typography,
 } from '@mui/material'
-import { ChevronDown, LogIn, LogOut } from 'lucide-react'
+import { ClockAlert, LogIn, LogOut } from 'lucide-react'
 import type {
   AccommodationType,
   CampingProfile,
@@ -35,7 +40,6 @@ import {
   retainDepartingStay,
 } from './services/stayDepartures'
 import { addDays, typeNameById } from './services/calendar'
-import { formatCalendarDate } from './services/dateFormatting'
 import AccommodationIdentity from './AccommodationIdentity'
 import {
   buildAccommodationIdentity,
@@ -50,6 +54,7 @@ import {
 } from './app/workspaceDialog'
 import LucideIcon from './components/LucideIcon'
 import DashboardWidget from './components/DashboardWidget'
+import { CampingTrailIllustration } from './assets/CampingIllustration'
 import AccommodationFilter from './AccommodationFilter'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import {
@@ -168,18 +173,36 @@ function useTodayData(
   return { ...state, retry }
 }
 
-function TodaySectionHeading({
+const movementStates = {
+  overdue: { icon: ClockAlert, empty: 'home.noOverdueDepartures' },
+  arrivals: { icon: LogIn, empty: 'home.noArrivals' },
+  departures: { icon: LogOut, empty: 'home.noDepartures' },
+} as const
+
+function TodayMovementCard({
+  kind,
   title,
   count,
-  overdue = false,
+  children,
 }: {
+  kind: keyof typeof movementStates
   title: string
   count: number
-  overdue?: boolean
+  children: ReactNode
 }) {
+  const { t } = useTranslation()
+  const state = movementStates[kind]
   return (
-    <Box component="summary" sx={uiStyles.dashboardTodaySummary}>
-      <Typography variant="h3" sx={uiStyles.dashboardTodayHeading(overdue)}>
+    <Paper variant="outlined" sx={uiStyles.dashboardTodayPaper}>
+      <Typography component="h3" variant="h6" sx={uiStyles.sectionCardTitle}>
+        <LucideIcon
+          icon={state.icon}
+          sx={
+            kind === 'overdue' && count > 0
+              ? uiStyles.dashboardTodayOverdueIcon
+              : undefined
+          }
+        />
         {title}
         <Typography
           component="span"
@@ -188,9 +211,16 @@ function TodaySectionHeading({
         >
           {count}
         </Typography>
-        <ChevronDown aria-hidden="true" />
       </Typography>
-    </Box>
+      {count > 0 ? (
+        <List disablePadding>{children}</List>
+      ) : (
+        <Stack sx={uiStyles.todayEmptySchedule}>
+          <CampingTrailIllustration />
+          <Typography variant="body2">{t(state.empty)}</Typography>
+        </Stack>
+      )}
+    </Paper>
   )
 }
 
@@ -329,31 +359,28 @@ function DepartureSection({
   overdue?: boolean
 }) {
   return (
-    <Box component="details" open>
-      <TodaySectionHeading
-        title={title}
-        count={stays.length}
-        overdue={overdue}
-      />
-      <List disablePadding>
-        {stays.map((stay) => (
-          <DepartureRow
-            key={stay.id}
-            stay={stay}
-            typeNames={typeNames}
-            typeModes={typeModes}
-            unitNames={unitNames}
-            reservation={
-              stay.reservationId
-                ? reservationsById.get(stay.reservationId)
-                : undefined
-            }
-            onViewDetail={() => onSelect({ id: stay.id, action: 'detail' })}
-            onCheckOut={() => onSelect({ id: stay.id, action: 'close' })}
-          />
-        ))}
-      </List>
-    </Box>
+    <TodayMovementCard
+      kind={overdue ? 'overdue' : 'departures'}
+      title={title}
+      count={stays.length}
+    >
+      {stays.map((stay) => (
+        <DepartureRow
+          key={stay.id}
+          stay={stay}
+          typeNames={typeNames}
+          typeModes={typeModes}
+          unitNames={unitNames}
+          reservation={
+            stay.reservationId
+              ? reservationsById.get(stay.reservationId)
+              : undefined
+          }
+          onViewDetail={() => onSelect({ id: stay.id, action: 'detail' })}
+          onCheckOut={() => onSelect({ id: stay.id, action: 'close' })}
+        />
+      ))}
+    </TodayMovementCard>
   )
 }
 
@@ -367,7 +394,7 @@ export default function DashboardToday({
   confirmedArrivals,
   onCheckInSuccess,
 }: DashboardProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const query = useTodayData(profile, refreshKey)
   const dispatch = useAppDispatch()
   const activeFilter = useAppSelector(selectAccommodationFilter)
@@ -430,7 +457,11 @@ export default function DashboardToday({
   )
 
   if (query.status === 'loading')
-    return <Typography color="text.secondary">{t('home.loading')}</Typography>
+    return (
+      <Typography color="text.secondary" role="status">
+        {t('home.loading')}
+      </Typography>
+    )
   if (query.status === 'error')
     return (
       <Alert
@@ -442,77 +473,50 @@ export default function DashboardToday({
     )
   if (!dashboard) return null
 
-  const emptySchedule =
-    arrivals.length === 0 && departures.today.length === 0
-      ? 'home.noScheduledMovements'
-      : arrivals.length === 0
-        ? 'home.noArrivals'
-        : departures.today.length === 0
-          ? 'home.noDepartures'
-          : null
-
   return (
     <Stack {...uiProps.stackSection}>
-      <SectionCard
-        title={t('home.todayTitle')}
-        subtitle={`${formatCalendarDate(today, i18n.language, { today })} · ${profile.timezone}`}
-      >
-        <Stack {...uiProps.stackSmall} divider={<Divider />}>
-          {departures.overdue.length > 0 && (
-            <DepartureSection
-              title={t('home.overdueDepartures')}
-              stays={departures.overdue}
-              reservationsById={reservationsById}
+      <Box sx={uiStyles.dashboardTodayGrid}>
+        <DepartureSection
+          title={t('home.overdueDepartures')}
+          stays={departures.overdue}
+          reservationsById={reservationsById}
+          typeNames={typeNames}
+          typeModes={typeModes}
+          unitNames={unitNames}
+          onSelect={onSelect}
+          overdue
+        />
+        <TodayMovementCard
+          kind="arrivals"
+          title={t('home.expectedArrivals')}
+          count={arrivals.length}
+        >
+          {arrivals.map((reservation) => (
+            <ReservationRow
+              key={reservation.id}
+              reservation={reservation}
               typeNames={typeNames}
               typeModes={typeModes}
               unitNames={unitNames}
-              onSelect={onSelect}
-              overdue
+              onCheckIn={() =>
+                openWorkspaceDialog({
+                  kind: 'reservation-check-in',
+                  id: reservation.id,
+                })
+              }
             />
-          )}
-          {arrivals.length > 0 && (
-            <Box component="details" open>
-              <TodaySectionHeading
-                title={t('home.expectedArrivals')}
-                count={arrivals.length}
-              />
-              <List disablePadding>
-                {arrivals.map((reservation) => (
-                  <ReservationRow
-                    key={reservation.id}
-                    reservation={reservation}
-                    typeNames={typeNames}
-                    typeModes={typeModes}
-                    unitNames={unitNames}
-                    onCheckIn={() =>
-                      openWorkspaceDialog({
-                        kind: 'reservation-check-in',
-                        id: reservation.id,
-                      })
-                    }
-                  />
-                ))}
-              </List>
-            </Box>
-          )}
-          {departures.today.length > 0 && (
-            <DepartureSection
-              title={t('home.expectedDepartures')}
-              stays={departures.today}
-              reservationsById={reservationsById}
-              typeNames={typeNames}
-              typeModes={typeModes}
-              unitNames={unitNames}
-              onSelect={onSelect}
-            />
-          )}
-          {emptySchedule && (
-            <Typography variant="body2" color="text.secondary">
-              {t(emptySchedule)}
-            </Typography>
-          )}
-        </Stack>
-      </SectionCard>
+          ))}
+        </TodayMovementCard>
+        <DepartureSection
+          title={t('home.expectedDepartures')}
+          stays={departures.today}
+          reservationsById={reservationsById}
+          typeNames={typeNames}
+          typeModes={typeModes}
+          unitNames={unitNames}
+          onSelect={onSelect}
+        />
+      </Box>
       {checkInReservation && (
         <ReservationCheckInDialog
           reservation={checkInReservation}

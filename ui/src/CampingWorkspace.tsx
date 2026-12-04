@@ -28,7 +28,6 @@ import {
   DialogActions,
   DialogContent,
   Divider,
-  Fab,
   FormControlLabel,
   Switch,
   IconButton,
@@ -43,7 +42,6 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import {
-  CalendarPlus,
   ChevronDown,
   Pencil,
   Plus,
@@ -142,8 +140,9 @@ export default function CampingWorkspace({
   onAppearanceChange,
 }: WorkspaceProps) {
   const { t, i18n } = useTranslation()
-  const { greeting } = useTimeOfDay()
+  const { greeting, period } = useTimeOfDay()
   const section = useWorkspaceSection()
+  const primaryAction = section === 'reservations' ? 'reservation-create' : 'check-in'
   const [stayStatus, setStayStatus] = useState<'active' | 'closed'>('active')
   const dispatch = useAppDispatch()
   const accommodation = useAppSelector(selectAccommodationFilter)
@@ -230,6 +229,17 @@ export default function CampingWorkspace({
     )
   const [logout, logoutState] = useLogoutMutation()
   const profile = camping.data
+  const homeDate =
+    section === 'home' && profile
+      ? new Date()
+          .toLocaleDateString(i18n.language, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            timeZone: profile.timezone,
+          })
+          .replace(',', '')
+      : null
 
   if (camping.isError && errorStatus(camping.error) === '401') return null
   if (camping.isError)
@@ -330,7 +340,7 @@ export default function CampingWorkspace({
         </Stack>
       </Paper>
       <WorkspaceLayout
-        hasFloatingAction={section === 'reservations'}
+        canReturnToTop={Boolean(profile) && section !== 'settings'}
         notices={
           <>
             {logoutState.isError && (
@@ -385,40 +395,48 @@ export default function CampingWorkspace({
                 section === 'home' ? t(greeting) : t(`navigation.${section}`)
               }
               userName={section === 'home' ? user.name : undefined}
-              showCheckIn={section === 'home' || section === 'stays'}
-              onCheckIn={() => openWorkspaceDialog({ kind: 'check-in' })}
+              period={section === 'home' ? period : undefined}
+              action={
+                section === 'settings' ? undefined : {
+                  kind: primaryAction,
+                  onClick: () => openWorkspaceDialog({ kind: primaryAction }),
+                }
+              }
             />
           )
         }
       >
         {section === 'home' &&
           (profile ? (
-            <>
-              <Box sx={uiStyles.campingWorkspaceBox2}>
-                <Box sx={uiStyles.campingWorkspaceBox3}>
-                  <OccupancyCard profile={profile} />
+            <Stack {...uiProps.stackSection}>
+              <Stack {...uiProps.stackSmall}>
+                <Typography component="h2" variant="h5" sx={uiStyles.todayDate}>
+                  {homeDate}
+                </Typography>
+                <Box sx={uiStyles.campingWorkspaceBox2}>
+                  <Box sx={uiStyles.campingWorkspaceBox3}>
+                    <OccupancyCard profile={profile} />
+                  </Box>
+                  <Box sx={uiStyles.shrinkable}>
+                    <PendingBalanceCard
+                      pendingAmountMinor={profile.pendingAmountMinor}
+                      pendingBalances={profile.pendingBalances}
+                      currency={profile.currency}
+                    />
+                  </Box>
                 </Box>
-                <Box sx={uiStyles.shrinkable}>
-                  <PendingBalanceCard
-                    pendingAmountMinor={profile.pendingAmountMinor}
-                    pendingBalances={profile.pendingBalances}
-                    currency={profile.currency}
-                  />
-                </Box>
-              </Box>
-              <Box sx={uiStyles.sectionTopGap}>
-                <DashboardToday
-                  profile={profile}
-                  onSelect={setSelection}
-                  refreshKey={todayRefreshKey}
-                  highlightId={highlightedStayId}
-                  departingStay={departing?.stay}
-                  closedIds={closedIds}
-                  confirmedArrivals={confirmedArrivals}
-                  onCheckInSuccess={onReservationCheckIn}
-                />
-              </Box>
-            </>
+              </Stack>
+              <DashboardToday
+                profile={profile}
+                onSelect={setSelection}
+                refreshKey={todayRefreshKey}
+                highlightId={highlightedStayId}
+                departingStay={departing?.stay}
+                closedIds={closedIds}
+                confirmedArrivals={confirmedArrivals}
+                onCheckInSuccess={onReservationCheckIn}
+              />
+            </Stack>
           ) : (
             <LoadingPanel />
           ))}
@@ -541,18 +559,6 @@ export default function CampingWorkspace({
           </TabbedSection>
         ) : null}
       </WorkspaceLayout>
-      {section === 'reservations' && (
-        <Fab
-          color="primary"
-          variant="extended"
-          disabled={!profile}
-          onClick={() => openWorkspaceDialog({ kind: 'reservation-create' })}
-          sx={uiStyles.campingWorkspaceFab}
-        >
-          <LucideIcon icon={CalendarPlus} />
-          {t('reservationCreate.quoteAction')}
-        </Fab>
-      )}
       {selection && profile && (
         <StayDetail
           key={`${selection.id}:${selection.action}`}

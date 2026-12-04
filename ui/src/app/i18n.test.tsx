@@ -40,6 +40,7 @@ it('conserva nombre del usuario y traduce saludo y acción', () => {
         name="Camping La Izuelina"
         greeting={i18n.t('home.morning')}
         userName=" Lucía "
+        action={{ kind: 'check-in', onClick: () => {} }}
       />
     </ThemeProvider>,
   )

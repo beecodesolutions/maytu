@@ -92,6 +92,13 @@ const formColumn = {
 
 export const stayConfirmationDuration = 200
 
+const sectionCardLayout = {
+  p: { xs: 2, sm: 3 },
+  borderRadius: 2,
+  minWidth: 0,
+} satisfies SxProps<Theme>
+
+const dashboardCardGap = 2
 export const uiStyles = {
   checkoutBalance: (theme: Theme) => ({
     backgroundColor: theme.palette.action.hover,
@@ -99,9 +106,7 @@ export const uiStyles = {
     borderRadius: 2,
   }),
   sectionCard: (height?: CSSProperties['height']): SxProps<Theme> => ({
-    p: { xs: 2, sm: 3 },
-    borderRadius: 2,
-    minWidth: 0,
+    ...sectionCardLayout,
     ...(height === undefined ? {} : { height }),
   }),
   sectionCardTitle: {
@@ -251,10 +256,12 @@ export const uiStyles = {
       (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => [
         `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
         {
-          ...availabilityTone(tone, theme),
+          backgroundColor: theme.palette.background.paper,
+          color: theme.palette.text.primary,
           ...(tone !== 'unlimited' && {
             '&::before': {
               ...availabilityMarker(tone),
+              color: availabilityTone(tone, theme).color,
               position: 'absolute' as const,
               width: 10,
               height: 10,
@@ -264,8 +271,7 @@ export const uiStyles = {
             },
           }),
           '&:hover:not(:disabled)': {
-            ...availabilityTone(tone, theme),
-            filter: 'brightness(0.97)',
+            backgroundColor: theme.palette.action.hover,
           },
         },
       ]),
@@ -707,11 +713,32 @@ export const uiStyles = {
     gap: 1,
     justifyContent: 'space-between',
   } satisfies SxProps<Theme>,
-  campingIllustrationBox: {
-    width: { xs: 72, sm: 100 },
+  campingIllustrationBox: (isHome: boolean): SxProps<Theme> => ({
+    width: isHome ? { xs: 80, sm: 112, md: 144 } : { xs: 72, sm: 100 },
     height: 'auto',
     flexShrink: 0,
     color: 'primary.main',
+  }),
+  campingTrailIllustration: {
+    display: { xs: 'none', md: 'block' },
+    width: 88,
+    height: 'auto',
+    flexShrink: 0,
+    color: 'primary.main',
+  } satisfies SxProps<Theme>,
+  campingTrailSun: ((theme) => ({
+    fill: theme.palette.secondary.main,
+  })) satisfies SxProps<Theme>,
+  todayEmptySchedule: {
+    flex: 1,
+    color: 'text.secondary',
+    alignItems: { xs: 'flex-start', md: 'center' },
+    justifyContent: 'center',
+    textAlign: { xs: 'start', md: 'center' },
+    gap: 1,
+    minHeight: { md: 48 },
+    mt: { xs: 0.5, md: 0 },
+    py: { md: 1 },
   } satisfies SxProps<Theme>,
   campingIllustrationBox2: ((theme) => ({
     fill: theme.palette.secondary.main,
@@ -727,21 +754,25 @@ export const uiStyles = {
   campingIllustrationBox5: ((theme) => ({
     fill: theme.palette.primary.dark,
   })) satisfies SxProps<Theme>,
-  pageHeader: {
+  pageHeader: (isHome: boolean): SxProps<Theme> => ({
     color: 'text.primary',
     display: 'flex',
     alignItems: 'center',
-    gap: 2,
+    gap: { xs: isHome ? 1 : 2, sm: 2 },
     flexDirection: { xs: 'column', md: 'row' },
-  } satisfies SxProps<Theme>,
-  pageHeadingRow: {
+  }),
+  pageHeadingRow: (isHome: boolean): SxProps<Theme> => ({
     display: 'flex',
     alignItems: 'center',
-    gap: 2,
+    gap: isHome ? { xs: 1, sm: 2, md: 3 } : 2,
+    ...(isHome && {
+      flexDirection: { xs: 'row-reverse', md: 'row' },
+      justifyContent: { xs: 'space-between', md: 'flex-start' },
+    }),
     flex: 1,
     minWidth: 0,
     width: '100%',
-  } satisfies SxProps<Theme>,
+  }),
   shrinkable: { minWidth: 0 } satisfies SxProps<Theme>,
   campgroundEyebrow: {
     display: 'block',
@@ -749,6 +780,7 @@ export const uiStyles = {
     lineHeight: 1.5,
     color: 'primary.main',
     letterSpacing: 2,
+    overflowWrap: 'anywhere',
   } satisfies SxProps<Theme>,
   pageTitle: {
     overflowWrap: 'anywhere',
@@ -767,13 +799,12 @@ export const uiStyles = {
     overflowY: { md: 'auto' },
   })) satisfies SxProps<Theme>,
   workspaceContent:
-    (hasFloatingAction: boolean): SxProps<Theme> =>
+    (showReturnToTop: boolean): SxProps<Theme> =>
     (theme) => {
       const bottomGap =
         workspaceSpacing.contentBottomGap +
-        (hasFloatingAction
-          ? workspaceSpacing.floatingActionGap +
-            workspaceSpacing.floatingActionHeight
+        (showReturnToTop
+          ? workspaceSpacing.backToTopGap + workspaceSpacing.backToTopSize
           : 0)
       return {
         maxWidth: { xs: 980, lg: 1680 },
@@ -785,7 +816,7 @@ export const uiStyles = {
         },
         pb: {
           xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + bottomGap)} + env(safe-area-inset-bottom))`,
-          md: bottomGap,
+          md: workspaceSpacing.contentBottomGap,
         },
       }
     },
@@ -1224,31 +1255,32 @@ export const uiStyles = {
     color: 'success.contrastText',
     '&:hover': { bgcolor: 'success.dark' },
   } satisfies SxProps<Theme>,
-  dashboardTodayPaper: { p: 2, borderRadius: 2 } satisfies SxProps<Theme>,
-  dashboardTodaySummary: {
-    display: 'block',
-    listStyle: 'none',
-    cursor: 'pointer',
-    borderRadius: 1,
-    '@media (hover: hover)': { '&:hover': { bgcolor: 'action.hover' } },
-    '&::-webkit-details-marker': { display: 'none' },
-    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-    '& svg': { ml: 'auto', flexShrink: 0 },
-    'details[open] > & svg': { transform: 'rotate(180deg)' },
+  todayDate: {
+    color: 'primary.main',
+    '&::first-letter': { textTransform: 'uppercase' },
   } satisfies SxProps<Theme>,
-  dashboardTodayHeading:
-    (overdue: boolean): SxProps<Theme> =>
-    (theme) => ({
-      display: 'flex',
-      alignItems: 'center',
-      gap: 1,
-      minHeight: 44,
-      color: overdue
-        ? theme.palette.error[theme.palette.mode === 'dark' ? 'light' : 'dark']
-        : 'text.primary',
-    }),
+  dashboardTodayGrid: {
+    display: 'grid',
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr)',
+      md: 'repeat(3, minmax(0, 1fr))',
+    },
+    gridAutoRows: { md: '1fr' },
+    gap: dashboardCardGap,
+    alignItems: 'stretch',
+  } satisfies SxProps<Theme>,
+  dashboardTodayPaper: {
+    ...sectionCardLayout,
+    display: 'flex',
+    flexDirection: 'column',
+  } satisfies SxProps<Theme>,
+  dashboardTodayOverdueIcon: ((theme) => ({
+    color:
+      theme.palette.error[theme.palette.mode === 'dark' ? 'light' : 'dark'],
+  })) satisfies SxProps<Theme>,
   dashboardTodayCount: {
     flexShrink: 0,
+    marginInlineStart: 'auto',
     minWidth: '2em',
     px: 0.75,
     borderRadius: 4,
@@ -1294,8 +1326,7 @@ export const uiStyles = {
       sm: 'repeat(2, minmax(0, 1fr))',
       lg: 'repeat(3, minmax(0, 1fr))',
     },
-    gap: 2,
-    mb: 2,
+    gap: dashboardCardGap,
   } satisfies SxProps<Theme>,
   campingWorkspaceBox3: {
     minWidth: 0,
@@ -1312,17 +1343,15 @@ export const uiStyles = {
     py: 1,
   } satisfies SxProps<Theme>,
   campingWorkspaceBox6: { flex: 1, minWidth: 0 } satisfies SxProps<Theme>,
-  campingWorkspaceFab: {
+  backToTopButton: ((theme) => ({
+    display: { xs: 'inline-flex', md: 'none' },
     position: 'fixed',
-    right: (theme) => ({ xs: theme.spacing(2), md: theme.spacing(4) }),
-    bottom: (theme) => ({
-      xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + workspaceSpacing.floatingActionGap)} + env(safe-area-inset-bottom))`,
-      md: theme.spacing(3),
-    }),
-    minHeight: (theme) => theme.spacing(workspaceSpacing.floatingActionHeight),
-    gap: 1,
-    zIndex: (theme) => theme.zIndex.appBar,
-  } satisfies SxProps<Theme>,
+    right: theme.spacing(2),
+    bottom: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + workspaceSpacing.backToTopGap)} + env(safe-area-inset-bottom))`,
+    width: theme.spacing(workspaceSpacing.backToTopSize),
+    height: theme.spacing(workspaceSpacing.backToTopSize),
+    zIndex: theme.zIndex.appBar,
+  })) satisfies SxProps<Theme>,
   loadingPanelBox: { py: 5 } satisfies SxProps<Theme>,
   infiniteStayLoaderBox: {
     textAlign: 'center',
