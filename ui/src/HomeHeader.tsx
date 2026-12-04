@@ -26,9 +26,10 @@ export default function HomeHeader({
   showCheckIn = true,
 }: HomeHeaderProps) {
   const { t } = useTranslation()
+  const isHome = period !== undefined
   return (
-    <Box component="header" sx={uiStyles.pageHeader(Boolean(period))}>
-      <Box sx={uiStyles.pageHeadingRow(Boolean(period))}>
+    <Box component="header" sx={uiStyles.pageHeader(isHome)}>
+      <Box sx={uiStyles.pageHeadingRow(isHome)}>
         <CampingIllustration period={period} />
         <Box sx={uiStyles.shrinkable}>
           <Typography variant="overline" sx={uiStyles.campgroundEyebrow}>
@@ -36,7 +37,7 @@ export default function HomeHeader({
           </Typography>
           <Typography
             component="h1"
-            variant="pageTitle"
+            variant={isHome ? 'homeGreeting' : 'pageTitle'}
             sx={uiStyles.pageTitle}
           >
             {userName?.trim()

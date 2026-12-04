@@ -75,6 +75,16 @@ export default function CampingIllustration({
         opacity="0.22"
       />
       <path d="m67 67 18-25 19 26-20-7Z" fill="currentColor" opacity="0.6" />
+      {period && (
+        <path
+          d="M26 124q21-15 41-19m-34 25q17-13 43-17m81 1q18-13 33-13 20 0 42 18m-61-6q11-7 23-6 10 1 22 7M54 166h28m116 0h28m-99 3h26"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      )}
       <path
         d="M48 158Q29 155 20 133Q42 141 48 158ZM48 158Q29 136 32 116Q47 133 48 158ZM48 158Q41 129 51 113Q55 137 48 158ZM48 158Q52 132 68 122Q66 145 48 158ZM48 158Q62 141 79 141Q68 156 48 158Z"
         fill="currentColor"

@@ -708,8 +708,8 @@ export const uiStyles = {
     gap: 1,
     justifyContent: 'space-between',
   } satisfies SxProps<Theme>,
-  campingIllustrationBox: (compact: boolean): SxProps<Theme> => ({
-    width: { xs: compact ? 60 : 72, sm: 100 },
+  campingIllustrationBox: (isHome: boolean): SxProps<Theme> => ({
+    width: isHome ? { xs: 80, sm: 112, md: 144 } : { xs: 72, sm: 100 },
     height: 'auto',
     flexShrink: 0,
     color: 'primary.main',
@@ -742,17 +742,21 @@ export const uiStyles = {
   campingIllustrationBox5: ((theme) => ({
     fill: theme.palette.primary.dark,
   })) satisfies SxProps<Theme>,
-  pageHeader: (compact: boolean): SxProps<Theme> => ({
+  pageHeader: (isHome: boolean): SxProps<Theme> => ({
     color: 'text.primary',
     display: 'flex',
     alignItems: 'center',
-    gap: { xs: compact ? 1 : 2, sm: 2 },
+    gap: { xs: isHome ? 1 : 2, sm: 2 },
     flexDirection: { xs: 'column', md: 'row' },
   }),
-  pageHeadingRow: (compact: boolean): SxProps<Theme> => ({
+  pageHeadingRow: (isHome: boolean): SxProps<Theme> => ({
     display: 'flex',
     alignItems: 'center',
-    gap: { xs: compact ? 1.5 : 2, sm: 2 },
+    gap: isHome ? { xs: 1, sm: 2, md: 3 } : 2,
+    ...(isHome && {
+      flexDirection: { xs: 'row-reverse', md: 'row' },
+      justifyContent: { xs: 'space-between', md: 'flex-start' },
+    }),
     flex: 1,
     minWidth: 0,
     width: '100%',

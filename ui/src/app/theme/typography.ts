@@ -8,6 +8,7 @@ export const operationalFont =
 export type MaytuTypographyVariant =
   | 'sectionTab'
   | 'pageTitle'
+  | 'homeGreeting'
   | 'metric'
   | 'metricLarge'
   | 'metricSmall'
@@ -131,6 +132,13 @@ export const typography: TypographyVariantsOptions = {
     fontSize: '1.8rem',
     fontWeight: 650,
     lineHeight: 1.2,
+    '@media (min-width:600px)': { fontSize: '2.125rem' },
+  },
+  homeGreeting: {
+    fontFamily: editorialFont,
+    fontSize: '1.625rem',
+    fontWeight: 650,
+    lineHeight: 1.15,
     '@media (min-width:600px)': { fontSize: '2.125rem' },
   },
   metric: {
