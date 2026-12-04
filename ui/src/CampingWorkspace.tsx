@@ -230,6 +230,17 @@ export default function CampingWorkspace({
     )
   const [logout, logoutState] = useLogoutMutation()
   const profile = camping.data
+  const homeDate =
+    section === 'home' && profile
+      ? new Date()
+          .toLocaleDateString(i18n.language, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            timeZone: profile.timezone,
+          })
+          .replace(',', '')
+      : null
 
   if (camping.isError && errorStatus(camping.error) === '401') return null
   if (camping.isError)
@@ -394,11 +405,11 @@ export default function CampingWorkspace({
       >
         {section === 'home' &&
           (profile ? (
-            <DashboardToday
-              profile={profile}
-              onSelect={setSelection}
-              refreshKey={todayRefreshKey}
-              summary={
+            <Stack {...uiProps.stackSection}>
+              <Stack {...uiProps.stackSmall}>
+                <Typography component="h2" variant="h5" sx={uiStyles.todayDate}>
+                  {homeDate}
+                </Typography>
                 <Box sx={uiStyles.campingWorkspaceBox2}>
                   <Box sx={uiStyles.campingWorkspaceBox3}>
                     <OccupancyCard profile={profile} />
@@ -411,13 +422,18 @@ export default function CampingWorkspace({
                     />
                   </Box>
                 </Box>
-              }
-                  highlightId={highlightedStayId}
-                  departingStay={departing?.stay}
-                  closedIds={closedIds}
-                  confirmedArrivals={confirmedArrivals}
-                  onCheckInSuccess={onReservationCheckIn}
-            />
+              </Stack>
+              <DashboardToday
+                profile={profile}
+                onSelect={setSelection}
+                refreshKey={todayRefreshKey}
+                highlightId={highlightedStayId}
+                departingStay={departing?.stay}
+                closedIds={closedIds}
+                confirmedArrivals={confirmedArrivals}
+                onCheckInSuccess={onReservationCheckIn}
+              />
+            </Stack>
           ) : (
             <LoadingPanel />
           ))}

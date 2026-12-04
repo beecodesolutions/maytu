@@ -92,6 +92,13 @@ const formColumn = {
 
 export const stayConfirmationDuration = 200
 
+const sectionCardLayout = {
+  p: { xs: 2, sm: 3 },
+  borderRadius: 2,
+  minWidth: 0,
+} satisfies SxProps<Theme>
+
+const dashboardCardGap = 2
 export const uiStyles = {
   checkoutBalance: (theme: Theme) => ({
     backgroundColor: theme.palette.action.hover,
@@ -99,9 +106,7 @@ export const uiStyles = {
     borderRadius: 2,
   }),
   sectionCard: (height?: CSSProperties['height']): SxProps<Theme> => ({
-    p: { xs: 2, sm: 3 },
-    borderRadius: 2,
-    minWidth: 0,
+    ...sectionCardLayout,
     ...(height === undefined ? {} : { height }),
   }),
   sectionCardTitle: {
@@ -715,7 +720,7 @@ export const uiStyles = {
     color: 'primary.main',
   }),
   campingTrailIllustration: {
-    width: { xs: 48, sm: 56 },
+    width: { xs: 56, md: 88 },
     height: 'auto',
     flexShrink: 0,
     color: 'primary.main',
@@ -724,9 +729,15 @@ export const uiStyles = {
     fill: theme.palette.secondary.main,
   })) satisfies SxProps<Theme>,
   todayEmptySchedule: {
-    flexDirection: 'row',
+    flex: 1,
+    color: 'text.secondary',
+    flexDirection: { xs: 'row', md: 'column' },
     alignItems: 'center',
-    gap: 1.5,
+    justifyContent: { xs: 'flex-start', md: 'center' },
+    textAlign: { xs: 'start', md: 'center' },
+    gap: { xs: 1.5, md: 1 },
+    minHeight: 48,
+    py: { md: 1 },
   } satisfies SxProps<Theme>,
   campingIllustrationBox2: ((theme) => ({
     fill: theme.palette.secondary.main,
@@ -1244,31 +1255,32 @@ export const uiStyles = {
     color: 'success.contrastText',
     '&:hover': { bgcolor: 'success.dark' },
   } satisfies SxProps<Theme>,
-  dashboardTodayPaper: { p: 2, borderRadius: 2 } satisfies SxProps<Theme>,
-  dashboardTodaySummary: {
-    display: 'block',
-    listStyle: 'none',
-    cursor: 'pointer',
-    borderRadius: 1,
-    '@media (hover: hover)': { '&:hover': { bgcolor: 'action.hover' } },
-    '&::-webkit-details-marker': { display: 'none' },
-    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-    '& svg': { ml: 'auto', flexShrink: 0 },
-    'details[open] > & svg': { transform: 'rotate(180deg)' },
+  todayDate: {
+    color: 'primary.main',
+    '&::first-letter': { textTransform: 'uppercase' },
   } satisfies SxProps<Theme>,
-  dashboardTodayHeading:
-    (overdue: boolean): SxProps<Theme> =>
-    (theme) => ({
-      display: 'flex',
-      alignItems: 'center',
-      gap: 1,
-      minHeight: 44,
-      color: overdue
-        ? theme.palette.error[theme.palette.mode === 'dark' ? 'light' : 'dark']
-        : 'text.primary',
-    }),
+  dashboardTodayGrid: {
+    display: 'grid',
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr)',
+      md: 'repeat(3, minmax(0, 1fr))',
+    },
+    gridAutoRows: '1fr',
+    gap: dashboardCardGap,
+    alignItems: 'stretch',
+  } satisfies SxProps<Theme>,
+  dashboardTodayPaper: {
+    ...sectionCardLayout,
+    display: 'flex',
+    flexDirection: 'column',
+  } satisfies SxProps<Theme>,
+  dashboardTodayOverdueIcon: ((theme) => ({
+    color:
+      theme.palette.error[theme.palette.mode === 'dark' ? 'light' : 'dark'],
+  })) satisfies SxProps<Theme>,
   dashboardTodayCount: {
     flexShrink: 0,
+    marginInlineStart: 'auto',
     minWidth: '2em',
     px: 0.75,
     borderRadius: 4,
@@ -1314,7 +1326,7 @@ export const uiStyles = {
       sm: 'repeat(2, minmax(0, 1fr))',
       lg: 'repeat(3, minmax(0, 1fr))',
     },
-    gap: 2,
+    gap: dashboardCardGap,
   } satisfies SxProps<Theme>,
   campingWorkspaceBox3: {
     minWidth: 0,
