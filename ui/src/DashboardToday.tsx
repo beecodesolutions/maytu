@@ -1,7 +1,13 @@
 import SectionCard from './components/SectionCard'
 import { navigateWorkspace, workspaceHref } from './app/workspaceLocation'
 import { uiProps, uiStyles, checkoutActionStyles } from './app/theme'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -50,6 +56,7 @@ import {
 } from './app/workspaceDialog'
 import LucideIcon from './components/LucideIcon'
 import DashboardWidget from './components/DashboardWidget'
+import { CampingTrailIllustration } from './assets/CampingIllustration'
 import AccommodationFilter from './AccommodationFilter'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import {
@@ -66,6 +73,7 @@ type DashboardProps = {
   closedIds: ReadonlySet<string>
   confirmedArrivals: ReadonlySet<string>
   onCheckInSuccess: (reservation: ReservationResponse) => void
+  summary: ReactNode
 }
 type DashboardState = {
   arrivals: ReservationResponse[]
@@ -366,6 +374,7 @@ export default function DashboardToday({
   closedIds,
   confirmedArrivals,
   onCheckInSuccess,
+  summary,
 }: DashboardProps) {
   const { t, i18n } = useTranslation()
   const query = useTodayData(profile, refreshKey)
@@ -430,26 +439,39 @@ export default function DashboardToday({
   )
 
   if (query.status === 'loading')
-    return <Typography color="text.secondary">{t('home.loading')}</Typography>
+    return (
+      <Stack {...uiProps.stackSection}>
+        <Typography color="text.secondary" role="status">
+          {t('home.loading')}
+        </Typography>
+        {summary}
+      </Stack>
+    )
   if (query.status === 'error')
     return (
-      <Alert
-        severity="error"
-        action={<Button onClick={query.retry}>{t('common.retry')}</Button>}
-      >
-        {t('home.todayLoadError')}
-      </Alert>
+      <Stack {...uiProps.stackSection}>
+        <Alert
+          severity="error"
+          action={<Button onClick={query.retry}>{t('common.retry')}</Button>}
+        >
+          {t('home.todayLoadError')}
+        </Alert>
+        {summary}
+      </Stack>
     )
   if (!dashboard) return null
 
-  const emptySchedule =
+  const noScheduledMovements =
     arrivals.length === 0 && departures.today.length === 0
-      ? 'home.noScheduledMovements'
-      : arrivals.length === 0
-        ? 'home.noArrivals'
-        : departures.today.length === 0
-          ? 'home.noDepartures'
-          : null
+  const showEmptyIllustration =
+    noScheduledMovements && departures.overdue.length === 0
+  const emptySchedule = noScheduledMovements
+    ? 'home.noScheduledMovements'
+    : arrivals.length === 0
+      ? 'home.noArrivals'
+      : departures.today.length === 0
+        ? 'home.noDepartures'
+        : null
 
   return (
     <Stack {...uiProps.stackSection}>
@@ -506,13 +528,23 @@ export default function DashboardToday({
               onSelect={onSelect}
             />
           )}
-          {emptySchedule && (
-            <Typography variant="body2" color="text.secondary">
-              {t(emptySchedule)}
-            </Typography>
+          {showEmptyIllustration ? (
+            <Stack sx={uiStyles.todayEmptySchedule}>
+              <CampingTrailIllustration />
+              <Typography variant="body2" color="text.secondary">
+                {t('home.noScheduledMovements')}
+              </Typography>
+            </Stack>
+          ) : (
+            emptySchedule && (
+              <Typography variant="body2" color="text.secondary">
+                {t(emptySchedule)}
+              </Typography>
+            )
           )}
         </Stack>
       </SectionCard>
+      {summary}
       {checkInReservation && (
         <ReservationCheckInDialog
           reservation={checkInReservation}

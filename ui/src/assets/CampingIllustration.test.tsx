@@ -33,3 +33,19 @@ it('también puede elegir la carpa de suelo', () => {
   expect(markup).toContain('d="m84 155 49-77h31l47 77Z"')
   expect(markup).not.toContain('cx="108" cy="147" r="12"')
 })
+
+it('cambia el paisaje según la hora con un tema elegido manualmente', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.75)
+  const render = (period: 'morning' | 'afternoon' | 'night') =>
+    renderToStaticMarkup(
+      <ThemeProvider theme={darkTheme}>
+        <CampingIllustration period={period} />
+      </ThemeProvider>,
+    )
+
+  expect(render('morning')).toContain('cx="220" cy="35"')
+  expect(render('afternoon')).toContain('cx="220" cy="62"')
+  expect(render('night')).toContain(
+    'd="M228 17a18 18 0 1 0 11 29 17 17 0 0 1-11-29Z"',
+  )
+})

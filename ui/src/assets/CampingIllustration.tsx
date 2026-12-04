@@ -1,18 +1,57 @@
 import { uiStyles } from '../app/theme'
 import { useState } from 'react'
 import { Box, useTheme } from '@mui/material'
+import type { DayPeriod } from '../app/timeOfDay'
 
-export default function CampingIllustration() {
+export function CampingTrailIllustration() {
+  return (
+    <Box
+      component="svg"
+      viewBox="0 0 100 64"
+      aria-hidden="true"
+      focusable="false"
+      sx={uiStyles.campingTrailIllustration}
+    >
+      <path
+        d="M3 45 31 9l24 31 15-19 27 24Z"
+        fill="currentColor"
+        opacity="0.22"
+      />
+      <path d="m25 17 6-8 7 9-7-2Z" fill="currentColor" opacity="0.6" />
+      <Box
+        component="circle"
+        cx="75"
+        cy="13"
+        r="5"
+        sx={uiStyles.campingTrailSun}
+      />
+      <path
+        d="M8 48h84m-57 10c8-3 23-6 23-9 0-2-4-5-5-8m20 17c2-4-8-7-11-10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </Box>
+  )
+}
+
+export default function CampingIllustration({
+  period,
+}: {
+  period?: DayPeriod
+}) {
   const [showVehicle] = useState(() => Math.random() < 0.5)
   const theme = useTheme()
-  const isNight = theme.palette.mode === 'dark'
+  const scene = period ?? (theme.palette.mode === 'dark' ? 'night' : 'morning')
+  const isNight = scene === 'night'
   return (
     <Box
       component="svg"
       viewBox="0 0 280 180"
       aria-hidden="true"
       focusable="false"
-      sx={uiStyles.campingIllustrationBox}
+      sx={uiStyles.campingIllustrationBox(Boolean(period))}
     >
       {isNight ? (
         <g fill={theme.palette.secondary.main}>
@@ -25,7 +64,7 @@ export default function CampingIllustration() {
         <Box
           component="circle"
           cx="220"
-          cy="35"
+          cy={scene === 'afternoon' ? 62 : 35}
           r="18"
           sx={uiStyles.campingIllustrationBox2}
         />

@@ -4,11 +4,13 @@ import { Box, Button, Typography } from '@mui/material'
 import { LogIn } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import CampingIllustration from './assets/CampingIllustration'
+import type { DayPeriod } from './app/timeOfDay'
 
 type HomeHeaderProps = {
   name: string
   greeting: string
   userName?: string
+  period?: DayPeriod
   onCheckIn?: () => void
   checkInDisabled?: boolean
   showCheckIn?: boolean
@@ -18,15 +20,16 @@ export default function HomeHeader({
   name,
   greeting,
   userName,
+  period,
   onCheckIn,
   checkInDisabled,
   showCheckIn = true,
 }: HomeHeaderProps) {
   const { t } = useTranslation()
   return (
-    <Box component="header" sx={uiStyles.pageHeader}>
-      <Box sx={uiStyles.pageHeadingRow}>
-        <CampingIllustration />
+    <Box component="header" sx={uiStyles.pageHeader(Boolean(period))}>
+      <Box sx={uiStyles.pageHeadingRow(Boolean(period))}>
+        <CampingIllustration period={period} />
         <Box sx={uiStyles.shrinkable}>
           <Typography variant="overline" sx={uiStyles.campgroundEyebrow}>
             {name}

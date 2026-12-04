@@ -251,10 +251,12 @@ export const uiStyles = {
       (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => [
         `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
         {
-          ...availabilityTone(tone, theme),
+          backgroundColor: theme.palette.background.paper,
+          color: theme.palette.text.primary,
           ...(tone !== 'unlimited' && {
             '&::before': {
               ...availabilityMarker(tone),
+              color: availabilityTone(tone, theme).color,
               position: 'absolute' as const,
               width: 10,
               height: 10,
@@ -264,8 +266,7 @@ export const uiStyles = {
             },
           }),
           '&:hover:not(:disabled)': {
-            ...availabilityTone(tone, theme),
-            filter: 'brightness(0.97)',
+            backgroundColor: theme.palette.action.hover,
           },
         },
       ]),
@@ -707,11 +708,25 @@ export const uiStyles = {
     gap: 1,
     justifyContent: 'space-between',
   } satisfies SxProps<Theme>,
-  campingIllustrationBox: {
-    width: { xs: 72, sm: 100 },
+  campingIllustrationBox: (compact: boolean): SxProps<Theme> => ({
+    width: { xs: compact ? 60 : 72, sm: 100 },
     height: 'auto',
     flexShrink: 0,
     color: 'primary.main',
+  }),
+  campingTrailIllustration: {
+    width: { xs: 48, sm: 56 },
+    height: 'auto',
+    flexShrink: 0,
+    color: 'primary.main',
+  } satisfies SxProps<Theme>,
+  campingTrailSun: ((theme) => ({
+    fill: theme.palette.secondary.main,
+  })) satisfies SxProps<Theme>,
+  todayEmptySchedule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1.5,
   } satisfies SxProps<Theme>,
   campingIllustrationBox2: ((theme) => ({
     fill: theme.palette.secondary.main,
@@ -727,21 +742,21 @@ export const uiStyles = {
   campingIllustrationBox5: ((theme) => ({
     fill: theme.palette.primary.dark,
   })) satisfies SxProps<Theme>,
-  pageHeader: {
+  pageHeader: (compact: boolean): SxProps<Theme> => ({
     color: 'text.primary',
     display: 'flex',
     alignItems: 'center',
-    gap: 2,
+    gap: { xs: compact ? 1 : 2, sm: 2 },
     flexDirection: { xs: 'column', md: 'row' },
-  } satisfies SxProps<Theme>,
-  pageHeadingRow: {
+  }),
+  pageHeadingRow: (compact: boolean): SxProps<Theme> => ({
     display: 'flex',
     alignItems: 'center',
-    gap: 2,
+    gap: { xs: compact ? 1.5 : 2, sm: 2 },
     flex: 1,
     minWidth: 0,
     width: '100%',
-  } satisfies SxProps<Theme>,
+  }),
   shrinkable: { minWidth: 0 } satisfies SxProps<Theme>,
   campgroundEyebrow: {
     display: 'block',
@@ -749,6 +764,7 @@ export const uiStyles = {
     lineHeight: 1.5,
     color: 'primary.main',
     letterSpacing: 2,
+    overflowWrap: 'anywhere',
   } satisfies SxProps<Theme>,
   pageTitle: {
     overflowWrap: 'anywhere',
@@ -1295,7 +1311,6 @@ export const uiStyles = {
       lg: 'repeat(3, minmax(0, 1fr))',
     },
     gap: 2,
-    mb: 2,
   } satisfies SxProps<Theme>,
   campingWorkspaceBox3: {
     minWidth: 0,

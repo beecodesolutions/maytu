@@ -142,7 +142,7 @@ export default function CampingWorkspace({
   onAppearanceChange,
 }: WorkspaceProps) {
   const { t, i18n } = useTranslation()
-  const { greeting } = useTimeOfDay()
+  const { greeting, period } = useTimeOfDay()
   const section = useWorkspaceSection()
   const [stayStatus, setStayStatus] = useState<'active' | 'closed'>('active')
   const dispatch = useAppDispatch()
@@ -385,6 +385,7 @@ export default function CampingWorkspace({
                 section === 'home' ? t(greeting) : t(`navigation.${section}`)
               }
               userName={section === 'home' ? user.name : undefined}
+              period={section === 'home' ? period : undefined}
               showCheckIn={section === 'home' || section === 'stays'}
               onCheckIn={() => openWorkspaceDialog({ kind: 'check-in' })}
             />
@@ -393,32 +394,30 @@ export default function CampingWorkspace({
       >
         {section === 'home' &&
           (profile ? (
-            <>
-              <Box sx={uiStyles.campingWorkspaceBox2}>
-                <Box sx={uiStyles.campingWorkspaceBox3}>
-                  <OccupancyCard profile={profile} />
+            <DashboardToday
+              profile={profile}
+              onSelect={setSelection}
+              refreshKey={todayRefreshKey}
+              summary={
+                <Box sx={uiStyles.campingWorkspaceBox2}>
+                  <Box sx={uiStyles.campingWorkspaceBox3}>
+                    <OccupancyCard profile={profile} />
+                  </Box>
+                  <Box sx={uiStyles.shrinkable}>
+                    <PendingBalanceCard
+                      pendingAmountMinor={profile.pendingAmountMinor}
+                      pendingBalances={profile.pendingBalances}
+                      currency={profile.currency}
+                    />
+                  </Box>
                 </Box>
-                <Box sx={uiStyles.shrinkable}>
-                  <PendingBalanceCard
-                    pendingAmountMinor={profile.pendingAmountMinor}
-                    pendingBalances={profile.pendingBalances}
-                    currency={profile.currency}
-                  />
-                </Box>
-              </Box>
-              <Box sx={uiStyles.sectionTopGap}>
-                <DashboardToday
-                  profile={profile}
-                  onSelect={setSelection}
-                  refreshKey={todayRefreshKey}
+              }
                   highlightId={highlightedStayId}
                   departingStay={departing?.stay}
                   closedIds={closedIds}
                   confirmedArrivals={confirmedArrivals}
                   onCheckInSuccess={onReservationCheckIn}
-                />
-              </Box>
-            </>
+            />
           ) : (
             <LoadingPanel />
           ))}
