@@ -1368,7 +1368,9 @@ function StayDetail({
                 : checkoutBalance && checkoutBalance > 0
                   ? 'stay.confirmPaymentClose'
                   : 'stay.confirmClose',
-            </DialogActions>
+            )}
+          </Button>
+        </DialogActions>
       )}
     </Dialog>
   )
