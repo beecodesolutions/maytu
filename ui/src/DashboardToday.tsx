@@ -40,7 +40,6 @@ import {
   retainDepartingStay,
 } from './services/stayDepartures'
 import { addDays, typeNameById } from './services/calendar'
-import { formatCalendarDate } from './services/dateFormatting'
 import AccommodationIdentity from './AccommodationIdentity'
 import {
   buildAccommodationIdentity,
