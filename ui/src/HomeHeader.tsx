@@ -1,7 +1,7 @@
 import { uiStyles } from './app/theme'
 import { useTranslation } from 'react-i18next'
 import { Box, Button, Typography } from '@mui/material'
-import { LogIn } from 'lucide-react'
+import { CalendarPlus, LogIn } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import CampingIllustration from './assets/CampingIllustration'
 import type { DayPeriod } from './app/timeOfDay'
@@ -11,9 +11,7 @@ type HomeHeaderProps = {
   greeting: string
   userName?: string
   period?: DayPeriod
-  onCheckIn?: () => void
-  checkInDisabled?: boolean
-  showCheckIn?: boolean
+  action?: { kind: 'check-in' | 'reservation-create'; onClick: () => void }
 }
 
 export default function HomeHeader({
@@ -21,9 +19,7 @@ export default function HomeHeader({
   greeting,
   userName,
   period,
-  onCheckIn,
-  checkInDisabled,
-  showCheckIn = true,
+  action,
 }: HomeHeaderProps) {
   const { t } = useTranslation()
   const isHome = period !== undefined
@@ -37,6 +33,7 @@ export default function HomeHeader({
           </Typography>
           <Typography
             component="h1"
+            tabIndex={-1}
             variant={isHome ? 'homeGreeting' : 'pageTitle'}
             sx={uiStyles.pageTitle}
           >
@@ -46,16 +43,19 @@ export default function HomeHeader({
           </Typography>
         </Box>
       </Box>
-      {showCheckIn && (
+      {action && (
         <Button
           type="button"
-          onClick={onCheckIn}
-          startIcon={<LucideIcon icon={LogIn} />}
-          disabled={checkInDisabled}
+          onClick={action.onClick}
+          startIcon={
+            <LucideIcon icon={action.kind === 'check-in' ? LogIn : CalendarPlus} />
+          }
           variant="contained"
           sx={uiStyles.homeHeaderButton}
         >
-          {t('checkIn.register')}
+          {action.kind === 'check-in'
+            ? t('checkIn.register')
+            : t('reservationCreate.quoteAction')}
         </Button>
       )}
     </Box>

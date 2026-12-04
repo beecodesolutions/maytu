@@ -799,13 +799,12 @@ export const uiStyles = {
     overflowY: { md: 'auto' },
   })) satisfies SxProps<Theme>,
   workspaceContent:
-    (hasFloatingAction: boolean): SxProps<Theme> =>
+    (showReturnToTop: boolean): SxProps<Theme> =>
     (theme) => {
       const bottomGap =
         workspaceSpacing.contentBottomGap +
-        (hasFloatingAction
-          ? workspaceSpacing.floatingActionGap +
-            workspaceSpacing.floatingActionHeight
+        (showReturnToTop
+          ? workspaceSpacing.backToTopGap + workspaceSpacing.backToTopSize
           : 0)
       return {
         maxWidth: { xs: 980, lg: 1680 },
@@ -817,7 +816,7 @@ export const uiStyles = {
         },
         pb: {
           xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + bottomGap)} + env(safe-area-inset-bottom))`,
-          md: bottomGap,
+          md: workspaceSpacing.contentBottomGap,
         },
       }
     },
@@ -1344,17 +1343,15 @@ export const uiStyles = {
     py: 1,
   } satisfies SxProps<Theme>,
   campingWorkspaceBox6: { flex: 1, minWidth: 0 } satisfies SxProps<Theme>,
-  campingWorkspaceFab: {
+  backToTopButton: ((theme) => ({
+    display: { xs: 'inline-flex', md: 'none' },
     position: 'fixed',
-    right: (theme) => ({ xs: theme.spacing(2), md: theme.spacing(4) }),
-    bottom: (theme) => ({
-      xs: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + workspaceSpacing.floatingActionGap)} + env(safe-area-inset-bottom))`,
-      md: theme.spacing(3),
-    }),
-    minHeight: (theme) => theme.spacing(workspaceSpacing.floatingActionHeight),
-    gap: 1,
-    zIndex: (theme) => theme.zIndex.appBar,
-  } satisfies SxProps<Theme>,
+    right: theme.spacing(2),
+    bottom: `calc(${theme.spacing(workspaceSpacing.mobileNavigationHeight + workspaceSpacing.backToTopGap)} + env(safe-area-inset-bottom))`,
+    width: theme.spacing(workspaceSpacing.backToTopSize),
+    height: theme.spacing(workspaceSpacing.backToTopSize),
+    zIndex: theme.zIndex.appBar,
+  })) satisfies SxProps<Theme>,
   loadingPanelBox: { py: 5 } satisfies SxProps<Theme>,
   infiniteStayLoaderBox: {
     textAlign: 'center',

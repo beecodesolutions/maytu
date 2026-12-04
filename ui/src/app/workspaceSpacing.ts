@@ -2,7 +2,7 @@
 export const workspaceSpacing = {
   desktopNavigationHeight: 7,
   mobileNavigationHeight: 8,
-  floatingActionHeight: 7,
-  floatingActionGap: 2,
+  backToTopSize: 5.5,
+  backToTopGap: 2,
   contentBottomGap: 3,
 } as const

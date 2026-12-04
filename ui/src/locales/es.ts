@@ -102,6 +102,7 @@ const es = {
     clear: 'Limpiar',
     open: 'Abrir',
     close: 'Cerrar',
+    backToTop: 'Volver arriba',
   },
   appearance: {
     title: 'Apariencia',

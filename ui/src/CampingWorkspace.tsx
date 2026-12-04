@@ -28,7 +28,6 @@ import {
   DialogActions,
   DialogContent,
   Divider,
-  Fab,
   FormControlLabel,
   Switch,
   IconButton,
@@ -43,7 +42,6 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import {
-  CalendarPlus,
   ChevronDown,
   Pencil,
   Plus,
@@ -144,6 +142,7 @@ export default function CampingWorkspace({
   const { t, i18n } = useTranslation()
   const { greeting, period } = useTimeOfDay()
   const section = useWorkspaceSection()
+  const primaryAction = section === 'reservations' ? 'reservation-create' : 'check-in'
   const [stayStatus, setStayStatus] = useState<'active' | 'closed'>('active')
   const dispatch = useAppDispatch()
   const accommodation = useAppSelector(selectAccommodationFilter)
@@ -341,7 +340,7 @@ export default function CampingWorkspace({
         </Stack>
       </Paper>
       <WorkspaceLayout
-        hasFloatingAction={section === 'reservations'}
+        canReturnToTop={Boolean(profile) && section !== 'settings'}
         notices={
           <>
             {logoutState.isError && (
@@ -397,8 +396,12 @@ export default function CampingWorkspace({
               }
               userName={section === 'home' ? user.name : undefined}
               period={section === 'home' ? period : undefined}
-              showCheckIn={section === 'home' || section === 'stays'}
-              onCheckIn={() => openWorkspaceDialog({ kind: 'check-in' })}
+              action={
+                section === 'settings' ? undefined : {
+                  kind: primaryAction,
+                  onClick: () => openWorkspaceDialog({ kind: primaryAction }),
+                }
+              }
             />
           )
         }
@@ -556,18 +559,6 @@ export default function CampingWorkspace({
           </TabbedSection>
         ) : null}
       </WorkspaceLayout>
-      {section === 'reservations' && (
-        <Fab
-          color="primary"
-          variant="extended"
-          disabled={!profile}
-          onClick={() => openWorkspaceDialog({ kind: 'reservation-create' })}
-          sx={uiStyles.campingWorkspaceFab}
-        >
-          <LucideIcon icon={CalendarPlus} />
-          {t('reservationCreate.quoteAction')}
-        </Fab>
-      )}
       {selection && profile && (
         <StayDetail
           key={`${selection.id}:${selection.action}`}

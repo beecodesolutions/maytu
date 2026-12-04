@@ -260,7 +260,7 @@ El documento de rutas debe describir solo endpoints implementados, con request/r
 
 ## Creación desde recepción y capacidad de las unidades
 
-La pantalla Reservas ofrece «Nueva reserva» desde el botón flotante. La recepción
+La pantalla Reservas ofrece «Cotizar reserva» en el encabezado. La recepción
 carga alojamiento, fechas, huéspedes y contacto, consulta disponibilidad/precio y
 acepta el total mostrado antes de guardar una reserva confirmada. Cotizar no retiene
 inventario. Cambiar fechas, tipo, unidad o huéspedes exige una nueva cotización.
