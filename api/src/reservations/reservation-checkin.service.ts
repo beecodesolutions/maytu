@@ -20,6 +20,7 @@ import { CampingEntity } from '../database/entities/camping.entity'
 import { PaymentEntity } from '../database/entities/payment.entity'
 import { ReservationEntity } from '../database/entities/reservation.entity'
 import { StayEntity } from '../database/entities/stay.entity'
+import { StayService } from '../stays/stay.service'
 import { withInventoryTransaction } from '../accommodations/inventory-transaction'
 import { assertUnitAvailable } from '../accommodations/accommodations.service'
 import {
@@ -135,7 +136,10 @@ function stateOfStay(stay: StayEntity): Record<string, unknown> {
 
 @Injectable()
 export class ReservationCheckInService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly stays: StayService,
+  ) {}
 
   async quote(
     context: AuthContext,
@@ -184,140 +188,159 @@ export class ReservationCheckInService {
     return withInventoryTransaction(
       this.dataSource,
       { campingId: context.camping.id },
-      async (manager) => {
-        const reservation = await lockReservation(
-          manager,
-          context.camping.id,
-          reservationId,
-        )
-        const existingStay = await manager.findOne(StayEntity, {
-          where: {
-            campingId: context.camping.id,
-            reservationId: reservation.id,
-          },
-        })
-        if (reservation.status === 'checked_in') {
-          if (!existingStay)
-            throw conflict(
-              'La reserva no tiene una estadía vinculada',
-              'CHECKIN_STATE_INVALID',
-            )
-          return this.replay(context, manager, reservation, input)
-        }
-        if (reservation.status === 'checked_out')
-          throw conflict(
-            'La reserva ya fue cerrada',
-            'RESERVATION_ALREADY_CLOSED',
-          )
-        if (reservation.status !== 'confirmed')
-          throw conflict(
-            'Solo se puede ingresar una reserva confirmada',
-            'INVALID_RESERVATION_STATE',
-          )
-        if (reservation.version !== input.version)
-          throw conflict(
-            'La reserva cambió; actualiza la pantalla',
-            'STALE_RESERVATION',
-          )
-
-        const snapshot = await this.snapshotForArrival(
-          manager,
-          context,
-          reservation,
-          input.arrivalDate,
-        )
-        acceptedTotal(input.acceptedTotalMinor, snapshot.totalMinor)
-        await this.validateTypeAndUnit(manager, context.camping.id, reservation)
-        const unit = reservation.unitId
-          ? await manager.findOne(AccommodationUnitEntity, {
-              where: { id: reservation.unitId, campingId: context.camping.id },
-            })
-          : null
-        const location = input.location || unit?.name || ''
-        const rowBefore = reservationBefore(reservation)
-        const camping = await manager.findOneOrFail(CampingEntity, {
-          where: { id: context.camping.id },
-        })
-        const stay = manager.create(StayEntity, {
-          campingId: context.camping.id,
-          createdById: context.user.id,
-          reservationId: reservation.id,
-          responsibleName: reservation.responsibleName,
-          document: reservation.document ?? '',
-          nationality: reservation.nationality ?? '',
-          phone: reservation.phone ?? '',
-          arrivalDate: input.arrivalDate,
-          estimatedDeparture: reservation.checkOutDate,
-          adults: reservation.adults,
-          children: reservation.children,
-          infants: reservation.infants,
-          pets: reservation.pets,
-          hasVehicle: input.hasVehicle,
-          vehicleDescription: input.vehicleDescription,
-          licensePlate: input.licensePlate,
-          location,
-          currency: snapshot.currency,
-          moneyDecimals: snapshot.moneyDecimals ?? null,
-          ageRanges:
-            snapshot.basis === 'per_person'
-              ? snapshot.ageRanges
-              : camping.ageRanges,
-          rates:
-            snapshot.basis === 'per_person' ? snapshot.rates : camping.rates,
-          version: 1,
-          closedAt: null,
-          closedById: null,
-          closure: null,
-          ...({
-            accommodationTypeId: reservation.accommodationTypeId,
-            unitId: reservation.unitId,
-            accommodationPriceSnapshot: snapshotWithoutInternalBase(snapshot),
-          } as Record<string, unknown>),
-        } as StayEntity)
-        // The check-in transaction owns the physical occupancy check. It runs
-        // after the reservation lock and before creating the linked stay.
-        await this.assertPhysicalUnitFree(
-          manager,
-          context.camping.id,
-          reservation.unitId,
-        )
-        await manager.save(stay)
-        const payments = await manager.find(PaymentEntity, {
-          where: {
-            campingId: context.camping.id,
-            reservationId: reservation.id,
-          },
-        })
-        for (const payment of payments) {
-          payment.stayId = stay.id
-          await manager.save(payment)
-        }
-        reservation.checkInDate = input.arrivalDate
-        reservation.priceSnapshot = snapshotWithoutInternalBase(snapshot)
-        reservation.status = 'checked_in'
-        reservation.version = nextReservationVersion(reservation.version)
-        reservation.updatedAt = new Date()
-        const saved = await manager.save(reservation)
-        await assignBeds(
-          manager,
-          saved,
-          humanOccupancy(
-            saved,
-            saved.priceSnapshot.infantsConsumeCapacity ?? false,
-          ),
-        )
-        await appendReservationMutation(
-          manager,
-          context,
-          saved,
-          'reservation.checked_in',
-          'InventoryChanged',
-          rowBefore,
-          reservationAfter(saved, stay.id, stay),
-        )
-        return reservationView(manager, context, saved)
-      },
+      (manager) =>
+        this.checkInWithManager(manager, context, reservationId, input),
     )
+  }
+
+  async checkInWithManager(
+    manager: EntityManager,
+    context: AuthContext,
+    reservationId: string,
+    input: ReservationCheckIn,
+  ): Promise<ReservationResponse> {
+    const reservation = await lockReservation(
+      manager,
+      context.camping.id,
+      reservationId,
+    )
+    const existingStay = await manager.findOne(StayEntity, {
+      where: {
+        campingId: context.camping.id,
+        reservationId: reservation.id,
+      },
+    })
+    if (reservation.status === 'checked_in') {
+      if (!existingStay)
+        throw conflict(
+          'La reserva no tiene una estadía vinculada',
+          'CHECKIN_STATE_INVALID',
+        )
+      return this.replay(context, manager, reservation, input)
+    }
+    if (reservation.status === 'checked_out')
+      throw conflict('La reserva ya fue cerrada', 'RESERVATION_ALREADY_CLOSED')
+    if (reservation.status !== 'confirmed')
+      throw conflict(
+        'Solo se puede ingresar una reserva confirmada',
+        'INVALID_RESERVATION_STATE',
+      )
+    if (reservation.version !== input.version)
+      throw conflict(
+        'La reserva cambió; actualiza la pantalla',
+        'STALE_RESERVATION',
+      )
+
+    const snapshot = await this.snapshotForArrival(
+      manager,
+      context,
+      reservation,
+      input.arrivalDate,
+    )
+    acceptedTotal(input.acceptedTotalMinor, snapshot.totalMinor)
+    await this.validateTypeAndUnit(manager, context.camping.id, reservation)
+    const unit = reservation.unitId
+      ? await manager.findOne(AccommodationUnitEntity, {
+          where: { id: reservation.unitId, campingId: context.camping.id },
+        })
+      : null
+    const location = input.location || unit?.name || ''
+    const rowBefore = reservationBefore(reservation)
+    const camping = await manager.findOneOrFail(CampingEntity, {
+      where: { id: context.camping.id },
+    })
+    const stay = manager.create(StayEntity, {
+      campingId: context.camping.id,
+      createdById: context.user.id,
+      reservationId: reservation.id,
+      responsibleName: reservation.responsibleName,
+      document: reservation.document ?? '',
+      nationality: reservation.nationality ?? '',
+      phone: reservation.phone ?? '',
+      arrivalDate: input.arrivalDate,
+      estimatedDeparture: reservation.checkOutDate,
+      adults: reservation.adults,
+      children: reservation.children,
+      infants: reservation.infants,
+      pets: reservation.pets,
+      hasVehicle: input.hasVehicle,
+      vehicleDescription: input.vehicleDescription,
+      licensePlate: input.licensePlate,
+      location,
+      currency: snapshot.currency,
+      moneyDecimals: snapshot.moneyDecimals ?? null,
+      ageRanges:
+        snapshot.basis === 'per_person'
+          ? snapshot.ageRanges
+          : camping.ageRanges,
+      rates: snapshot.basis === 'per_person' ? snapshot.rates : camping.rates,
+      version: 1,
+      closedAt: null,
+      closedById: null,
+      closure: null,
+      ...({
+        accommodationTypeId: reservation.accommodationTypeId,
+        unitId: reservation.unitId,
+        accommodationPriceSnapshot: snapshotWithoutInternalBase(snapshot),
+      } as Record<string, unknown>),
+    } as StayEntity)
+    // The check-in transaction owns the physical occupancy check. It runs
+    // after the reservation lock and before creating the linked stay.
+    await this.assertPhysicalUnitFree(
+      manager,
+      context.camping.id,
+      reservation.unitId,
+    )
+    await manager.save(stay)
+    const payments = await manager.find(PaymentEntity, {
+      where: {
+        campingId: context.camping.id,
+        reservationId: reservation.id,
+      },
+    })
+    for (const payment of payments) {
+      payment.stayId = stay.id
+      await manager.save(payment)
+    }
+    reservation.checkInDate = input.arrivalDate
+    reservation.priceSnapshot = snapshotWithoutInternalBase(snapshot)
+    reservation.status = 'checked_in'
+    reservation.version = nextReservationVersion(reservation.version)
+    reservation.updatedAt = new Date()
+    const saved = await manager.save(reservation)
+    await assignBeds(
+      manager,
+      saved,
+      humanOccupancy(
+        saved,
+        saved.priceSnapshot.infantsConsumeCapacity ?? false,
+      ),
+    )
+    await appendReservationMutation(
+      manager,
+      context,
+      saved,
+      'reservation.checked_in',
+      'InventoryChanged',
+      rowBefore,
+      reservationAfter(saved, stay.id, stay),
+    )
+    if (input.payment) {
+      stay.payments = payments
+      const balance = this.stays.account(
+        stay,
+        context.camping.timezone,
+      ).balanceMinor
+      await this.stays.recordCheckInPayment(
+        manager,
+        context,
+        stay,
+        input.payment,
+        balance,
+        saved,
+      )
+    }
+    return reservationView(manager, context, saved)
   }
 
   async snapshotForArrival(
@@ -345,7 +368,7 @@ export class ReservationCheckInService {
     if (reservation.unitId && reservation.priceSnapshot.basis !== 'per_bed')
       await assertUnitAvailable(
         manager,
-        context.camping.id,
+        context.camping,
         reservation.unitId,
         arrivalDate,
         reservation.checkOutDate,
@@ -487,6 +510,8 @@ export class ReservationCheckInService {
         'La estadía vinculada no tiene precio',
         'CHECKIN_STATE_INVALID',
       )
+    if (input.payment)
+      await this.stays.verifyCheckInPaymentReplay(manager, stay, input.payment)
     return reservationView(manager, context, reservation)
   }
 }

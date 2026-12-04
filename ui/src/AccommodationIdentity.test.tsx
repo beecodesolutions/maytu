@@ -42,6 +42,39 @@ describe('accommodation identity', () => {
     })
   })
 
+  it('shows only the unit when a reservation is listed under its type', () => {
+    const typeNames = new Map([['room-type', 'Habitación privada']])
+    const unitNames = new Map([['room-1', 'Pino 1']])
+    const buildForUnit = (unitId: string | null) =>
+      buildAccommodationIdentity({
+        reservation: { accommodationTypeId: 'room-type', unitId },
+        unitOnly: true,
+        typeNames,
+        unitNames,
+        labels,
+      })
+
+    expect(buildForUnit('room-1').label).toBe('Pino 1')
+    expect(buildForUnit(null).label).toBe('')
+  })
+
+  it('omits a known singleton unit and keeps the type only in the general list', () => {
+    const args = {
+      reservation: { accommodationTypeId: 'room-type', unitId: 'room-1' },
+      showUnit: false,
+      typeNames: new Map([['room-type', 'Habitación privada']]),
+      unitNames: new Map([['room-1', 'Pino 1']]),
+      labels,
+    }
+    expect(buildAccommodationIdentity(args)).toMatchObject({
+      label: 'Habitación privada',
+      compactLabel: 'Habitación privada',
+    })
+    expect(buildAccommodationIdentity({ ...args, unitOnly: true }).label).toBe(
+      '',
+    )
+  })
+
   it('keeps linked camping and unlinked camping distinct from an unknown stay', () => {
     expect(
       buildAccommodationIdentity({

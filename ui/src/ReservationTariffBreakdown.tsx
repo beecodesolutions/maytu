@@ -13,10 +13,8 @@ import type {
   ReservationPriceSnapshot,
 } from '@camping/contracts'
 import type { CreationQuote } from './reservations/creationState'
-import {
-  reservationGuestGroups,
-  reservationReviewDate,
-} from './reservations/review'
+import { reservationGuestGroups } from './reservations/review'
+import { formatCalendarDate } from './services/dateFormatting'
 import { addDays } from './services/calendar'
 import { formatMoney } from './services/money'
 import { uiProps, uiStyles } from './app/theme'
@@ -84,7 +82,7 @@ export default function ReservationTariffBreakdown({
   const money = (amount: number) =>
     formatMoney(amount, price.currency, i18n.language)
   const displayDate = (date: string) =>
-    reservationReviewDate(date, today, i18n.language)
+    formatCalendarDate(date, i18n.language, { style: 'long', today })
   const nightlyGroups = groupNightlyRates(breakdown.nights)
   const guests = reservationGuestGroups(quote.input)
   const pets = quote.input.pets ?? price.pets ?? 0

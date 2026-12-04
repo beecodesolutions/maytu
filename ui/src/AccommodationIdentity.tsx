@@ -4,7 +4,25 @@ import { useTranslation } from 'react-i18next'
 import { Box, Stack } from '@mui/material'
 import { BedDouble, Tent, Users } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
-import type { AccommodationIdentityValue } from './services/accommodationIdentity'
+import type {
+  AccommodationIdentityKind,
+  AccommodationIdentityValue,
+} from './services/accommodationIdentity'
+
+export function AccommodationIdentityIcon({
+  kind,
+}: {
+  kind: AccommodationIdentityKind
+}) {
+  return (
+    <LucideIcon
+      icon={kind === 'camping' ? Tent : BedDouble}
+      aria-hidden="true"
+      focusable="false"
+      sx={uiStyles.accommodationIdentityLucideIcon(kind)}
+    />
+  )
+}
 
 export default function AccommodationIdentity({
   identity,
@@ -18,7 +36,6 @@ export default function AccommodationIdentity({
   compactMobile?: boolean
 }) {
   const { t } = useTranslation()
-  const icon = identity.kind === 'camping' ? Tent : BedDouble
   return (
     <Stack
       component="span"
@@ -26,40 +43,42 @@ export default function AccommodationIdentity({
 
       sx={uiStyles.accommodationIdentityStack(compactMobile)}
     >
-      <LucideIcon
-        icon={icon}
-        aria-hidden="true"
-        focusable="false"
-        sx={uiStyles.accommodationIdentityLucideIcon(identity.kind)}
-      />
-      <Box
-        component="span"
-        sx={uiStyles.accommodationIdentityBox(compactMobile)}
-      >
-        {compactMobile ? (
-          <>
-            <Box component="span" sx={uiStyles.mobileOnlyInline}>
-              {identity.compactLabel ?? identity.label}
-            </Box>
-            <Box component="span" sx={uiStyles.desktopInline}>
-              {identity.label}
-            </Box>
-          </>
-        ) : (
-          identity.label
-        )}
-      </Box>
+      {identity.label && (
+        <>
+          <AccommodationIdentityIcon kind={identity.kind} />
+          <Box
+            component="span"
+            sx={uiStyles.accommodationIdentityBox(compactMobile)}
+          >
+            {compactMobile ? (
+              <>
+                <Box component="span" sx={uiStyles.mobileOnlyInline}>
+                  {identity.compactLabel ?? identity.label}
+                </Box>
+                <Box component="span" sx={uiStyles.desktopInline}>
+                  {identity.label}
+                </Box>
+              </>
+            ) : (
+              identity.label
+            )}
+          </Box>
+        </>
+      )}
       {meta !== undefined && (
         <Box
           component="span"
           sx={uiStyles.accommodationIdentityBox4(compactMobile)}
         >
-          · {meta}
+          {identity.label && '· '}
+          {meta}
         </Box>
       )}
       {people !== undefined && (
         <>
-          <Box component="span">·</Box>
+          {(identity.label || meta !== undefined) && (
+            <Box component="span">·</Box>
+          )}
           <Stack
             component="span"
             {...uiProps.rowTight}

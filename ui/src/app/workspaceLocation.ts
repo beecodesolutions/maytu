@@ -1,4 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore, type MouseEvent } from 'react'
+import { z } from 'zod'
 import { scrollWorkspaceToTop } from './workspaceScroll'
 
 const sectionPaths = {
@@ -73,7 +74,11 @@ export function navigateWorkspace(event: MouseEvent<HTMLAnchorElement>) {
     return
   event.preventDefault()
   const target = new URL(event.currentTarget.href)
-  if (target.pathname !== window.location.pathname) {
+  if (
+    target.pathname !== window.location.pathname ||
+    target.search !== (window.location.search ?? '') ||
+    window.history.state?.campingDialog
+  ) {
     window.history.pushState(null, '', target.pathname + target.search)
     window.dispatchEvent(new Event('popstate'))
   }
@@ -103,4 +108,61 @@ export function useSettingsTab() {
     () => settingsTabFromPath(window.location.pathname),
     () => 'accommodations' as const,
   )
+}
+
+type ReservationCalendarFilters = {
+  typeId?: string
+  unitId?: string
+  date?: string
+}
+
+function reservationCalendarSearch(
+  { typeId, unitId, date }: ReservationCalendarFilters,
+  currentSearch = '',
+): string {
+  const params = new URLSearchParams(currentSearch)
+  for (const [key, value] of [
+    ['tipo', typeId],
+    ['unidad', unitId],
+    ['fecha', date],
+  ] as const) {
+    if (value) params.set(key, value)
+    else params.delete(key)
+  }
+  const search = params.toString()
+  return search ? `?${search}` : ''
+}
+
+export function reservationCalendarHref(
+  filters: ReservationCalendarFilters,
+): string {
+  return workspaceHref('reservations') + reservationCalendarSearch(filters)
+}
+
+export function useReservationCalendarFilters(): ReservationCalendarFilters {
+  const search = useSyncExternalStore(
+    subscribe,
+    () => window.location.search,
+    () => '',
+  )
+  const params = new URLSearchParams(search)
+  const date = z.iso.date().safeParse(params.get('fecha'))
+  return {
+    typeId: params.get('tipo') ?? undefined,
+    unitId: params.get('unidad') ?? undefined,
+    date: date.success ? date.data : undefined,
+  }
+}
+
+export function replaceReservationCalendarFilters(
+  filters: ReservationCalendarFilters,
+): void {
+  const search = reservationCalendarSearch(filters, window.location.search)
+  if (search === window.location.search) return
+  window.history.replaceState(
+    window.history.state,
+    '',
+    workspaceHref('reservations') + search,
+  )
+  window.dispatchEvent(new Event('popstate'))
 }

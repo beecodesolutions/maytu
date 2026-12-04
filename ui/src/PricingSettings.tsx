@@ -21,8 +21,11 @@ import {
 } from '@mui/material'
 import { ArrowLeft, ChevronDown, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { addDays } from './services/calendar'
+import { formatCalendarDate } from './services/dateFormatting'
 import {
   accommodationPricingSchema,
+  defaultTypePricing,
   type AccommodationPricing,
   type AccommodationType,
   type AccommodationUnit,
@@ -48,23 +51,11 @@ function initialPricing(
   type: AccommodationType | undefined,
   profile: CampingProfile,
 ): AccommodationPricing {
-  return type?.pricing
-    ? { ...type.pricing, baseNightlyPriceMinor: type.baseNightlyPriceMinor }
-    : {
-        basis:
-          type?.inventoryMode === 'unlimited'
-            ? 'per_person'
-            : type?.inventoryMode === 'shared'
-              ? 'per_bed'
-              : 'per_unit',
-        baseNightlyPriceMinor: type?.baseNightlyPriceMinor ?? 0,
-        rates: profile.rates,
-        extraPersonRates: { adults: 0, children: 0, infants: 0 },
-        includedOccupancy: { adults: 0, children: 0, infants: 0 },
-        petNightlyPriceMinor: 0,
-        weekdays: [],
-        discounts: [],
-      }
+  return {
+    ...(type?.pricing ??
+      defaultTypePricing(type?.inventoryMode ?? 'individual', profile.rates)),
+    baseNightlyPriceMinor: type?.baseNightlyPriceMinor ?? 0,
+  }
 }
 export default function PricingSettings({
   profile,
@@ -425,11 +416,10 @@ function TypePricingEditor({
                   return (
                     <Stack key={override.day} {...uiProps.stackSmall}>
                       <Typography>
-                        {new Intl.DateTimeFormat(i18n.language, {
-                          weekday: 'long',
-                          timeZone: 'UTC',
-                        }).format(
-                          new Date(Date.UTC(2026, 10, 1 + override.day)),
+                        {formatCalendarDate(
+                          addDays('2026-11-01', override.day),
+                          i18n.language,
+                          { style: 'weekday' },
                         )}
                       </Typography>
                       <Box sx={uiStyles.formGrid}>
@@ -502,10 +492,11 @@ function TypePricingEditor({
                     )
                     .map((day) => (
                       <MenuItem key={day} value={day}>
-                        {new Intl.DateTimeFormat(i18n.language, {
-                          weekday: 'long',
-                          timeZone: 'UTC',
-                        }).format(new Date(Date.UTC(2026, 10, 1 + day)))}
+                        {formatCalendarDate(
+                          addDays('2026-11-01', day),
+                          i18n.language,
+                          { style: 'weekday' },
+                        )}
                       </MenuItem>
                     ))}
                 </TextField>

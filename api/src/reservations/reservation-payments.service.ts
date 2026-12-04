@@ -83,82 +83,91 @@ export class ReservationPaymentsService {
           context.camping.id,
           reservationId,
         )
-        const existing = await manager.findOne(PaymentEntity, {
-          where: {
-            campingId: context.camping.id,
-            idempotencyKey: input.idempotencyKey,
-          },
-        })
-        if (existing) {
-          this.assertReplay(existing, reservation.id, input)
-          return reservationView(manager, context, reservation)
-        }
-
-        await this.assertReservationCanRecordPayment(manager, reservation)
-        this.assertPaymentDate(input.paidOn, context.camping.timezone)
-        const payments = await manager.find(PaymentEntity, {
-          where: {
-            campingId: context.camping.id,
-            reservationId: reservation.id,
-          },
-        })
-        const before = {
-          reservationId: reservation.id,
-          version: reservation.version,
-          amountMinor: input.amountMinor,
-          idempotencyKey: input.idempotencyKey,
-          method: input.method,
-          paidOn: input.paidOn,
-        }
-        if (
-          !hasMoneyPrecision(
-            input.amountMinor,
-            reservation.priceSnapshot.currency,
-            reservation.priceSnapshot.moneyDecimals,
-          )
-        )
-          throw conflict(
-            'Esta reserva no admite centavos en los pagos',
-            'MONEY_PRECISION_INVALID',
-          )
-        this.assertAccountSafe(reservation, payments, input.amountMinor)
-
-        const payment = manager.create(PaymentEntity, {
-          campingId: context.camping.id,
-          reservationId: reservation.id,
-          stayId: null,
-          amountMinor: input.amountMinor,
-          method: input.method,
-          paidOn: input.paidOn,
-          note: input.note,
-          recordedById: context.user.id,
-          idempotencyKey: input.idempotencyKey,
-          voidedAt: null,
-          voidedById: null,
-          voidReason: null,
-        })
-        await manager.save(payment)
-
-        const oldVersion = reservation.version
-        reservation.version = nextReservationVersion(reservation.version)
-        reservation.updatedAt = new Date()
-        await manager.save(reservation)
-        const after = {
-          ...before,
-          version: reservation.version,
-          paymentId: payment.id,
-        }
-        await appendReservationMutation(
-          manager,
-          context,
-          reservation,
-          'reservation.payment_recorded',
-          'PaymentRecorded',
-          { ...before, version: oldVersion },
-          after,
-        )
+        await this.recordWithinTransaction(manager, context, reservation, input)
         return reservationView(manager, context, reservation)
       },
+    )
+  }
+
+  async recordWithinTransaction(
+    manager: EntityManager,
+    context: AuthContext,
+    reservation: ReservationEntity,
+    input: PaymentInput,
+  ): Promise<void> {
+    const existing = await manager.findOne(PaymentEntity, {
+      where: {
+        campingId: context.camping.id,
+        idempotencyKey: input.idempotencyKey,
+      },
+    })
+    if (existing) {
+      this.assertReplay(existing, reservation.id, input)
+      return
+    }
+
+    await this.assertReservationCanRecordPayment(manager, reservation)
+    this.assertPaymentDate(input.paidOn, context.camping.timezone)
+    const payments = await manager.find(PaymentEntity, {
+      where: {
+        campingId: context.camping.id,
+        reservationId: reservation.id,
+      },
+    })
+    const before = {
+      reservationId: reservation.id,
+      version: reservation.version,
+      amountMinor: input.amountMinor,
+      idempotencyKey: input.idempotencyKey,
+      method: input.method,
+      paidOn: input.paidOn,
+    }
+    if (
+      !hasMoneyPrecision(
+        input.amountMinor,
+        reservation.priceSnapshot.currency,
+        reservation.priceSnapshot.moneyDecimals,
+      )
+    )
+      throw conflict(
+        'Esta reserva no admite centavos en los pagos',
+        'MONEY_PRECISION_INVALID',
+      )
+    this.assertAccountSafe(reservation, payments, input.amountMinor)
+
+    const payment = manager.create(PaymentEntity, {
+      campingId: context.camping.id,
+      reservationId: reservation.id,
+      stayId: null,
+      amountMinor: input.amountMinor,
+      method: input.method,
+      paidOn: input.paidOn,
+      note: input.note,
+      recordedById: context.user.id,
+      idempotencyKey: input.idempotencyKey,
+      voidedAt: null,
+      voidedById: null,
+      voidReason: null,
+    })
+    await manager.save(payment)
+
+    const oldVersion = reservation.version
+    reservation.version = nextReservationVersion(reservation.version)
+    reservation.updatedAt = new Date()
+    await manager.save(reservation)
+    const after = {
+      ...before,
+      version: reservation.version,
+      paymentId: payment.id,
+    }
+    await appendReservationMutation(
+      manager,
+      context,
+      reservation,
+      'reservation.payment_recorded',
+      'PaymentRecorded',
+      { ...before, version: oldVersion },
+      after,
     )
   }
 

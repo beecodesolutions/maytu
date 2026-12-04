@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { safeCount } from './index'
+import {
+  moneySchema,
+  safeCount,
+  safeSignedAmountSchema,
+} from './contract-primitives'
 
 const dateRangeMessage = 'checkOutDate must be after checkInDate'
 const dateRangeMaximumMessage = 'date range cannot exceed 366 nights'
@@ -177,6 +181,61 @@ export type IndividualAvailability = z.infer<
 >
 export type UnlimitedAvailability = z.infer<typeof unlimitedAvailabilitySchema>
 
+export const unitOccupancyQuerySchema = z
+  .strictObject(availabilityDateRange)
+  .refine(dateRangeIsValid, {
+    path: ['checkOutDate'],
+    message: 'La salida debe ser posterior al inicio del período.',
+  })
+  .refine(dateRangeIsAtMost366Nights, {
+    path: ['checkOutDate'],
+    message: 'El período puede abarcar hasta 366 noches.',
+  })
+export type UnitOccupancyQuery = z.infer<typeof unitOccupancyQuerySchema>
+
+const occupancyIntervalSchema = z.strictObject({
+  id: z.uuid(),
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+})
+
+const guestOccupancySchema = occupancyIntervalSchema.extend({
+  responsibleName: z.string(),
+  adults: safeCount,
+  children: safeCount,
+  infants: safeCount,
+  account: z.strictObject({
+    currency: z.string(),
+    totalMinor: moneySchema,
+    paidMinor: moneySchema,
+    balanceMinor: safeSignedAmountSchema,
+  }),
+})
+
+export const unitOccupancyEventSchema = z.discriminatedUnion('kind', [
+  guestOccupancySchema.extend({
+    kind: z.literal('reservation'),
+    status: z.enum(['confirmed', 'checked_in', 'checked_out']),
+  }),
+  guestOccupancySchema.extend({
+    kind: z.literal('stay'),
+    status: z.enum(['active', 'overdue', 'closed']),
+    estimatedDeparture: z.iso.date(),
+    actualDeparture: z.iso.date().nullable(),
+  }),
+  occupancyIntervalSchema.extend({
+    kind: z.literal('block'),
+    reason: z.string(),
+  }),
+])
+export type UnitOccupancyEvent = z.infer<typeof unitOccupancyEventSchema>
+
+export const unitOccupancyResponseSchema = z.strictObject({
+  today: z.iso.date(),
+  events: z.array(unitOccupancyEventSchema),
+})
+export type UnitOccupancyResponse = z.infer<typeof unitOccupancyResponseSchema>
+
 /** Schemas exposed as stable OpenAPI components for the availability routes. */
 export const availabilityOpenApiSchemas = {
   availabilityQuery: availabilityQuerySchema,
@@ -186,5 +245,6 @@ export const availabilityOpenApiSchemas = {
   availabilityUnlimited: unlimitedAvailabilitySchema,
   availabilityType: availabilityTypeSchema,
   availabilityResponse: availabilityResponseSchema,
+  unitOccupancyResponse: unitOccupancyResponseSchema,
 } as const
 export type AvailabilityOpenApiSchemas = typeof availabilityOpenApiSchemas

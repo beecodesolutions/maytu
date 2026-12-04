@@ -1,5 +1,6 @@
 import { AccommodationBedEntity } from '../database/entities/accommodation-bed.entity'
 import {
+  defaultTypePricing,
   accommodationBedInputSchema,
   accommodationBedSchema,
   type AccommodationPricingSettings,
@@ -40,6 +41,7 @@ import { AccommodationUnitEntity } from '../database/entities/accommodation-unit
 import { AuditLogEntity } from '../database/entities/audit-log.entity'
 import { OutboxEventEntity } from '../database/entities/outbox-event.entity'
 import { ReservationEntity } from '../database/entities/reservation.entity'
+import { reservationOccupancies } from './reservation-occupancy'
 import {
   withInventoryTransaction,
   type InventoryTransactionContext,
@@ -93,13 +95,14 @@ function errorForAvailability(resource: string): never {
  */
 export async function assertUnitAvailable(
   manager: EntityManager,
-  campingId: string,
+  camping: Pick<CampingEntity, 'id' | 'timezone'>,
   unitId: string,
   checkInDate: string,
   checkOutDate: string,
   excludeBlockId?: string,
   excludeReservationId?: string,
 ): Promise<void> {
+  const campingId = camping.id
   const unit = await manager.findOne(AccommodationUnitEntity, {
     where: { id: unitId, campingId },
   })
@@ -111,15 +114,13 @@ export async function assertUnitAvailable(
   if (!unit.enabled || !type.enabled || type.inventoryMode === 'unlimited')
     errorForAvailability('La unidad')
 
-  const reservations = await manager.find(ReservationEntity, {
-    where: {
-      campingId,
-      unitId,
-      status: reservationStatusFilter,
-      ...dateRangeOverlap(checkInDate, checkOutDate),
-    },
-    select: { id: true },
-  })
+  const reservations = await reservationOccupancies(
+    manager,
+    camping,
+    { checkInDate, checkOutDate },
+    [type.id],
+    unitId,
+  )
   if (
     reservations.some((reservation) => reservation.id !== excludeReservationId)
   )
@@ -286,6 +287,9 @@ export class AccommodationsService {
           assertPricingPrecision(parsed.data.pricing, camping)
           const row = manager.create(AccommodationTypeEntity, {
             ...parsed.data,
+            pricing:
+              parsed.data.pricing ??
+              defaultTypePricing(parsed.data.inventoryMode, camping.rates),
             campingId: context.camping.id,
           })
           const saved = await manager.save(row)
@@ -359,6 +363,15 @@ export class AccommodationsService {
             enabled: parsed.data.enabled ?? row.enabled,
           })
           if (!merged.success) throw zodBadRequest(merged.error)
+          if (!merged.data.pricing) {
+            const camping = await manager.findOneByOrFail(CampingEntity, {
+              id: context.camping.id,
+            })
+            merged.data.pricing = defaultTypePricing(
+              merged.data.inventoryMode,
+              camping.rates,
+            )
+          }
           if (parsed.data.pricing)
             assertPricingPrecision(
               parsed.data.pricing,
@@ -650,7 +663,7 @@ export class AccommodationsService {
         )
         await assertUnitAvailable(
           manager,
-          context.camping.id,
+          context.camping,
           parsed.data.unitId,
           parsed.data.checkInDate,
           parsed.data.checkOutDate,
@@ -714,7 +727,7 @@ export class AccommodationsService {
         )
         await assertUnitAvailable(
           manager,
-          context.camping.id,
+          context.camping,
           merged.data.unitId,
           merged.data.checkInDate,
           merged.data.checkOutDate,

@@ -14,19 +14,24 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import type { ReservationResponse } from '@camping/contracts'
+import type {
+  ReservationPriceSnapshot,
+  ReservationResponse,
+} from '@camping/contracts'
 import { formatMoney } from './services/money'
 import {
   useReservationCheckInMutation,
   useReservationCheckInQuoteMutation,
 } from './services/api'
 import { todayInTimezone } from './checkIn/schema'
+import OptionalPaymentFields from './components/OptionalPaymentFields'
+import { useOptionalPayment } from './components/useOptionalPayment'
 
 type ReservationCheckInDialogProps = {
   reservation: ReservationResponse
   timezone: string
   onClose: () => void
-  onSuccess: (name: string) => void
+  onSuccess: (reservation: ReservationResponse) => void
 }
 
 function errorStatus(error: unknown) {
@@ -42,10 +47,12 @@ export default function ReservationCheckInDialog({
   onSuccess,
 }: ReservationCheckInDialogProps) {
   const { t, i18n } = useTranslation()
-  const [quote, setQuote] = useState<{
-    totalMinor: number
-    currency: string
-  } | null>(null)
+  const [quote, setQuote] = useState<ReservationPriceSnapshot | null>(null)
+  const payment = useOptionalPayment()
+  const balance = quote
+    ? Math.max(0, quote.totalMinor - reservation.account.paidMinor)
+    : 0
+  const paymentInput = payment.input(balance, todayInTimezone(timezone))
   const [arrivalDate, setArrivalDate] = useState(todayInTimezone(timezone))
   const [hasVehicle, setHasVehicle] = useState(false)
   const [vehicleDescription, setVehicleDescription] = useState('')
@@ -71,10 +78,10 @@ export default function ReservationCheckInDialog({
   }
 
   const confirm = async () => {
-    if (!quote) return
+    if (!quote || paymentInput === null) return
     setError('')
     try {
-      await checkIn({
+      const result = await checkIn({
         id: reservation.id,
         version: reservation.version,
         arrivalDate,
@@ -83,10 +90,11 @@ export default function ReservationCheckInDialog({
         vehicleDescription: hasVehicle ? vehicleDescription : '',
         licensePlate: hasVehicle ? licensePlate : '',
         location,
+        ...(paymentInput ? { payment: paymentInput } : {}),
       }).unwrap()
-      onSuccess(reservation.responsibleName)
+      onSuccess(result)
     } catch (reason) {
-      setQuote(null)
+      if (errorStatus(reason) === '409') setQuote(null)
       setError(
         errorStatus(reason) === '409'
           ? t('checkIn.reservationChanged')
@@ -204,7 +212,31 @@ export default function ReservationCheckInDialog({
               >
                 {formatMoney(quote.totalMinor, quote.currency, i18n.language)}
               </Typography>
+              {reservation.account.paidMinor > 0 && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={uiStyles.smallTopGap}
+                >
+                  {t('stay.paidAmount', {
+                    amount: formatMoney(
+                      reservation.account.paidMinor,
+                      quote.currency,
+                      i18n.language,
+                    ),
+                  })}
+                </Typography>
+              )}
             </Box>
+          )}
+          {quote && (
+            <OptionalPaymentFields
+              payment={payment}
+              balance={balance}
+              currency={quote.currency}
+              moneyDecimals={quote.moneyDecimals}
+              busy={busy}
+            />
           )}
         </Stack>
       </DialogContent>
@@ -213,7 +245,7 @@ export default function ReservationCheckInDialog({
           <Button
             variant="contained"
             onClick={() => void confirm()}
-            disabled={busy}
+            disabled={busy || paymentInput === null}
           >
             {t(checkInState.isLoading ? 'checkIn.saving' : 'checkIn.confirm')}
           </Button>

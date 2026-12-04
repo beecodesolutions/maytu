@@ -4,7 +4,7 @@ Base `/api`. JSON; cookie de sesión `camping_session`. Todos los endpoints de n
 
 | Método | Ruta                                         | Resultado                                                                |
 | ------ | -------------------------------------------- | ------------------------------------------------------------------------ |
-| POST   | `/auth/login`                                | Usuario y cookie de 12 horas                                             |
+| POST   | `/auth/login`                                | Usuario y cookie persistente de 30 días                                  |
 | GET    | `/auth/session`                              | Usuario autenticado                                                      |
 | POST   | `/auth/logout`                               | Revoca sesión y elimina cookie                                           |
 | GET    | `/camping`                                   | Configuración persistida y ocupación activa                              |
@@ -71,6 +71,16 @@ Pagos: `POST /stays/:id/payments` registra un pago parcial o anticipo y devuelve
 El presupuesto de cierre incluye `account` calculado con fecha de salida elegida. Cierre exige saldo exactamente cero; `payment` opcional registra el pago final y cierra en una sola transacción. Si falla versión, validación o saldo, no guarda ese pago. Anticipos mayores al costo acumulado se admiten en estadías abiertas; si sobra crédito al cierre, no se puede cerrar hasta resolverlo. Este MVP no incluye devoluciones ni edición/anulación de pagos. Registrar pago es anotar cobro recibido, no ejecutar cargo bancario.
 
 Estadías cerradas antes de habilitar pagos conservan su cierre y pueden registrar cobros pendientes hasta completar costo final. No se inventan pagos históricos al migrar. Sus saldos reflejan exclusivamente pagos registrados.
+
+Al crear una reserva, registrar un ingreso directo o ingresar una reserva se
+puede incluir `payment` con el mismo formato del registro manual. El pago y la
+operación se guardan en la misma transacción. En la creación de reserva se puede
+pagar hasta el total aceptado. Al ingresar una reserva se descuentan los pagos
+vigentes del total de llegada. En el ingreso directo se usa el costo hasta la
+salida estimada o, si no se indicó, hasta el día actual del camping. Conserva la
+clave del pago y los datos al reintentar una solicitud con pago.
+
+La actividad autenticada renueva la sesión hasta 30 días, como máximo una vez por hora. Cerrar sesión revoca el acceso en el servidor.
 
 Ingreso conserva responsable, documento, nacionalidad ISO, teléfono E.164, fechas, cantidades por rango, vehículo y ubicación. Strings opcionales se envían vacíos; no se persisten edades individuales. Esquemas exactos y validaciones compartidas: [contracts/src/index.ts](../contracts/src/index.ts).
 

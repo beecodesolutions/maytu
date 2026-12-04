@@ -1,3 +1,4 @@
+import { paymentInputSchema } from './payment-input'
 import { accommodationPricingSettingsSchema } from './accommodation-pricing'
 import { z } from 'zod'
 import {
@@ -259,8 +260,10 @@ const reservationValuesSchema = z
     pets: reservationCount.optional(),
     source: reservationSourceSchema.optional(),
     notes: optionalText(500).optional(),
+    checkInOnCreate: z.literal(true).optional(),
     idempotencyKey: idSchema,
     acceptedTotalMinor: moneySchema,
+    payment: paymentInputSchema.optional(),
     ...reservationPriceOverrideFields,
   })
   .refine((value) => value.checkOutDate > value.checkInDate, {
@@ -530,6 +533,7 @@ export const reservationCheckInSchema = z
     vehicleDescription: z.string().trim().default(''),
     licensePlate: z.string().trim().default(''),
     location: z.string().trim().default(''),
+    payment: paymentInputSchema.optional(),
   })
   .transform((value) => ({
     ...value,

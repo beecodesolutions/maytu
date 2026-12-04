@@ -16,6 +16,7 @@ import {
   accommodationTypeSchema,
   accommodationUnitSchema,
   availabilityResponseSchema,
+  unitOccupancyResponseSchema,
   campingProfileSchema,
   extraTemplateSchema,
   reservationPageSchema,
@@ -33,6 +34,8 @@ import type {
   AccommodationUnit,
   AvailabilityQuery,
   AvailabilityResponse,
+  UnitOccupancyQuery,
+  UnitOccupancyResponse,
   CampingProfile,
   CampingProfileUpdate,
   OccupancySettings,
@@ -161,6 +164,22 @@ export const apiSlice = createApi({
         parse(availabilityResponseSchema, response),
       providesTags: ['Availability'],
     }),
+    unitOccupancy: builder.query<
+      UnitOccupancyResponse,
+      UnitOccupancyQuery & { unitId: string }
+    >({
+      query: ({ unitId, ...params }) => ({
+        url: `/accommodations/units/${encodeURIComponent(unitId)}/occupancy`,
+        params,
+      }),
+      transformResponse: (response) =>
+        parse(unitOccupancyResponseSchema, response),
+      providesTags: [
+        'Availability',
+        'Accommodations',
+        { type: 'Stays', id: 'LIST' },
+      ],
+    }),
     reservations: builder.query<ReservationPage, ReservationListQuery>({
       query: ({
         status,
@@ -219,7 +238,16 @@ export const apiSlice = createApi({
         transformResponse: (response) =>
           parse(reservationResponseSchema, response),
         invalidatesTags: (result) =>
-          result ? ['Reservations', 'Availability'] : [],
+          result?.status === 'checked_in'
+            ? [
+                'Reservations',
+                'Availability',
+                'Camping',
+                { type: 'Stays', id: 'LIST' },
+              ]
+            : result
+              ? ['Reservations', 'Availability']
+              : [],
       },
     ),
     reservationEditQuote: builder.mutation<
@@ -281,6 +309,7 @@ export const apiSlice = createApi({
         vehicleDescription: string
         licensePlate: string
         location: string
+        payment?: PaymentInput
       }
     >({
       query: ({ id, ...body }) => ({
@@ -352,13 +381,14 @@ export const apiSlice = createApi({
         { type: 'Stays', id: 'LIST' },
       ],
     }),
-    quote: builder.mutation<StayQuote, { id: string; departureDate: string }>({
+    quote: builder.query<StayQuote, { id: string; departureDate: string }>({
       query: ({ id, departureDate }) => ({
         url: `/stays/${id}/quote`,
         method: 'POST',
         body: { departureDate },
       }),
       transformResponse: (response) => parse(stayQuoteSchema, response),
+      providesTags: (_result, _error, arg) => [{ type: 'Stay', id: arg.id }],
     }),
     closeStay: builder.mutation<
       Stay,
@@ -593,6 +623,7 @@ export const {
   useAccommodationTypesQuery,
   useAccommodationUnitsQuery,
   useAvailabilityQuery,
+  useUnitOccupancyQuery,
   useLazyAvailabilityQuery,
   useLazyReservationsQuery,
   useReservationsQuery,
@@ -610,7 +641,7 @@ export const {
   useLazyStaysQuery,
   useStayQuery,
   useCreateStayMutation,
-  useQuoteMutation,
+  useQuoteQuery,
   useCloseStayMutation,
   useAddPaymentMutation,
   useExtraTemplatesQuery,

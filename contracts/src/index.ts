@@ -37,6 +37,9 @@ export function todayInTimezone(timezone: string, now = new Date()): string {
   const part = (type: string) => parts.find((p) => p.type === type)!.value
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+import { paymentInputSchema } from './payment-input'
+export { paymentInputSchema, type PaymentInput } from './payment-input'
+
 export const checkInRequestSchema = z
   .strictObject({
     responsibleName: z.string().trim().min(1, 'validation.required'),
@@ -61,6 +64,7 @@ export const checkInRequestSchema = z
     vehicleDescription: z.string().trim(),
     licensePlate: z.string().trim(),
     location: z.string().trim(),
+    payment: paymentInputSchema.optional(),
   })
   .refine(
     (v) =>
@@ -197,14 +201,6 @@ export const appliedExtraSchema = extraValuesSchema.extend({
   templateId: z.string().nullable(),
 })
 export type AppliedExtra = z.infer<typeof appliedExtraSchema>
-export const paymentInputSchema = z.strictObject({
-  amountMinor: moneySchema.min(1),
-  method: paymentMethodSchema,
-  paidOn: z.iso.date(),
-  note: z.string().trim().max(200).default(''),
-  idempotencyKey: z.uuid(),
-})
-export type PaymentInput = z.input<typeof paymentInputSchema>
 export const paymentSchema = z.object({
   id: z.uuid(),
   reservationId: z.uuid().nullable().default(null),

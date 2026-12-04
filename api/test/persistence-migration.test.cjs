@@ -527,6 +527,44 @@ test('unit capacity migrates from its type and stays required and positive', asy
   }
 })
 
+test('rate migration freezes inherited rates and preserves configured types', async () => {
+  const {
+    AccommodationTypeRates1760000009000,
+  } = require('../dist/database/migrations/1760000009000-AccommodationTypeRates')
+  const runner = dataSource.createQueryRunner()
+  await runner.connect()
+  await runner.startTransaction()
+  try {
+    const read = async (id) =>
+      (
+        await runner.query(
+          'SELECT pricing FROM camping_private.accommodation_types WHERE id = $1',
+          [id],
+        )
+      )[0].pricing
+    const own = await read(ids.typeUnlimited)
+    assert.equal(own.basis, 'per_person')
+    assert.deepEqual(own.rates, { adults: 1000, children: 500, infants: 0 })
+    await runner.query(
+      'UPDATE camping_private.accommodation_types SET pricing = NULL WHERE id = $1',
+      [ids.typeA],
+    )
+    const rates = { adults: 2000, children: 800, infants: 100 }
+    await runner.query(
+      'UPDATE camping_private.campings SET rates = $1 WHERE id = $2',
+      [rates, ids.campingA],
+    )
+    await new AccommodationTypeRates1760000009000().up(runner)
+    assert.deepEqual(await read(ids.typeUnlimited), own)
+    const inherited = await read(ids.typeA)
+    assert.equal(inherited.basis, 'per_unit')
+    assert.deepEqual(inherited.rates, rates)
+  } finally {
+    await runner.rollbackTransaction()
+    await runner.release()
+  }
+})
+
 test('unused flexible pricing migration can downgrade and reapply without changing existing records', async () => {
   const {
     FlexiblePricingAndBeds1760000007000,
@@ -535,6 +573,11 @@ test('unused flexible pricing migration can downgrade and reapply without changi
   await runner.connect()
   await runner.startTransaction()
   try {
+    // Restore the pre-backfill fixture to exercise the unused-pricing downgrade.
+    await runner.query(
+      'UPDATE camping_private.accommodation_types SET pricing = NULL WHERE id = ANY($1::uuid[])',
+      [[ids.typeA, ids.typeB, ids.typeUnlimited]],
+    )
     const migration = new FlexiblePricingAndBeds1760000007000()
     await migration.down(runner)
     await migration.up(runner)

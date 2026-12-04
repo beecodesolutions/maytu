@@ -179,6 +179,9 @@ async function main(): Promise<void> {
         `GRANT SELECT, INSERT, DELETE ON TABLE ${schemaIdentifier}.sessions TO ${roleIdentifier}`,
       )
       await manager.query(
+        `GRANT UPDATE (expires_at) ON TABLE ${schemaIdentifier}.sessions TO ${roleIdentifier}`,
+      )
+      await manager.query(
         `GRANT SELECT, INSERT ON TABLE ${schemaIdentifier}.stays TO ${roleIdentifier}`,
       )
       await manager.query(

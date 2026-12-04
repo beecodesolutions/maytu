@@ -20,6 +20,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
 import LucideIcon from './components/LucideIcon'
+import {
+  navigateWorkspace,
+  reservationCalendarHref,
+} from './app/workspaceLocation'
+import { formatCalendarDate } from './services/dateFormatting'
 import { countryFlag } from './services/countryFlag'
 import { formatMoney } from './services/money'
 import {
@@ -30,12 +35,14 @@ import {
 import ReservationActions from './ReservationActions'
 import ReservationReview from './ReservationReview'
 import ReservationCheckInDialog from './ReservationCheckInDialog'
+import { CalendarDays } from 'lucide-react'
 
 type Props = {
   id: string
   profile: CampingProfile
   onClose: () => void
   onReservationChange: () => void
+  onCheckInSuccess: (reservation: ReservationResponse) => void
 }
 
 const guestFields = [
@@ -56,6 +63,7 @@ export default function ReservationDetailDialog({
   profile,
   onClose,
   onReservationChange,
+  onCheckInSuccess,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [checkInReservation, setCheckInReservation] =
@@ -68,6 +76,7 @@ export default function ReservationDetailDialog({
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
   const reservation = query.currentData
+  const unitId = reservation?.unitId
   const document = reservation?.document?.trim()
   const country = reservation?.nationality
   const countryName = country
@@ -108,10 +117,6 @@ export default function ReservationDetailDialog({
     reservation.checkInDate <= today &&
     today < reservation.checkOutDate &&
     !checkedInName
-  const formatPaymentDate = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  })
   const type = types.data?.find(
     (item) => item.id === reservation?.accommodationTypeId,
   )
@@ -192,6 +197,22 @@ export default function ReservationDetailDialog({
                 },
               }}
             />
+            {unitId && (
+              <Box>
+                <Button
+                  variant="outlined"
+                  startIcon={<LucideIcon icon={CalendarDays} />}
+                  href={reservationCalendarHref({
+                    typeId: reservation.accommodationTypeId,
+                    unitId,
+                    date: reservation.checkInDate,
+                  })}
+                  onClick={navigateWorkspace}
+                >
+                  {t('unitOccupancy.viewCalendar')}
+                </Button>
+              </Box>
+            )}
             <Divider />
             <Stack {...uiProps.stackSmall}>
               <Typography component="h3" variant="subtitle1">
@@ -205,7 +226,7 @@ export default function ReservationDetailDialog({
               {reservation.payments.map((payment) => (
                 <Stack key={payment.id} {...uiProps.stackSmall}>
                   <Typography variant="body2">
-                    {formatPaymentDate.format(new Date(payment.paidOn))} ·{' '}
+                    {formatCalendarDate(payment.paidOn, i18n.language)} ·{' '}
                     {t(`stay.paymentMethods.${payment.method}`)} ·{' '}
                     {money(
                       payment.amountMinor,
@@ -350,10 +371,10 @@ export default function ReservationDetailDialog({
           reservation={checkInReservation}
           timezone={profile.timezone}
           onClose={() => setCheckInReservation(null)}
-          onSuccess={(name) => {
+          onSuccess={(updated) => {
             setCheckInReservation(null)
-            setCheckedInName(name)
-            onReservationChange()
+            setCheckedInName(updated.responsibleName)
+            onCheckInSuccess(updated)
           }}
         />
       )}
