@@ -1,4 +1,6 @@
+import { StayService } from '../stays/stay.service'
 import { ReservationPaymentsService } from './reservation-payments.service'
+import { ReservationCheckInService } from './reservation-checkin.service'
 import { capacitySuitability, humanOccupancy } from '@camping/contracts'
 import { availableBeds, assignBeds } from '../accommodations/bed-inventory'
 import { createHash } from 'node:crypto'
@@ -163,6 +165,10 @@ export class ReservationService {
     private readonly dataSource: DataSource,
     private readonly availabilityService: AvailabilityService,
     private readonly reservationPayments: ReservationPaymentsService,
+    private readonly checkIns: ReservationCheckInService = new ReservationCheckInService(
+      dataSource,
+      new StayService(dataSource),
+    ),
   ) {}
 
   async search(
@@ -427,6 +433,16 @@ export class ReservationService {
             saved,
             payment,
           )
+        if (input.checkInOnCreate)
+          return this.checkIns.checkInWithManager(manager, context, saved.id, {
+            version: saved.version,
+            arrivalDate: saved.checkInDate,
+            acceptedTotalMinor: input.acceptedTotalMinor,
+            hasVehicle: false,
+            vehicleDescription: '',
+            licensePlate: '',
+            location: '',
+          })
         return reservationView(manager, context, saved)
       },
     )

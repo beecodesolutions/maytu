@@ -59,7 +59,7 @@ export class ReservationController {
   @Post()
   @ApiEndpoint({
     operationId: 'reservationCreate',
-    summary: 'Crear una reserva confirmada',
+    summary: 'Confirmar una reserva y, opcionalmente, registrar el ingreso',
     status: 201,
     body: openApiRef('ReservationCreate'),
     response: openApiRef('Reservation'),

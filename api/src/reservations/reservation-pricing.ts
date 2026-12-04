@@ -1,3 +1,4 @@
+import { defaultTypePricing } from '@camping/contracts'
 import { nightlyPrice } from './nightly-pricing'
 import { humanOccupancy, type AccommodationPricing } from '@camping/contracts'
 import {
@@ -82,19 +83,11 @@ export function priceSnapshotFor(input: PricingInput): PriceSnapshot {
   const pricing =
     input.pricing ??
     ({
-      basis:
-        input.inventoryMode === 'shared'
-          ? 'per_bed'
-          : input.inventoryMode === 'individual'
-            ? 'per_unit'
-            : 'per_person',
+      ...defaultTypePricing(
+        input.inventoryMode,
+        input.rates ?? { adults: 0, children: 0, infants: 0 },
+      ),
       baseNightlyPriceMinor: input.baseNightlyPriceMinor ?? 0,
-      rates: input.rates ?? { adults: 0, children: 0, infants: 0 },
-      extraPersonRates: { adults: 0, children: 0, infants: 0 },
-      includedOccupancy: { adults: 0, children: 0, infants: 0 },
-      petNightlyPriceMinor: 0,
-      weekdays: [],
-      discounts: [],
     } satisfies AccommodationPricing)
   const calculated = calculateNightlyPrice(
     pricing,

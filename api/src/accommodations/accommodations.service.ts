@@ -1,5 +1,6 @@
 import { AccommodationBedEntity } from '../database/entities/accommodation-bed.entity'
 import {
+  defaultTypePricing,
   accommodationBedInputSchema,
   accommodationBedSchema,
   type AccommodationPricingSettings,
@@ -286,6 +287,9 @@ export class AccommodationsService {
           assertPricingPrecision(parsed.data.pricing, camping)
           const row = manager.create(AccommodationTypeEntity, {
             ...parsed.data,
+            pricing:
+              parsed.data.pricing ??
+              defaultTypePricing(parsed.data.inventoryMode, camping.rates),
             campingId: context.camping.id,
           })
           const saved = await manager.save(row)
@@ -359,6 +363,15 @@ export class AccommodationsService {
             enabled: parsed.data.enabled ?? row.enabled,
           })
           if (!merged.success) throw zodBadRequest(merged.error)
+          if (!merged.data.pricing) {
+            const camping = await manager.findOneByOrFail(CampingEntity, {
+              id: context.camping.id,
+            })
+            merged.data.pricing = defaultTypePricing(
+              merged.data.inventoryMode,
+              camping.rates,
+            )
+          }
           if (parsed.data.pricing)
             assertPricingPrecision(
               parsed.data.pricing,

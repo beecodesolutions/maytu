@@ -73,21 +73,24 @@ export function PaymentStepConfirm({
   busy,
   canConfirm,
   hasPayment,
+  label,
 }: {
   busy: boolean
   canConfirm: boolean
+  label?: string
   hasPayment: boolean
 }) {
   const { t } = useTranslation()
   return (
     <Button type="submit" variant="contained" disabled={busy || !canConfirm}>
-      {t(
-        busy
-          ? 'checkIn.saving'
-          : hasPayment
-            ? 'paymentStep.withPayment'
-            : 'paymentStep.withoutPayment',
-      )}
+      {(!busy && label) ||
+        t(
+          busy
+            ? 'checkIn.saving'
+            : hasPayment
+              ? 'paymentStep.withPayment'
+              : 'paymentStep.withoutPayment',
+        )}
     </Button>
   )
 }

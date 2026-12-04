@@ -82,6 +82,8 @@ export function reservationFailure(error: unknown): {
     typeof data === 'object' && data !== null && 'code' in data
       ? data.code
       : undefined
+  if (code === 'FUTURE_CHECKIN')
+    return { uncertain: false, message: 'validation.futureArrival' }
   if (status === 409)
     return {
       uncertain: false,

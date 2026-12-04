@@ -260,6 +260,7 @@ const reservationValuesSchema = z
     pets: reservationCount.optional(),
     source: reservationSourceSchema.optional(),
     notes: optionalText(500).optional(),
+    checkInOnCreate: z.literal(true).optional(),
     idempotencyKey: idSchema,
     acceptedTotalMinor: moneySchema,
     payment: paymentInputSchema.optional(),

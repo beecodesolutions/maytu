@@ -66,6 +66,7 @@ import {
 } from './reservations/schema'
 
 type Props = {
+  checkInOnCreate?: boolean
   open: boolean
   profile: CampingProfile
   onClose: () => void
@@ -76,6 +77,7 @@ type Props = {
 export default function ReservationCreateDialog({
   open,
   profile,
+  checkInOnCreate = false,
   onClose,
   onSuccess,
 }: Props) {
@@ -340,6 +342,7 @@ export default function ReservationCreateDialog({
         ...reservationContact(values),
         acceptedTotalMinor: quote.priceSnapshot.totalMinor,
         idempotencyKey: createUuid(),
+        ...(checkInOnCreate && { checkInOnCreate: true }),
         ...(paymentInput ? { payment: paymentInput } : {}),
       })
       await saveAttempt(attempt)
@@ -362,7 +365,7 @@ export default function ReservationCreateDialog({
     >
       <FlowDialogTitle
         id="reservation-create-title"
-        title={t('reservationCreate.title')}
+        title={t(checkInOnCreate ? 'checkIn.title' : 'reservationCreate.title')}
         steps={[
           t('reservationCreate.step1'),
           t('reservationCreate.step2'),
@@ -842,6 +845,17 @@ export default function ReservationCreateDialog({
                 noInventory
               }
               canConfirm={canConfirm}
+              label={
+                checkInOnCreate
+                  ? t('reservationCreate.checkInFor', {
+                      amount: formatMoney(
+                        quote.priceSnapshot.totalMinor,
+                        quote.priceSnapshot.currency,
+                        i18n.language,
+                      ),
+                    })
+                  : undefined
+              }
               hasPayment={paymentInput !== null}
             />
           ) : (

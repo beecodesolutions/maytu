@@ -1,3 +1,4 @@
+import { AccommodationTypeRates1760000009000 } from './migrations/1760000009000-AccommodationTypeRates'
 import { ConfirmReservationsOnCreate1760000008000 } from './migrations/1760000008000-ConfirmReservationsOnCreate'
 import { AccommodationBedEntity } from './entities/accommodation-bed.entity'
 import { FlexiblePricingAndBeds1760000007000 } from './migrations/1760000007000-FlexiblePricingAndBeds'
@@ -83,6 +84,7 @@ export function createDataSource() {
       UnitCapacity1760000006000,
       FlexiblePricingAndBeds1760000007000,
       ConfirmReservationsOnCreate1760000008000,
+      AccommodationTypeRates1760000009000,
     ],
     synchronize: false,
     migrationsRun: false,

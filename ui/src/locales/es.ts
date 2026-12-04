@@ -207,7 +207,6 @@ const es = {
     continue: 'Continuar',
     all: 'Todas las opciones',
     source: 'Origen de la reserva',
-    acceptAmount: 'Acepto el importe final de {{amount}}',
     noOffers: 'No hay opciones disponibles para esta búsqueda.',
     searchError:
       'No se pudo completar la búsqueda. Revisa las fechas y huéspedes e intenta nuevamente.',
@@ -250,6 +249,7 @@ const es = {
     unitRate: '{{amount}} por unidad y noche',
     rounding: 'Redondeo: {{amount}}',
     total: 'Total: {{amount}}',
+    checkInFor: 'Confirmar e ingresar por {{amount}}',
     createFor: 'Crear reserva por {{amount}}',
     overCapacity:
       'La unidad admite un máximo de {{max}} personas y la reserva incluye {{people}}, según la configuración de ocupación. Puedes crear la reserva igualmente.',
