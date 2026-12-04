@@ -1,3 +1,4 @@
+import ModalHeader from './components/ModalHeader'
 import { CapacitySearchOption } from './CapacitySearchOption'
 import ReservationOfferCapacity from './ReservationOfferCapacity'
 import GuestCountFields from './components/GuestCountFields'
@@ -13,7 +14,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Checkbox,
   FormControlLabel,
   MobileStepper,
@@ -362,7 +362,7 @@ export default function ReservationCreateDialog({
       slotProps={{ paper: { sx: uiStyles.reservationCreateDialogPaper } }}
       aria-labelledby="reservation-create-title"
     >
-      <DialogTitle component="div">
+      <ModalHeader onClose={onClose} closeDisabled={saving}>
         <MobileStepper
           variant="dots"
           steps={4}
@@ -395,7 +395,7 @@ export default function ReservationCreateDialog({
             </Box>
           }
         />
-      </DialogTitle>
+      </ModalHeader>
       <Box
         component="form"
         noValidate
@@ -847,18 +847,18 @@ export default function ReservationCreateDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={uiStyles.reservationCreateDialogDialogActions}>
-          <Button
-            onClick={() => {
-              if (step > 0 && !locked) {
+          {step > 0 && !locked && (
+            <Button
+              onClick={() => {
                 if (step === 3) setAccepted(false)
                 else changed()
                 setStep(step - 1)
-              } else onClose()
-            }}
-            disabled={saving || searching || quoteRequest.isLoading}
-          >
-            {t(step > 0 && !locked ? 'reservationCreate.back' : 'common.close')}
-          </Button>
+              }}
+              disabled={saving || searching || quoteRequest.isLoading}
+            >
+              {t('reservationCreate.back')}
+            </Button>
+          )}
           <Button
             type="submit"
             variant="contained"

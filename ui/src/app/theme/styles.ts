@@ -381,6 +381,24 @@ export const uiStyles = {
     p: { xs: 1.5, sm: 2 },
     borderRadius: 2,
   } satisfies SxProps<Theme>,
+  modalHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 1,
+  },
+  modalHeaderContent: {
+    flex: 1,
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+  },
+  reservationDialogActions: {
+    flexWrap: 'wrap',
+    gap: 1,
+  },
+  reservationMoreActions: {
+    marginInlineEnd: 'auto',
+  },
   reservationDetailHeader: {
     alignItems: 'flex-start',
     justifyContent: 'space-between',

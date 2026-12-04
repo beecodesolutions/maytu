@@ -19,6 +19,7 @@ import {
   campingProfileSchema,
   extraTemplateSchema,
   reservationPageSchema,
+  reservationUpdateQuoteSchema,
   reservationSearchResponseSchema,
   reservationQuoteSchema,
   reservationResponseSchema,
@@ -39,6 +40,9 @@ import type {
   ExtraTemplate,
   PaymentInput,
   ReservationCreate,
+  ReservationPatch,
+  ReservationQuoteUpdate,
+  ReservationUpdateQuote,
   ReservationSearch,
   ReservationSearchResponse,
   ReservationQuoteCreate,
@@ -218,6 +222,43 @@ export const apiSlice = createApi({
           result ? ['Reservations', 'Availability'] : [],
       },
     ),
+    reservationEditQuote: builder.mutation<
+      ReservationUpdateQuote,
+      { id: string; body: ReservationQuoteUpdate }
+    >({
+      query: ({ id, body }) => ({
+        url: `/reservations/${id}/quote`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response) =>
+        parse(reservationUpdateQuoteSchema, response),
+    }),
+    reservationChange: builder.mutation<
+      ReservationResponse,
+      { id: string } & (
+        | { action: 'edit'; body: ReservationPatch }
+        | { action: 'cancel' | 'no-show'; body: { version: number } }
+      )
+    >({
+      query: ({ id, action, body }) =>
+        action === 'edit'
+          ? { url: `/reservations/${id}`, method: 'PATCH', body }
+          : { url: `/reservations/${id}/${action}`, method: 'POST', body },
+      transformResponse: (response) =>
+        parse(reservationResponseSchema, response),
+      invalidatesTags: (result, _error, { id }) =>
+        result
+          ? [
+              'Reservations',
+              'Availability',
+              'Camping',
+              'Stays',
+              'Stay',
+              { type: 'Reservation', id },
+            ]
+          : [],
+    }),
     reservationCheckInQuote: builder.mutation<
       ReservationQuote,
       { id: string; version: number; arrivalDate: string }
@@ -561,6 +602,8 @@ export const {
   useReservationQuoteCreateMutation,
   useReservationCreateMutation,
   useReservationCheckInQuoteMutation,
+  useReservationChangeMutation,
+  useReservationEditQuoteMutation,
   useReservationCheckInMutation,
   useStaysQuery,
   useInfiniteStaysInfiniteQuery,

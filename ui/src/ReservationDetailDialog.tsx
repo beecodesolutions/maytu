@@ -1,11 +1,10 @@
+import ModalHeader from './components/ModalHeader'
 import {
   Alert,
   Box,
   Button,
   Dialog,
-  DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   Paper,
   Stack,
@@ -16,13 +15,7 @@ import {
 } from '@mui/material'
 import type { CampingProfile, ReservationResponse } from '@camping/contracts'
 import { todayInTimezone } from '@camping/contracts'
-import {
-  IdCard,
-  Mail,
-  NotebookPen,
-  Phone,
-  Signpost,
-} from 'lucide-react'
+import { IdCard, Mail, NotebookPen, Phone, Signpost } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uiProps, uiStyles } from './app/theme'
@@ -34,6 +27,7 @@ import {
   useAccommodationUnitsQuery,
   useReservationQuery,
 } from './services/api'
+import ReservationActions from './ReservationActions'
 import ReservationReview from './ReservationReview'
 import ReservationCheckInDialog from './ReservationCheckInDialog'
 
@@ -41,7 +35,7 @@ type Props = {
   id: string
   profile: CampingProfile
   onClose: () => void
-  onCheckInSuccess: () => void
+  onReservationChange: () => void
 }
 
 const guestFields = [
@@ -55,18 +49,18 @@ const reservationFields = [
 ] as const
 
 type DetailField =
-  | (typeof guestFields)[number]
-  | (typeof reservationFields)[number]
+  (typeof guestFields)[number] | (typeof reservationFields)[number]
 
 export default function ReservationDetailDialog({
   id,
   profile,
   onClose,
-  onCheckInSuccess,
+  onReservationChange,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [checkInReservation, setCheckInReservation] =
     useState<ReservationResponse | null>(null)
+  const [saved, setSaved] = useState(false)
   const [checkedInName, setCheckedInName] = useState<string>()
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
@@ -77,8 +71,8 @@ export default function ReservationDetailDialog({
   const document = reservation?.document?.trim()
   const country = reservation?.nationality
   const countryName = country
-    ? new Intl.DisplayNames(i18n.language, { type: 'region' }).of(country) ??
-      country
+    ? (new Intl.DisplayNames(i18n.language, { type: 'region' }).of(country) ??
+      country)
     : null
   const renderFields = (fields: readonly DetailField[]) =>
     fields.flatMap(({ name, label, icon }) => {
@@ -133,10 +127,13 @@ export default function ReservationDetailDialog({
       onClose={onClose}
       aria-labelledby="reservation-detail-title"
     >
-      <DialogTitle id="reservation-detail-title">
+      <ModalHeader id="reservation-detail-title" onClose={onClose}>
         {t('reservationCreate.detailTitle')}
-      </DialogTitle>
+      </ModalHeader>
       <DialogContent dividers>
+        {saved && !checkedInName && (
+          <Alert severity="success">Cambios guardados.</Alert>
+        )}
         {checkedInName && (
           <Alert severity="success">
             {t('checkIn.success', { name: checkedInName })}
@@ -276,7 +273,10 @@ export default function ReservationDetailDialog({
                         <Tooltip title={t('checkIn.nationality')}>
                           <Stack {...uiProps.rowSmall} role="group">
                             <span aria-hidden>{countryFlag(country)}</span>
-                            <Typography variant="body2" sx={uiStyles.wrappedText}>
+                            <Typography
+                              variant="body2"
+                              sx={uiStyles.wrappedText}
+                            >
                               {countryName}
                             </Typography>
                           </Stack>
@@ -290,7 +290,11 @@ export default function ReservationDetailDialog({
                           role="group"
                           sx={uiStyles.reservationDetailIdentity}
                         >
-                          <LucideIcon icon={IdCard} fontSize="small" aria-hidden />
+                          <LucideIcon
+                            icon={IdCard}
+                            fontSize="small"
+                            aria-hidden
+                          />
                           <Typography variant="body2" sx={uiStyles.wrappedText}>
                             {document}
                           </Typography>
@@ -315,18 +319,32 @@ export default function ReservationDetailDialog({
           </Stack>
         )}
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t('common.close')}</Button>
-        {canCheckIn && (
-          <Button
-            variant="contained"
+      {reservation &&
+        !checkedInName &&
+        (reservation.status === 'confirmed' ||
+          reservation.status === 'checked_in') && (
+          <ReservationActions
+            reservation={reservation}
+            today={today}
             disabled={query.isFetching || query.isError}
-            onClick={() => setCheckInReservation(reservation)}
-          >
-            {t('home.checkInAction')}
-          </Button>
+            reload={() => query.refetch().unwrap()}
+            onSuccess={() => {
+              setSaved(true)
+              onReservationChange()
+            }}
+            checkInAction={
+              canCheckIn ? (
+                <Button
+                  variant="contained"
+                  disabled={query.isFetching || query.isError}
+                  onClick={() => setCheckInReservation(reservation)}
+                >
+                  {t('home.checkInAction')}
+                </Button>
+              ) : undefined
+            }
+          />
         )}
-      </DialogActions>
       {checkInReservation && (
         <ReservationCheckInDialog
           reservation={checkInReservation}
@@ -335,7 +353,7 @@ export default function ReservationDetailDialog({
           onSuccess={(name) => {
             setCheckInReservation(null)
             setCheckedInName(name)
-            onCheckInSuccess()
+            onReservationChange()
           }}
         />
       )}

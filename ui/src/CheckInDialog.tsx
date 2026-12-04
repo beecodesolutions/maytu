@@ -1,3 +1,4 @@
+import ModalHeader from './components/ModalHeader'
 import { uiProps, uiStyles } from './app/theme'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import type { AgeRanges } from '@camping/contracts'
@@ -10,7 +11,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   Stack,
   TextField,
@@ -80,7 +80,13 @@ export default function CheckInDialog({
       fullScreen={fullScreen}
       aria-labelledby="check-in-title"
     >
-      <DialogTitle id="check-in-title">{t('checkIn.title')}</DialogTitle>
+      <ModalHeader
+        id="check-in-title"
+        onClose={onClose}
+        closeDisabled={isSubmitting}
+      >
+        {t('checkIn.title')}
+      </ModalHeader>
       <Box
         component="form"
         noValidate
@@ -313,9 +319,6 @@ export default function CheckInDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={uiStyles.checkInDialogDialogActions}>
-          <Button onClick={onClose} disabled={isSubmitting}>
-            {t('common.cancel')}
-          </Button>
           <Button type="submit" variant="contained" disabled={isSubmitting}>
             {t(isSubmitting ? 'checkIn.saving' : 'checkIn.submit')}
           </Button>
