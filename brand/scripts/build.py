@@ -73,6 +73,10 @@ def palette(source, dark=False):
 
 L = palette(light_source)
 D = palette(dark_source, True)
+DESCRIPTOR = "Gestión de campings y pequeños alojamientos"
+DESCRIPTOR_LINES = ("Gestión de campings", "y pequeños alojamientos")
+WEBSITE = "maytu.app"
+
 FOREST = L["primary"]["main"]
 GOLD = L["secondary"]["main"]
 NAV = L["navigation"]["main"]
@@ -219,21 +223,36 @@ def make_cover(outlined):
     _, logo = lockup(112, 112, 104, CREAM, GOLD, outlined)
     body += logo
     body += rect(118, 272, 72, 4, GOLD, 2)
-    body += Word("Gestión de campings", 43, "sans", 400).draw(118, 303, CREAM, outlined)
-    body += Word("maytu.app", 28, "sans", 600).draw(118, 407, CREAM, outlined)
+    body += Word(DESCRIPTOR, 43, "sans", 400).draw(118, 303, CREAM, outlined)
+    body += Word(WEBSITE, 28, "sans", 600).draw(118, 407, CREAM, outlined)
     return document(1600, 500, body, "Maytu · Portada comercial")
 
 
-def make_video(kind, outlined):
+def make_video(kind, outlined, vertical=False):
     intro = kind == "intro"
     background, foreground = (SAND, FOREST) if intro else (NAV, CREAM)
-    body = rect(0, 0, 1920, 1080, background)
-    _, logo = lockup(960, 380, 160, foreground, GOLD, outlined, "center")
-    body += logo
-    body += rect(924, 588, 72, 4, GOLD, 2)
-    text = "Gestión de campings" if intro else "maytu.app"
-    body += Word(text, 56, "sans", 600 if not intro else 400).draw(960, 640, foreground, outlined, "center")
-    return document(1920, 1080, body, f"Maytu · Video · {kind}")
+    if vertical:
+        width, height = 1080, 1920
+        body = rect(0, 0, width, height, background)
+        _, logo = lockup(540, 700 if intro else 625, 156, foreground, GOLD, outlined, "center")
+        body += logo
+        body += rect(504, 917 if intro else 842, 72, 4, GOLD, 2)
+        y = 987 if intro else 912
+        for line in DESCRIPTOR_LINES:
+            body += Word(line, 56, "sans", 400).draw(540, y, foreground, outlined, "center")
+            y += 76
+        if not intro:
+            body += Word(WEBSITE, 56, "sans", 600).draw(540, 1220, foreground, outlined, "center")
+    else:
+        width, height = 1920, 1080
+        body = rect(0, 0, width, height, background)
+        _, logo = lockup(960, 380 if intro else 310, 160, foreground, GOLD, outlined, "center")
+        body += logo
+        body += rect(924, 588 if intro else 518, 72, 4, GOLD, 2)
+        body += Word(DESCRIPTOR, 56, "sans", 400).draw(960, 640 if intro else 570, foreground, outlined, "center")
+        if not intro:
+            body += Word(WEBSITE, 56, "sans", 600).draw(960, 715, foreground, outlined, "center")
+    return document(width, height, body, f"Maytu · Video · {kind}" + (" · vertical" if vertical else ""))
 
 
 def contrast(a, b):
@@ -272,6 +291,7 @@ def create_validation():
         temp.write_text(document(width, height, body, "Maytu · Validación de logos"))
         raster(temp, BRAND / "validation/logos.png")
 
+    height = 1640
     body = rect(0, 0, width, height, SAND)
     body += Word("Maytu · Paleta y aplicaciones", 52, "serif", 600).draw(64, 54, INK, True)
     colors = (("Bosque", FOREST), ("Navegación", NAV), ("Dorado", GOLD), ("Arena", SAND), ("Crema", CREAM), ("Salvia", D["primary"]["main"]), ("Vino", L["accent"]["main"]), ("Carbón", D["background"]["default"]))
@@ -290,7 +310,7 @@ def create_validation():
         body += rect(x, 520, 135, 135, bg, 25, L["divider"])
         body += symbol(x + 30, 550, 75, base, accent)
     body += Word("Tipografía", 27, "sans", 600).draw(468, 469, INK, True)
-    body += Word("Tu camping, en orden", 49, "serif", 600).draw(468, 523, INK, True)
+    body += Word("Tu alojamiento, en orden", 49, "serif", 600).draw(468, 523, INK, True)
     body += Word("Source Serif 4 · Source Sans 3", 25, "sans", 400).draw(468, 593, SUBTLE, True)
     # Miniature cover, intro and outro, same exact artwork.
     body += Word("Portada y tarjetas de video", 27, "sans", 600).draw(64, 693, INK, True)
@@ -301,6 +321,13 @@ def create_validation():
     body += rect(771, 749, 348, 197, SAND, 0, L["divider"])
     body += f'<svg x="772" y="750" width="346" height="195" viewBox="0 0 1920 1080" overflow="hidden">{intro_inner}</svg>'
     body += f'<svg x="1148" y="750" width="346" height="195" viewBox="0 0 1920 1080" overflow="hidden">{outro_inner}</svg>'
+    body += Word("Tarjetas de video vertical · 1080 × 1920", 27, "sans", 600).draw(64, 1045, INK, True)
+    for x, kind in ((64, "intro"), (408, "outro")):
+        inner = re.sub(r'^.*?</title>', "", make_video(kind, True, True), count=1).replace("</svg>\n", "")
+        body += rect(x - 1, 1100 - 1, 272, 482, SAND, 0, L["divider"])
+        body += f'<svg x="{x}" y="1100" width="270" height="480" viewBox="0 0 1080 1920" overflow="hidden">{inner}</svg>'
+    body += Word("Formato 9:16", 42, "serif", 600).draw(770, 1250, INK, True)
+    body += Word("Para compartir desde el celular", 25, "sans", 400).draw(770, 1315, SUBTLE, True)
     with TemporaryDirectory() as tmp:
         temp = Path(tmp) / "applications.svg"
         temp.write_text(document(width, height, body, "Maytu · Validación de aplicaciones"))
@@ -310,7 +337,8 @@ def create_validation():
 def main():
     # Build machine-readable snapshot; the application's TS files remain canonical.
     tokens = {
-        "$description": "Snapshot from the Maytu theme. Regenerate rather than hand-edit.",
+        "$description": "Snapshot from the Maytu theme and brand positioning. Regenerate rather than hand-edit.",
+        "positioning": {"descriptor": DESCRIPTOR, "website": WEBSITE},
         "source": ["ui/src/app/theme.ts", "ui/src/app/theme/typography.ts", "ui/src/app/theme/styles.ts", "ui/src/components/MaytuBrand.tsx"],
         "palette": {"light": L, "dark": D},
         "typography": {
@@ -345,6 +373,8 @@ def main():
         ("assets/cover/commercial-cover", make_cover),
         ("assets/video/tour-intro", lambda outlined: make_video("intro", outlined)),
         ("assets/video/tour-outro", lambda outlined: make_video("outro", outlined)),
+        ("assets/video/tour-intro-vertical", lambda outlined: make_video("intro", outlined, True)),
+        ("assets/video/tour-outro-vertical", lambda outlined: make_video("outro", outlined, True)),
     ):
         save(name + ".svg", maker(False))
         path = save(name + "-outlined.svg", maker(True))

@@ -1,8 +1,12 @@
 # Maytu · Kit de marca
 
-Maytu · Gestión de campings
+Maytu · Gestión de campings y pequeños alojamientos
 
-Una bitácora digital para organizar la operación de un camping, desde las reservas hasta las estadías.
+Una bitácora digital para organizar las reservas, la ocupación, las estadías y los cobros de campings y pequeños alojamientos independientes.
+
+## Posicionamiento
+
+El descriptor de marca es **Gestión de campings y pequeños alojamientos**. Los campings siguen siendo el público original y diferencial de Maytu; también se dirige a hostales, cabañas, pequeños hoteles y otros alojamientos independientes, con unidades privadas o compartidas. Evita limitar las comunicaciones generales a parcelas o carpas: muestra los problemas comunes de gestión y utiliza ejemplos específicos cuando el público lo requiera.
 
 ## Identidad
 
@@ -16,7 +20,7 @@ Los archivos de las fuentes ya están en [ui/public/fonts/](../ui/public/fonts/)
 
 ## Paleta
 
-La fuente de verdad para la interfaz es [theme.ts](../ui/src/app/theme.ts) y su [documentación](../docs/maytu-design-system.md). [tokens.json](tokens.json) es una instantánea generada de los roles cromáticos seleccionados en ambos modos, las familias tipográficas y las variantes del logo; está pensada para agentes, videos, web y otros materiales. No es un segundo tema de la aplicación.
+La fuente de verdad para la interfaz es [theme.ts](../ui/src/app/theme.ts) y su [documentación](../docs/maytu-design-system.md). [tokens.json](tokens.json) es una instantánea generada de los roles cromáticos seleccionados en ambos modos, las familias tipográficas, las variantes del logo y el descriptor comercial; está pensada para agentes, videos, web y otros materiales. No es un segundo tema de la aplicación.
 
 | Color | HEX | Uso |
 | --- | --- | --- |
@@ -40,7 +44,7 @@ Error, aviso, éxito e información conservan sus roles semánticos del tema. No
 | [Logo](assets/logo/) | Isotipo, logos horizontales y verticales; acabados `light`, `dark`, `mono-forest`, `mono-cream`. SVG, SVG con wordmark a trazados (`-outlined`) y PNG transparente. El isotipo ya es vectorial. |
 | [Avatar y favicon](assets/avatar/) | Avatares sobre bosque y arena: SVG y PNG de 256, 512 y 1024 px. Favicon SVG, ICO de 16/32/48 px y app icon SVG. |
 | [Portadas](assets/cover/) | Portada comercial de 1600 × 500 px, SVG editable, SVG con texto a trazados y PNG. |
-| [Video](assets/video/) | Tarjetas de apertura y cierre de 1920 × 1080 px en SVG editable, SVG a trazados y PNG; [guía de producción audiovisual](video.md). |
+| [Video](assets/video/) | Tarjetas de apertura y cierre horizontales de 1920 × 1080 px y verticales de 1080 × 1920 px en SVG editable, SVG a trazados y PNG; [guía de producción audiovisual](video.md). |
 | [Referencias](references/) | Lámina conceptual original (copia JPEG) y [pautas de fotografía editorial](references/photography/README.md). |
 | [Validación](validation/) | Láminas de revisión visual de variantes, tamaños, paleta, avatares, portada y tarjetas. |
 | [Regeneración](scripts/build.py) | Genera los recursos de distribución a partir de los paths, colores y fuentes del producto. |
@@ -60,7 +64,7 @@ Error, aviso, éxito e información conservan sus roles semánticos del tema. No
 
 Maytu es cálido, práctico y sereno: orden sin complicaciones. Habla de situaciones reales (reservas, llegadas, disponibilidad, cobros) en lugar de prometer transformaciones abstractas. Evita anglicismos, jerga técnica, superlativos y afirmaciones no verificadas.
 
-La comunicación dirigida a los campings usa español neutro y tuteo, coherente con [AGENTS.md](../AGENTS.md). “Consulta la disponibilidad” o “Registra una reserva” son ejemplos de tono. “Gestión de campings” es un descriptor funcional, no un nuevo eslogan aprobado.
+La comunicación dirigida a propietarios y gestores de campings y pequeños alojamientos usa español neutro y tuteo, coherente con [AGENTS.md](../AGENTS.md). “Consulta la disponibilidad” o “Registra una reserva” son ejemplos de tono. El descriptor es funcional; en campañas generales puedes usar mensajes centrados en huéspedes y beneficios compartidos, como “Menos cuentas. Más tiempo para tus huéspedes”.
 
 ## Mantenimiento y comprobaciones
 
