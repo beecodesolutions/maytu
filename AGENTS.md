@@ -24,3 +24,8 @@
 ## Auditorías visuales
 
 - Para repetir la auditoría, usa la [instalación de Impeccable fijada en el informe](docs/audits/2026-11-maytu-ui-ux.md#repetir-la-auditoría-con-codex).
+
+## Marca y materiales comerciales
+
+- Para logos, portadas, publicaciones, presentaciones y tours, consulta primero el [kit de marca](brand/README.md) y usa sus archivos de distribución. Los tokens del kit son una instantánea del tema, no una nueva fuente de verdad para la UI.
+- Para producir videos sin locución a partir de grabaciones reales, sigue la [guía de tours](brand/video.md). No muestres datos reales sensibles ni inventes pantallas o funciones.

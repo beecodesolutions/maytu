@@ -10,6 +10,8 @@ Shared navigation, login and stays adopt the foundation. Existing list behavior,
 
 ## Provisional logo
 
+The [brand kit](../brand/README.md) includes the original concept reference and distribution assets based on the current provisional application paths. It does not replace the app theme or constitute approval of a new vector.
+
 No approved vector asset was supplied. The isolated page-shaped placeholder is in `ui/src/components/MaytuBrand.tsx`; replace its SVG paths with the approved “Páginas que abrazan” vector. Keep upper-right page solid gold, remaining pages solid forest/currentColor, no outlines, gradients or shadows. `currentColor` supports monochrome contexts. Update `ui/public/maytu-mark.svg` (favicon) and `ui/public/maytu-app-icon.svg` together. The app icon is supplied as SVG; installable PWA/Apple raster icons are outside this increment.
 
 ## Verification
@@ -29,3 +31,4 @@ The same style/layout registries are exposed as `theme.ui` / `theme.layout`; Rea
 Font files and SIL Open Font Licenses are in `ui/public/fonts/`, downloaded from Adobe’s official source-sans and source-serif repositories. Variable upright fonts cover weights 200–900. `font-display: swap` keeps text visible during loading; no external font service is needed.
 
 Workspace navigation uses clean paths (`/hoy`, `/estadias`, `/reservas`, `/configuracion`) with the History API, preserving browser Back and dialog history behavior. Old hash bookmarks are normalized with `replaceState` on startup. Existing `ui/vercel.json` SPA fallback supports direct visits and reloads.
+
