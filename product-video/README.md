@@ -22,6 +22,10 @@ El comando inicia PostgreSQL en un contenedor desechable con almacenamiento temp
 
 Para repetir solo la toma, ejecuta `npm run tour -- --capture-only`. Para volver a editar o exportar con la toma existente, ejecuta `npm run render`. El recorte y los acercamientos se aplican a la misma toma. La presentación usa el signo `$` en la captura. La API conserva la moneda y los importes del alojamiento ficticio. Para usar un Chromium compatible ya instalado en la máquina, proporciona su ruta absoluta en `TOUR_CHROMIUM`.
 
+## Para otros tours
+
+Usa el mismo entorno local y modifica `scripts/capture.ts` para recorrer la función del siguiente video. La captura guarda los tiempos y las posiciones de los elementos destacados. En `src/index.tsx` y `src/screen.tsx`, ajusta el guion, el orden de las escenas y qué controles quieres destacar. Puedes reutilizar las tarjetas de marca, los acercamientos, el resaltado y la exportación.
+
 ## Música
 
 El archivo de revisión se exporta en silencio por defecto. Una vez elegida una pista instrumental de charango con derechos para la distribución comercial, puedes volver a renderizar con su ruta local absoluta:
@@ -30,4 +34,4 @@ El archivo de revisión se exporta en silencio por defecto. Una vez elegida una 
 MAYTU_TOUR_MUSIC=/ruta/local/charango.wav npm run render
 ```
 
-La pista se nivela y se mezcla a volumen bajo con fundidos de entrada y salida. Conserva el archivo y la autorización de uso fuera del repositorio. El video no lleva locución.
+La versión con audio queda en `out/maytu-cobros-pendientes-con-musica.mp4`. La pista se nivela y se mezcla a volumen bajo con fundidos de entrada y salida. Conserva el archivo y la autorización de uso fuera del repositorio. El video no lleva locución.

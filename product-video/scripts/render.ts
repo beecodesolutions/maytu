@@ -43,6 +43,9 @@ try {
     join(publicDir, 'screen.mp4'),
   ])
   const music = process.env.MAYTU_TOUR_MUSIC
+  const outputName = music
+    ? 'maytu-cobros-pendientes-con-musica.mp4'
+    : 'maytu-cobros-pendientes.mp4'
   if (music)
     ffmpeg([
       '-i',
@@ -78,7 +81,7 @@ try {
       serveUrl,
       inputProps,
       browserExecutable,
-      outputLocation: resolve('out/maytu-cobros-pendientes.mp4'),
+      outputLocation: resolve('out', outputName),
       codec: 'h264',
       pixelFormat: 'yuv420p',
       colorSpace: 'bt709',

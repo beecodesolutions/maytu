@@ -6,7 +6,7 @@ import {
   staticFile,
   useCurrentFrame,
 } from 'remotion'
-import { fps, viewport, type Cue, type Take } from './capture-data'
+import { fps, viewport, type Cue, type Rect, type Take } from './capture-data'
 import { color, Editorial } from './visuals'
 
 const stage = { y: 318, height: 1490 }
@@ -19,6 +19,54 @@ function focus(time: number, cue: Cue, until: number) {
     [cue.time, cue.time + 0.55, until - 0.45, until],
     [0, 1, 1, 0],
     ease,
+  )
+}
+
+function GoldenHighlight({
+  rect,
+  intensity,
+}: {
+  rect: Rect
+  intensity: number
+}) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: rect.x - 3,
+        top: rect.y - 3,
+        width: rect.width + 6,
+        height: rect.height + 6,
+        borderRadius: 11,
+        pointerEvents: 'none',
+        opacity: intensity,
+        boxShadow: `0 0 12px 1px ${color.gold}99, inset 0 0 0 1px ${color.gold}`,
+      }}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={{
+          display: 'block',
+          width: '100%',
+          height: '100%',
+          mixBlendMode: 'multiply',
+          clipPath: `inset(0 ${(1 - intensity) * 100}% 0 0 round 11px)`,
+        }}
+      >
+        <path
+          d="M1 9Q20 1 44 3T99 4L97 91Q70 98 44 96T1 97Z"
+          fill={color.gold}
+          opacity=".44"
+        />
+        <path
+          d="M2 77Q32 83 62 80T98 79L97 93Q64 100 35 95T2 97Z"
+          fill={color.gold}
+          opacity=".32"
+        />
+      </svg>
+    </div>
   )
 }
 
@@ -84,22 +132,7 @@ export function ScreenRecording({ take }: { take: Take }) {
             muted
             style={{ width: '100%', height: '100%' }}
           />
-          {rect && (
-            <div
-              style={{
-                position: 'absolute',
-                left: rect.x - 3,
-                top: rect.y - 3,
-                width: rect.width + 6,
-                height: rect.height + 6,
-                border: `2px solid ${color.green}`,
-                outline: `1px solid ${color.cream}`,
-                borderRadius: 12,
-                boxSizing: 'border-box',
-                opacity: 0.86 * weight,
-              }}
-            />
-          )}
+          {rect && <GoldenHighlight rect={rect} intensity={weight} />}
           {take.taps.map((cue, index) => {
             const age = time - cue.time
             if (age < -0.1 || age > 0.42) return null

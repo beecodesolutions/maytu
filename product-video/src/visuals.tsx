@@ -124,7 +124,13 @@ export function Outro() {
   )
 }
 
-export function Notebook() {
+export function Notebook({ correctionsFrom }: { correctionsFrom: number }) {
+  const frame = useCurrentFrame() - correctionsFrom
+  const reveal = (start: number) =>
+    interpolate(frame, [start, start + 12], [0, 1], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    })
   return (
     <svg viewBox="0 0 950 900" width="950" height="900" aria-hidden="true">
       <defs>
@@ -214,6 +220,70 @@ export function Notebook() {
           />
         </g>
       </g>
+      <g transform="translate(107 177) rotate(-8 355 259)">
+        {frame >= 0 && (
+          <g
+            fontFamily={serif}
+            fontStyle="italic"
+            fontSize="30"
+            fill={color.ink}
+          >
+            <g opacity={reveal(10)}>
+              <text x="170" y="217" transform="rotate(-6 170 217)">
+                $12.000
+              </text>
+              <text x="177" y="275" transform="rotate(4 177 275)">
+                al salir
+              </text>
+              <text x="169" y="329" transform="rotate(-2 169 329)">
+                $18.000
+              </text>
+              <text x="404" y="282" transform="rotate(-8 404 282)">
+                Laura · anticipo
+              </text>
+            </g>
+            <g opacity={reveal(29)}>
+              <path
+                d="M158 204q67 12 135-9m-136 17 135-18M158 322q58-14 144-8m-145 16 139-20"
+                fill="none"
+                stroke={color.green}
+                strokeWidth="4"
+                strokeLinecap="round"
+                pathLength="1"
+                strokeDasharray="1"
+                strokeDashoffset={1 - reveal(29)}
+              />
+              <text
+                x="161"
+                y="181"
+                fontSize="34"
+                transform="rotate(-3 161 181)"
+              >
+                $8.000?
+              </text>
+              <text x="432" y="347" transform="rotate(4 432 347)">
+                ¿quedó en $10.000?
+              </text>
+            </g>
+            <g opacity={reveal(53)} fill="#806038">
+              <text x="77" y="407" transform="rotate(-5 77 407)">
+                ¿Quién pagó?
+              </text>
+              <path
+                d="M76 419q88 10 188-9m-5-41q-9 12-34 22m16-1-16 1 6-14M433 361q75-9 199 9"
+                fill="none"
+                stroke="#806038"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <text x="431" y="425" transform="rotate(-10 431 425)">
+                revisar al salir
+              </text>
+            </g>
+          </g>
+        )}
+      </g>
       <g transform="translate(661 770) rotate(-38)">
         <path d="M0 0H225V30H0L-46 15Z" fill={color.forest} />
         <path d="M0 0V30L-46 15Z" fill="#c9a773" />
@@ -222,109 +292,6 @@ export function Notebook() {
         <path d="M225 0H253Q267 15 253 30H225" fill={color.gold} />
       </g>
     </svg>
-  )
-}
-
-export function PaymentIllustration() {
-  const frame = useCurrentFrame()
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 700,
-        left: 82,
-        right: 82,
-        display: 'flex',
-        gap: 36,
-      }}
-    >
-      {[false, true].map((atDeparture, index) => {
-        const progress = interpolate(
-          frame,
-          [9 + index * 18, 28 + index * 18],
-          [0, 1],
-          {
-            extrapolateLeft: 'clamp',
-            extrapolateRight: 'clamp',
-          },
-        )
-        return (
-          <div
-            key={index}
-            style={{
-              background: color.paper,
-              border: `2px solid ${color.line}`,
-              borderRadius: 36,
-              flex: 1,
-              padding: '64px 44px 55px',
-              opacity: progress,
-              transform: `translateY(${(1 - progress) * 22}px)`,
-              textAlign: 'center',
-            }}
-          >
-            <svg viewBox="0 0 280 265" width="100%" aria-hidden="true">
-              <rect
-                x="38"
-                y="22"
-                width="204"
-                height="212"
-                rx="25"
-                fill={color.sand}
-              />
-              {atDeparture ? (
-                <g
-                  fill="none"
-                  stroke={color.green}
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M150 183H88V72h62m-28 56h75m-22-22 22 22-22 22" />
-                </g>
-              ) : (
-                <g
-                  fill="none"
-                  stroke={color.green}
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="85" y="81" width="110" height="94" rx="12" />
-                  <path d="M87 109h106m-79-40v23m52-23v23m-43 53 11 11 25-26" />
-                </g>
-              )}
-              <rect
-                x="56"
-                y="216"
-                width="168"
-                height="14"
-                rx="7"
-                fill={color.gold}
-                opacity=".66"
-              />
-              <rect
-                x="56"
-                y="216"
-                width={atDeparture ? 168 : 62}
-                height="14"
-                rx="7"
-                fill={color.green}
-              />
-            </svg>
-            <div
-              style={{
-                fontFamily: sans,
-                fontSize: 41,
-                fontWeight: 650,
-                color: color.ink,
-              }}
-            >
-              {atDeparture ? 'Pago al salir' : 'Anticipo'}
-            </div>
-          </div>
-        )
-      })}
-    </div>
   )
 }
 

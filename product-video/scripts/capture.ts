@@ -116,7 +116,20 @@ try {
     await target.getByText(amount, { exact: false }).first().waitFor()
   }
 
+  const verifyDollarNotation = async () => {
+    const notation = await total
+      .locator('p:has(> span)')
+      .evaluate((element) => ({
+        prefix: getComputedStyle(element, '::before').content,
+        unitVisibility: getComputedStyle(element.querySelector('span')!)
+          .display,
+      }))
+    assert.equal(notation.prefix, '"$"')
+    assert.equal(notation.unitVisibility, 'none')
+  }
+
   await displayed(total, before.pendingAmountMinor)
+  await verifyDollarNotation()
   const openingTotal = await spot(total)
   const guest = page.getByRole('button', { name: /Rodrigo Salazar/ }).first()
   await at(4.3)
@@ -188,6 +201,7 @@ try {
   const after = await profile()
   assert.equal(before.pendingAmountMinor - after.pendingAmountMinor, amount)
   await displayed(total, after.pendingAmountMinor)
+  await verifyDollarNotation()
   const closingTotal = await spot(total)
 
   const verification = {
