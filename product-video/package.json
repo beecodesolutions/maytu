@@ -1,0 +1,25 @@
+{
+  "name": "maytu-product-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node scripts/capture.ts",
+    "render": "node scripts/render.ts",
+    "tour": "bash scripts/tour.sh",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "playwright": "1.65.2",
+    "typescript": "6.0.2"
+  }
+}
