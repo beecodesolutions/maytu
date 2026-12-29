@@ -511,14 +511,20 @@ test('concurrent duplicate recording and voiding produce one mutation each', asy
   )
 })
 
-test('linked stays reject reservation payments without mutating the legacy flow', async () => {
+test('linked stays reject reservation payments without mutating the legacy flow', async (t) => {
   const reservation = await createReservation()
+  const stayId = randomUUID()
+  t.after(async () => {
+    await dataSource.query('DELETE FROM camping_private.stays WHERE id = $1', [
+      stayId,
+    ])
+  })
   await dataSource.query(
     `INSERT INTO camping_private.stays
       (id, camping_id, created_by_id, reservation_id, responsible_name, arrival_date,
        adults, children, infants, currency, age_ranges, rates)
      VALUES ($1, $2, $3, $4, 'Linked stay', CURRENT_DATE, 1, 0, 0, 'NIO', $5, $6)`,
-    [randomUUID(), ids.camping, ids.user, reservation.id, ageRanges, rates],
+    [stayId, ids.camping, ids.user, reservation.id, ageRanges, rates],
   )
   assert.equal(
     (await paymentFor(reservation, payment(randomUUID()))).response.status,
