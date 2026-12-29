@@ -48,9 +48,11 @@ pnpm db:migrate
 pnpm db:seed
 pnpm user -- create --username=tour-demo --name=Lucía
 pnpm db:seed:demo
-# Keep the seed scenarios and remove document-like strings from the disposable dataset.
+# Keep the two arrivals used in this tour and clear their demo document fields.
 docker exec -i "$container" psql -v ON_ERROR_STOP=1 -U maytu_tour -d maytu_tour <<'SQL'
 UPDATE camping_private.campings SET name = 'Refugio Los Alisos';
+DELETE FROM camping_private.stays
+WHERE closed_at IS NOT NULL OR responsible_name NOT IN ('Laura Méndez', 'Rodrigo Salazar');
 UPDATE camping_private.stays SET document = '';
 SQL
 

@@ -14,7 +14,7 @@ npx playwright install chromium
 npm run tour
 ```
 
-El comando inicia PostgreSQL en un contenedor desechable con almacenamiento temporal. Usa únicamente el loopback y reserva los puertos 55173 y 53010 para la interfaz y la API. Reutiliza `pnpm db:seed:demo`, asigna al alojamiento un nombre ficticio y limpia los números de documento de la semilla. Al terminar la captura, detiene ambos servidores y elimina el contenedor. Cada toma empieza con una base nueva. El video y las capturas quedan en directorios ignorados por Git.
+El comando inicia PostgreSQL en un contenedor desechable con almacenamiento temporal. Usa únicamente el loopback y reserva los puertos 55173 y 53010 para la interfaz y la API. Reutiliza `pnpm db:seed:demo`, conserva dos estadías para que el cambio del saldo se lea con claridad, asigna al alojamiento un nombre ficticio y limpia los números de documento. Al terminar la captura, detiene ambos servidores y elimina el contenedor. Cada toma empieza con una base nueva. El video y las capturas quedan en directorios ignorados por Git.
 
 - `out/maytu-cobros-pendientes.mp4` contiene el máster H.264, 1080 × 1920, 30 fps, yuv420p y faststart.
 - `.work/screen.webm` y `.work/take.json` contienen la toma continua de Chromium y las posiciones y tiempos de los elementos destacados.
@@ -25,6 +25,8 @@ Para repetir solo la toma, ejecuta `npm run tour -- --capture-only`. Para volver
 ## Para otros tours
 
 Usa el mismo entorno local y modifica `scripts/capture.ts` para recorrer la función del siguiente video. La captura guarda los tiempos y las posiciones de los elementos destacados. En `src/index.tsx` y `src/screen.tsx`, ajusta el guion, el orden de las escenas y qué controles quieres destacar. Puedes reutilizar las tarjetas de marca, los acercamientos, el resaltado y la exportación.
+
+El cuaderno usa la tipografía manuscrita Caveat. Su licencia está en [Caveat-OFL.txt](assets/Caveat-OFL.txt).
 
 ## Música
 

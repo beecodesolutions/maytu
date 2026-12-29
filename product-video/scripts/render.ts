@@ -26,6 +26,10 @@ try {
   ]) {
     await copyFile(join('../ui/public/fonts', font), join(publicDir, font))
   }
+  await copyFile(
+    'assets/caveat-regular.woff2',
+    join(publicDir, 'caveat-regular.woff2'),
+  )
   ffmpeg([
     '-i',
     '.work/screen.webm',

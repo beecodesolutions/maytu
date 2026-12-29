@@ -14,6 +14,7 @@ import {
   openingSeconds,
   type Take,
 } from './capture-data'
+import { Notebook } from './notebook'
 import { ScreenRecording } from './screen'
 import {
   color,
@@ -21,7 +22,6 @@ import {
   Fade,
   IntroWordmark,
   LocalFonts,
-  Notebook,
   Outro,
 } from './visuals'
 
@@ -58,6 +58,7 @@ function Tour({ take, music }: TourProps) {
         durationInFrames={openingSeconds * fps}
         name="Cuaderno de cobros"
       >
+        <IntroWordmark />
         <div style={{ position: 'absolute', left: 65, top: 589 }}>
           <Notebook correctionsFrom={4 * fps} />
         </div>
@@ -71,7 +72,6 @@ function Tour({ take, music }: TourProps) {
         name="Anotaciones de cobro"
       >
         <Fade duration={openingSeconds - 4}>
-          <IntroWordmark />
           <Editorial hero>
             Algunos huéspedes dejan un anticipo.
             <br />
