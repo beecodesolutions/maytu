@@ -1,6 +1,6 @@
 import { operationalFont, typography } from './theme/typography'
 import { describe, expect, it } from 'vitest'
-import { getContrastRatio } from '@mui/material/styles'
+import { decomposeColor, getContrastRatio } from '@mui/material/styles'
 import {
   availabilityTone,
   checkoutActionStyles,
@@ -52,6 +52,30 @@ describe.each([lightTheme, darkTheme])('Maytu $palette.mode theme', (theme) => {
     expect(
       getContrastRatio(palette.selection.onNavigation, palette.navigation.main),
     ).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('keeps day numbers and the selection outline readable over availability tints', () => {
+    const { palette } = theme
+    const paper = decomposeColor(palette.background.paper).values
+    for (const tone of ['free', 'partial', 'none'] as const) {
+      const { color, backgroundColor, hoverBackgroundColor } = availabilityTone(
+        tone,
+        theme,
+      )
+      for (const tint of [backgroundColor, hoverBackgroundColor]) {
+        const {
+          values: [red, green, blue, opacity = 1],
+        } = decomposeColor(tint)
+        const blended = [red, green, blue].map((channel, index) =>
+          Math.round(channel * opacity + paper[index] * (1 - opacity)),
+        )
+        const surface = `rgb(${blended.join(', ')})`
+        expect(getContrastRatio(color, surface)).toBeGreaterThanOrEqual(4.5)
+        expect(
+          getContrastRatio(palette.selection.main, surface),
+        ).toBeGreaterThanOrEqual(3)
+      }
+    }
   })
 
   it('limits serif typography to editorial headings', () => {
