@@ -28,12 +28,21 @@ export const formGridStyles = {
 }
 
 function availabilityMarker(tone: Exclude<AvailabilityTone, 'unlimited'>) {
-  const shapes = {
-    free: { width: 10, height: 10, border: '2px solid currentColor', borderRadius: '50%' },
-    partial: { width: 12, height: 10, backgroundColor: 'currentColor', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' },
-    none: { width: 12, height: 4, borderRadius: 1, backgroundColor: 'currentColor' },
+  const backgroundImage = {
+    free: 'none',
+    partial: 'linear-gradient(to right, currentColor 50%, transparent 50%)',
+    none: 'linear-gradient(currentColor, currentColor)',
   }
-  return { content: '""', display: 'inline-block', boxSizing: 'border-box' as const, ...shapes[tone] }
+  return {
+    content: '""',
+    display: 'inline-block',
+    boxSizing: 'border-box' as const,
+    width: 10,
+    height: 10,
+    border: '1px solid currentColor',
+    borderRadius: '50%',
+    backgroundImage: backgroundImage[tone],
+  }
 }
 
 export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
@@ -41,7 +50,8 @@ export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
   const dark = palette.mode === 'dark'
   if (tone === 'unlimited')
     return {
-      backgroundColor: palette.action.hover,
+      backgroundColor: palette.background.paper,
+      hoverBackgroundColor: palette.action.hover,
       color: palette.text.secondary,
     }
 
@@ -52,6 +62,7 @@ export function availabilityTone(tone: AvailabilityTone, theme: Theme) {
   }[tone]
   return {
     backgroundColor: alpha(status.main, dark ? 0.16 : 0.1),
+    hoverBackgroundColor: alpha(status.main, dark ? 0.2 : 0.14),
     color: status.main,
   }
 }
@@ -234,30 +245,33 @@ export const uiStyles = {
   availabilityToday: { gridArea: 'today' } satisfies SxProps<Theme>,
   availabilityDateCalendar: (theme: Theme) => ({
     ...dateRangeCalendar(theme),
-    '& .calendar-hide-markers .rdp-day_button::before, & .calendar-hide-markers .rdp-day_button::after':
-      { visibility: 'hidden' },
+    '& .calendar-hide-markers .rdp-day_button::before': { visibility: 'hidden' },
     '& .rdp-day_button': { paddingBottom: theme.spacing(0.75) },
+    '& .rdp-day .rdp-day_button:focus-visible': { outlineOffset: -6 },
     ...Object.fromEntries(
-      (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => [
-        `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
-        {
-          backgroundColor: theme.palette.background.paper,
-          color: theme.palette.text.primary,
-          ...(tone !== 'unlimited' && {
-            '&::before': {
-              ...availabilityMarker(tone),
-              color: availabilityTone(tone, theme).color,
-              position: 'absolute' as const,
-              bottom: 'var(--availability-marker-inset, 6px)',
-              left: '50%',
-              transform: 'translateX(-50%)',
+      (['free', 'partial', 'none', 'unlimited'] as const).map((tone) => {
+        const { backgroundColor, hoverBackgroundColor, color } =
+          availabilityTone(tone, theme)
+        return [
+          `& .calendar-${tone}:not(.rdp-range_middle):not(.rdp-range_start):not(.rdp-range_end) .rdp-day_button`,
+          {
+            backgroundColor,
+            color,
+            ...(tone !== 'unlimited' && {
+              '&::before': {
+                ...availabilityMarker(tone),
+                position: 'absolute' as const,
+                bottom: 'var(--availability-marker-inset, 6px)',
+                left: '50%',
+                transform: 'translateX(-50%)',
+              },
+            }),
+            '&:hover:not(:disabled)': {
+              backgroundColor: hoverBackgroundColor,
             },
-          }),
-          '&:hover:not(:disabled)': {
-            backgroundColor: theme.palette.action.hover,
           },
-        },
-      ]),
+        ]
+      }),
     ),
     '& .rdp-day:not(.rdp-range_start):not(.rdp-range_end):not(.rdp-range_middle)':
       { padding: theme.spacing(0.25) },
