@@ -3,17 +3,25 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p product-video/.work
 work="$PWD/product-video/.work"
+tour="${MAYTU_TOUR:-cobros}"
+if [[ "$tour" == fin-de-semana-fotos ]]; then tour=fin-de-semana; fi
+case "$tour" in
+  cobros|cobros-rodrigo|reservas|fin-de-semana) ;;
+  *) printf 'Tour desconocido: %s\n' "$tour" >&2; exit 1 ;;
+esac
 ui_port=55173
 api_port=53010
 container=''
 ui_pid=''
 api_pid=''
+clock_file=''
 
 stop_demo() {
   for pid in "$ui_pid" "$api_pid"; do
     if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi
   done
   if [[ -n "$container" ]]; then docker stop "$container" >/dev/null; fi
+  if [[ -n "$clock_file" ]]; then rm -f "$clock_file"; fi
 }
 trap stop_demo EXIT
 trap 'exit 130' INT
@@ -47,16 +55,39 @@ export VITE_ENABLE_MOCKS=false VITE_API_URL="$TOUR_API/api"
 pnpm db:migrate
 pnpm db:seed
 pnpm user -- create --username=tour-demo --name=Lucía
-pnpm db:seed:demo
-# Keep the two arrivals used in this tour and clear their demo document fields.
+if [[ "$tour" == reservas || "$tour" == fin-de-semana ]]; then
+  docker exec "$container" psql -v ON_ERROR_STOP=1 -U maytu_tour -d maytu_tour \
+    -c "UPDATE camping_private.campings SET name = 'Refugio Los Alisos';"
+else
+  pnpm db:seed:demo
+  # Keep the two arrivals used in this tour and clear their demo document fields.
 docker exec -i "$container" psql -v ON_ERROR_STOP=1 -U maytu_tour -d maytu_tour <<'SQL'
 UPDATE camping_private.campings SET name = 'Refugio Los Alisos';
 DELETE FROM camping_private.stays
 WHERE closed_at IS NOT NULL OR responsible_name NOT IN ('Laura Méndez', 'Rodrigo Salazar');
 UPDATE camping_private.stays SET document = '';
 SQL
+  if [[ "$tour" == cobros-rodrigo ]]; then
+    docker exec -i "$container" psql -v ON_ERROR_STOP=1 -U maytu_tour -d maytu_tour <<'SQL'
+INSERT INTO camping_private.payments
+  (camping_id, stay_id, amount_minor, method, paid_on, recorded_by_id, idempotency_key)
+SELECT s.camping_id, s.id, 10000, 'cash', s.arrival_date, u.id, gen_random_uuid()
+FROM camping_private.stays s
+CROSS JOIN camping_private.users u
+WHERE s.responsible_name = 'Rodrigo Salazar' AND u.username = 'tour-demo';
+SQL
+  fi
+fi
 
-node api/dist/main.js >"$work/api.log" 2>&1 &
+if [[ "$tour" == fin-de-semana ]]; then
+  clock_file=$(mktemp "$work/clock-XXXXXX")
+  export TOUR_CLOCK_FILE="$clock_file"
+  # Match the dates in the notebook and both calendars.
+  echo "2027-01-01T16:00:00.000Z" >"$clock_file"
+  node --require ./product-video/scripts/demo-clock.cjs api/dist/main.js >"$work/api.log" 2>&1 &
+else
+  node api/dist/main.js >"$work/api.log" 2>&1 &
+fi
 api_pid=$!
 (cd ui && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$ui_port" --strictPort) >"$work/ui.log" 2>&1 &
 ui_pid=$!
@@ -72,7 +103,13 @@ wait_for "$TOUR_UI" "$ui_pid" || { cat "$work/ui.log"; exit 1; }
 wait_for "$TOUR_API/api/openapi.json" "$api_pid" || { cat "$work/api.log"; exit 1; }
 
 cd product-video
-npm run capture
+if [[ "$tour" == reservas ]]; then
+  node scripts/capture-reservations.ts
+elif [[ "$tour" == fin-de-semana ]]; then
+  node scripts/capture-weekend.ts
+else
+  npm run capture
+fi
 stop_demo
 container=''
 ui_pid=''

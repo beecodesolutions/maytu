@@ -16,7 +16,8 @@ for (const endpoint of [ui, api]) {
   assert(endpoint.protocol === 'http:' && endpoint.hostname === '127.0.0.1')
 }
 
-const work = '.work'
+const rodrigoStory = process.env.MAYTU_TOUR === 'cobros-rodrigo'
+const work = rodrigoStory ? '.work/rodrigo' : '.work'
 await mkdir(work, { recursive: true })
 const browser = await chromium.launch({
   executablePath: process.env.TOUR_CHROMIUM,
@@ -46,6 +47,11 @@ try {
   )
   assert(login.ok(), `Falló la sesión local: ${login.status()}`)
 
+  if (rodrigoStory) {
+    await context.addInitScript(() =>
+      localStorage.setItem('maytu.appearance', 'light'),
+    )
+  }
   const page = await context.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(ui.href)
@@ -143,7 +149,7 @@ try {
   )
   await tap(guest)
   const selected = (await (await fetchedStay).json()) as {
-    account: { balanceMinor: number }
+    account: { totalMinor: number; paidMinor: number; balanceMinor: number }
   }
   const dialog = page.getByRole('dialog')
   const balance = dialog.getByText('Pendiente', { exact: true }).locator('..')
@@ -151,8 +157,16 @@ try {
   const stayBalance = await spot(balance)
   await displayed(balance, selected.account.balanceMinor)
 
-  const amount = 10_000
-  assert(selected.account.balanceMinor > amount)
+  const amount = rodrigoStory ? selected.account.balanceMinor : 10_000
+  if (rodrigoStory) {
+    assert.equal(selected.account.paidMinor, 10_000)
+    assert.equal(
+      selected.account.totalMinor - selected.account.paidMinor,
+      amount,
+    )
+    await dialog.getByText('$10.000', { exact: true }).first().waitFor()
+  }
+  assert(amount > 0 && selected.account.balanceMinor >= amount)
   const field = dialog.getByRole('textbox', { name: 'Monto' })
   await at(10.7)
   await reveal(field)
@@ -186,10 +200,25 @@ try {
     dialog
       .getByRole('heading', { name: 'Pagos', exact: true })
       .locator('..')
-      .getByText('$10.000', { exact: true }),
+      .getByText(`$${new Intl.NumberFormat('es-CL').format(amount)}`, {
+        exact: true,
+      }),
   )
 
-  await at(17.6)
+  let rodrigo: Take['rodrigo']
+  if (rodrigoStory) {
+    assert.equal(updated.account.balanceMinor, 0)
+    await at(17.05)
+    await reveal(balance)
+    await balance.getByText('$0', { exact: true }).waitFor()
+    rodrigo = {
+      updatedBalance: await spot(balance),
+      submitPayment: taps.at(-1)!,
+      advanceMinor: selected.account.paidMinor,
+      amountMinor: amount,
+    }
+  }
+  await at(rodrigoStory ? 21 : 17.6)
   const close = dialog.getByRole('button', { name: 'Cerrar', exact: true })
   await tap(close)
   await dialog.waitFor({ state: 'hidden' })
@@ -207,6 +236,8 @@ try {
   const verification = {
     currency: before.currency,
     amountMinor: amount,
+    stayTotal: selected.account.totalMinor,
+    stayPaidBefore: selected.account.paidMinor,
     stayBefore: selected.account.balanceMinor,
     stayAfter: updated.account.balanceMinor,
     pendingBefore: before.pendingAmountMinor,
@@ -221,6 +252,7 @@ try {
     recordedPayment,
     closingTotal,
     taps,
+    ...(rodrigo && { rodrigo }),
   }
   await at(demoSeconds + 0.8)
   await page.screencast.stop()

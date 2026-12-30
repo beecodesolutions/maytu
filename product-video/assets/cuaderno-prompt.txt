@@ -1,0 +1,30 @@
+Photorealistic vertical 9:16 documentary photograph, looking nearly straight down at the rustic, worn wooden counter of a Latin American forest campground reception. Natural warm morning light, dappled soft leaf shadows, rich dark honey wood and muted forest greens. Upper 32 percent of frame is quiet dark shaded wood with a hint of blurry greenery at the top edge, empty for a title to be overlaid later. No title in this image. The central subject is a very real, slightly battered dark green cloth-bound guest notebook, open flat at the middle, covering nearly the entire width of the frame, center of the spread at 58 percent image height. Two ivory lined pages with softly curled corners and a shadow in the binding. Blue ballpoint pen lying diagonally on the wood just below the notebook. Edge of a green enamel coffee cup barely visible lower left. True camera realism, paper texture, soft shadows, subtle film grain, no illustration or render. The open notebook is tack sharp and easy to read with slightly messy LARGE authentic handwritten Spanish in one dark blue ballpoint ink, on the ruled lines, natural loose cursive, with worn impressions. No printed font. Left page has ONLY the following lines:
+Viernes
+Manuel
+Casa rodante gris
+¿Hasta el domingo?
+
+Marta · carpa
+Pagó $18.000
+
+Lucía · carpa
+Paga al salir
+
+Right page has ONLY the following lines:
+Domingo
+Luis · casa rodante
+Paga al salir
+
+Carolina · cabaña
+Anticipo $12.000
+
+Andrés · carpa
+¿Pagó?
+
+Underline each day of week by hand. Cross out both lines of Marta and her payment with rough blue pen strokes. A loose circle around the final question on the right page. Respect page boundaries and ruled lines. Each name appears exactly ONCE. No other text anywhere. No hands, no people, no digital graphics, no borders.
+
+Edición de fechas con ImageGen
+Edit only the two underlined handwritten notebook headings in this photograph. On the left page change "Viernes" to exactly "Viernes 1". On the right page replace "Domingo" with exactly "Sábado 2" (accent on á). Use the exact original dark blue ink cursive handwriting, matching size, alignment and underline. No month or year. Preserve every other pixel as closely as possible: all other handwriting including "¿Hasta el domingo?", names, currency amounts, crossed out Marta entry, circled question, paper, lighting, wood, cup, pen, full framing and original aspect ratio. No other changes.
+
+ImageGen · cuaderno-disponibilidad.png a partir de cuaderno.png
+Quitar únicamente las dos líneas de Lucía debajo de Marta. Conservar el papel rayado vacío para la anotación de Alejandra en cuaderno-salida.png.
