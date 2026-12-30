@@ -99,7 +99,11 @@ export function IntroWordmark() {
   )
 }
 
-export function Outro() {
+export function Outro({
+  message = ['Menos cuentas.', 'Más tiempo para tus huéspedes.'],
+}: {
+  message?: readonly [string, string]
+} = {}) {
   const opacity = interpolate(useCurrentFrame(), [0, 8], [0, 1], {
     extrapolateRight: 'clamp',
   })
@@ -117,9 +121,9 @@ export function Outro() {
           font: `600 65px/1.11 "${serif}"`,
         }}
       >
-        Menos cuentas.
+        {message[0]}
         <br />
-        Más tiempo para tus huéspedes.
+        {message[1]}
       </div>
     </AbsoluteFill>
   )

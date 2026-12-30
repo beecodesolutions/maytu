@@ -1,0 +1,52 @@
+{
+  "camping": {
+    "url": "https://unsplash.com/photos/a-campsite-with-many-tents-set-up-in-a-forest-MLa98cLLHDI",
+    "pic": "https://images.unsplash.com/photo-1769718147924-9f6dda4dff0f",
+    "author": "Kenji Katahira"
+  },
+  "parcela": {
+    "url": "https://unsplash.com/photos/a-van-is-parked-in-front-of-a-forest-HEgyvdaZoMg",
+    "pic": "https://images.unsplash.com/photo-1703003658768-b6785ad4e1cd",
+    "author": "elizabeth lies"
+  },
+  "cabana": {
+    "url": "https://unsplash.com/photos/a-rustic-wooden-log-cabin-nestled-among-green-trees-EmEwizsKpXA",
+    "pic": "https://images.unsplash.com/photo-1784454793169-e429b235fee1",
+    "author": "Kristaps Solims"
+  },
+  "habitacion": {
+    "url": "https://unsplash.com/photos/brown-wooden-bunk-beds-kT-ZyaiwBe0",
+    "pic": "https://images.unsplash.com/photo-1520277739336-7bf67edfa768",
+    "author": "Nicate Lee"
+  },
+  "llegada": {
+    "url": "https://unsplash.com/photos/the-back-of-a-van-with-its-doors-open-onmrxS4wag4",
+    "pic": "https://images.unsplash.com/photo-1684602166083-5f8e742eebfd",
+    "author": "Leo_Visions"
+  },
+  "salida": {
+    "url": "https://unsplash.com/photos/a-camper-van-with-its-door-open-and-camping-gear-on-the-ground-3dCLb1c0D4o",
+    "pic": "https://images.unsplash.com/photo-1642721543892-b910bedd37f8",
+    "author": "angela gerber"
+  },
+  "atardecer": {
+    "url": "https://unsplash.com/photos/a-tent-set-up-in-the-woods-at-sunset-a3e7yEtQxJs",
+    "pic": "https://images.unsplash.com/photo-1631635589499-afd87d52bf64",
+    "author": "Dave Hoefler"
+  },
+  "bosque": {
+    "url": "https://unsplash.com/photos/family-walking-on-forest-path-Pw7i-YVg5uM",
+    "pic": "https://images.unsplash.com/photo-1606474226448-4aa808468efc",
+    "author": "Juliane Liebermann"
+  },
+  "fogata": {
+    "url": "https://unsplash.com/photos/campfire-sparks-against-a-night-forest-backdrop-RrtNvze6u5o",
+    "pic": "https://images.unsplash.com/photo-1750167104711-8dfdff2301f9",
+    "author": "Vladyslav Tobolenko"
+  },
+  "cafe": {
+    "url": "https://unsplash.com/photos/hands-pouring-coffee-from-a-moka-pot-into-mugs-dKhHIFuDF28",
+    "pic": "https://images.unsplash.com/photo-1774547290939-1810c3cef723",
+    "author": "Erik Fabian"
+  }
+}

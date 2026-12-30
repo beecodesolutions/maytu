@@ -1,8 +1,22 @@
 import { interpolate, useCurrentFrame } from 'remotion'
+import { formatTourMoney, rodrigoCopy } from './rodrigo-copy'
 
 const ink = '#263C58'
 
-export function Notebook({ correctionsFrom }: { correctionsFrom: number }) {
+export function Notebook({
+  correctionsFrom,
+  story = 'cobros',
+  isolated = false,
+  rodrigoAdvance,
+  ledger = rodrigoCopy.notebook,
+}: {
+  correctionsFrom: number
+  story?: 'cobros' | 'reservas' | 'rodrigo'
+  isolated?: boolean
+  rodrigoAdvance?: number
+  ledger?: typeof rodrigoCopy.notebook
+}) {
+  const notes = ledger
   const frame = useCurrentFrame() - correctionsFrom
   const reveal = (start: number) =>
     interpolate(frame, [start, start + 12], [0, 1], {
@@ -10,7 +24,12 @@ export function Notebook({ correctionsFrom }: { correctionsFrom: number }) {
       extrapolateRight: 'clamp',
     })
   return (
-    <svg viewBox="0 0 1200 900" width="950" height="712.5" aria-hidden="true">
+    <svg
+      viewBox={isolated ? '50 85 1100 810' : '0 0 1200 900'}
+      width={isolated ? 1050 : 950}
+      height={isolated ? (1050 * 810) / 1100 : 712.5}
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id="table" x2="1" y2="1">
           <stop stopColor="#F3E5CF" />
@@ -42,11 +61,15 @@ export function Notebook({ correctionsFrom }: { correctionsFrom: number }) {
           <feGaussianBlur stdDeviation="19" />
         </filter>
       </defs>
-      <rect width="1200" height="900" rx="35" fill="url(#table)" />
-      <rect width="1200" height="900" rx="35" fill="url(#grain)" />
-      <g fill="none" stroke="#A88A63" opacity=".21" strokeWidth="2">
-        <path d="M0 92Q324 133 702 90T1200 102M0 117Q322 163 698 115T1200 128M0 789Q346 836 730 800T1200 787M0 814Q374 863 730 828T1200 816" />
-      </g>
+      {!isolated && (
+        <>
+          <rect width="1200" height="900" rx="35" fill="url(#table)" />
+          <rect width="1200" height="900" rx="35" fill="url(#grain)" />
+          <g fill="none" stroke="#A88A63" opacity=".21" strokeWidth="2">
+            <path d="M0 92Q324 133 702 90T1200 102M0 117Q322 163 698 115T1200 128M0 789Q346 836 730 800T1200 787M0 814Q374 863 730 828T1200 816" />
+          </g>
+        </>
+      )}
       <g transform="rotate(-4 600 450)">
         <path
           d="M106 171Q354 103 600 158Q841 109 1090 154V769Q837 736 601 795Q346 746 105 782Z"
@@ -117,94 +140,218 @@ export function Notebook({ correctionsFrom }: { correctionsFrom: number }) {
           opacity=".64"
         />
 
-        <g fontFamily="Caveat" fill={ink}>
-          <text x="189" y="205" fontSize="48">
-            Sábado 14
-          </text>
-          <text x="662" y="205" fontSize="48">
-            Domingo 15
-          </text>
-          <g fontSize="39">
-            <text x="195" y="278">
-              Manuel · camper gris
+        {story === 'rodrigo' ? (
+          <g fontFamily="Caveat" fill={ink}>
+            <text x="189" y="205" fontSize="48">
+              {notes.arrivalDay}
             </text>
-            <text x="195" y="368">
-              Marta · carpa
+            <text x="662" y="205" fontSize="48">
+              {notes.paymentDay}
             </text>
-            <text x="195" y="458">
-              Lucía · carpa
-            </text>
-            <text x="195" y="548">
-              Sofía · carpa azul
-            </text>
-            <text x="670" y="278">
-              Nico · casa rodante
-            </text>
-            <text x="670" y="368">
-              Luis · camper
-            </text>
-            <text x="670" y="458">
-              Ana · carpa verde
-            </text>
+            <g fontSize="39">
+              <text x="195" y="278">
+                {notes.guest}
+              </text>
+              <text x="195" y="413">
+                {notes.previousStay[0]}
+              </text>
+              <text x="195" y="548">
+                {notes.currentStay[0]}
+              </text>
+              <text x="670" y="278">
+                {notes.anotherStay[0]}
+              </text>
+              <text x="670" y="368">
+                {notes.guest}
+              </text>
+            </g>
+            <g fontSize="35">
+              <text x="222" y="323">
+                {notes.accommodation}
+              </text>
+              <text x="222" y="368">
+                {notes.question}
+              </text>
+              <text x="222" y="458">
+                {notes.previousStay[1]}
+              </text>
+              <text x="222" y="593">
+                {notes.currentStay[1]}
+              </text>
+              <text x="695" y="323">
+                {notes.anotherStay[1]}
+              </text>
+              <text x="695" y="413">
+                {rodrigoAdvance === undefined
+                  ? ''
+                  : notes.advance(formatTourMoney(rodrigoAdvance))}
+              </text>
+            </g>
+            <g stroke={ink} fill="none" strokeLinecap="round">
+              <path d="M190 216q42-4 83-1m390 1q49-4 100-1" strokeWidth="2.8" />
+              <path
+                d="M192 402q130-4 345 0m-314 45q93 3 174-2"
+                strokeWidth="3.4"
+              />
+            </g>
           </g>
-          <g opacity={reveal(10)} fontSize="35">
-            <text x="222" y="323">
-              $10.000 de anticipo
+        ) : story === 'reservas' ? (
+          <g fontFamily="Caveat" fill={ink}>
+            <text x="189" y="205" fontSize="48">
+              Viernes
             </text>
-            <text x="222" y="413">
-              pagó $18.000
+            <text x="662" y="205" fontSize="48">
+              Sábado
             </text>
-            <text x="222" y="503">
-              paga al salir
-            </text>
-            <text x="222" y="593">
-              $15.000
-            </text>
-            <text x="696" y="323">
-              paga al salir
-            </text>
-            <text x="696" y="413">
-              pagó $22.000
-            </text>
-            <text x="696" y="503">
-              dejó $8.000
-            </text>
+            <g fontSize="39">
+              <text x="195" y="278">
+                Manuel · camper gris
+              </text>
+              <text x="195" y="368">
+                Lucía · carpa
+              </text>
+              <text x="195" y="458">
+                Ana · cabaña
+              </text>
+              <text x="670" y="278">
+                Nico · casa rodante
+              </text>
+              <text x="670" y="368">
+                Sofía · carpa azul
+              </text>
+              <text x="670" y="458">
+                Luis · habitación
+              </text>
+            </g>
+            <g fontSize="35">
+              <text x="220" y="503">
+                sale sábado
+              </text>
+              <text x="220" y="548" opacity={reveal(24)}>
+                ¿o sale el domingo?
+              </text>
+              <text x="695" y="503">
+                2 camas
+              </text>
+              <text x="696" y="593" opacity={reveal(44)}>
+                ¿qué queda libre?
+              </text>
+            </g>
+            <g fill="none" stroke={ink} strokeLinecap="round">
+              <path
+                d="M190 216q65-5 129-1m344 1q65-6 133-1"
+                strokeWidth="2.8"
+              />
+              <path
+                d="M217 493q84-5 170-3m-167 9 169-7"
+                strokeWidth="3.1"
+                opacity={reveal(20)}
+              />
+              <path
+                d="M694 600q101-7 238-2"
+                strokeWidth="2.8"
+                opacity={reveal(44)}
+              />
+            </g>
           </g>
-          <text x="372" y="593" fontSize="35" opacity={reveal(38)}>
-            $10.000?
-          </text>
-          <g opacity={reveal(60)}>
-            <text x="698" y="593" fontSize="37">
-              ¿Los $10.000 eran
-            </text>
-            <text x="723" y="638" fontSize="37">
-              de Manuel o Sofía?
-            </text>
-            <text x="793" y="683" fontSize="33">
-              revisar al salir
-            </text>
-          </g>
-        </g>
-        <g
-          fill="none"
-          stroke={ink}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M190 216q71-5 185-1m288 1q101-6 206-1" strokeWidth="2.8" />
-          <g opacity={reveal(38)}>
-            <path
-              d="M189 356q111 3 202 1m-175 46q82-4 181 0m266-48q101 1 205 2m-177 45q85 2 183 0"
-              strokeWidth="3.6"
-            />
-            <path d="M217 584q55-8 110-3m-109 8 107-7" strokeWidth="3.1" />
-            <path d="m892 492 9 7 14-16" strokeWidth="2.4" />
-          </g>
-          <g opacity={reveal(60)}>
-            <path d="M716 646q112-4 264-5" strokeWidth="2.3" />
-            <path d="M756 672q4 11 20 15m-12-1 12 1-7-9" strokeWidth="2.4" />
-          </g>
-        </g>
+        ) : (
+          <>
+            <g fontFamily="Caveat" fill={ink}>
+              <text x="189" y="205" fontSize="48">
+                Sábado 14
+              </text>
+              <text x="662" y="205" fontSize="48">
+                Domingo 15
+              </text>
+              <g fontSize="39">
+                <text x="195" y="278">
+                  Manuel · camper gris
+                </text>
+                <text x="195" y="368">
+                  Marta · carpa
+                </text>
+                <text x="195" y="458">
+                  Lucía · carpa
+                </text>
+                <text x="195" y="548">
+                  Sofía · carpa azul
+                </text>
+                <text x="670" y="278">
+                  Nico · casa rodante
+                </text>
+                <text x="670" y="368">
+                  Luis · camper
+                </text>
+                <text x="670" y="458">
+                  Ana · carpa verde
+                </text>
+              </g>
+              <g opacity={reveal(10)} fontSize="35">
+                <text x="222" y="323">
+                  $10.000 de anticipo
+                </text>
+                <text x="222" y="413">
+                  pagó $18.000
+                </text>
+                <text x="222" y="503">
+                  paga al salir
+                </text>
+                <text x="222" y="593">
+                  $15.000
+                </text>
+                <text x="696" y="323">
+                  paga al salir
+                </text>
+                <text x="696" y="413">
+                  pagó $22.000
+                </text>
+                <text x="696" y="503">
+                  dejó $8.000
+                </text>
+              </g>
+              <text x="372" y="593" fontSize="35" opacity={reveal(38)}>
+                $10.000?
+              </text>
+              <g opacity={reveal(60)}>
+                <text x="698" y="593" fontSize="37">
+                  ¿Los $10.000 eran
+                </text>
+                <text x="723" y="638" fontSize="37">
+                  de Manuel o Sofía?
+                </text>
+                <text x="793" y="683" fontSize="33">
+                  revisar al salir
+                </text>
+              </g>
+            </g>
+            <g
+              fill="none"
+              stroke={ink}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path
+                d="M190 216q71-5 185-1m288 1q101-6 206-1"
+                strokeWidth="2.8"
+              />
+              <g opacity={reveal(38)}>
+                <path
+                  d="M189 356q111 3 202 1m-175 46q82-4 181 0m266-48q101 1 205 2m-177 45q85 2 183 0"
+                  strokeWidth="3.6"
+                />
+                <path d="M217 584q55-8 110-3m-109 8 107-7" strokeWidth="3.1" />
+                <path d="m892 492 9 7 14-16" strokeWidth="2.4" />
+              </g>
+              <g opacity={reveal(60)}>
+                <path d="M716 646q112-4 264-5" strokeWidth="2.3" />
+                <path
+                  d="M756 672q4 11 20 15m-12-1 12 1-7-9"
+                  strokeWidth="2.4"
+                />
+              </g>
+            </g>
+          </>
+        )}
       </g>
       <g transform="translate(844 817) rotate(-18)">
         <path

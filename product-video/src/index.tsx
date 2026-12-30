@@ -1,3 +1,4 @@
+import { RodrigoTour, rodrigoFrames } from './rodrigo-tour'
 import {
   AbsoluteFill,
   Audio,
@@ -14,7 +15,19 @@ import {
   openingSeconds,
   type Take,
 } from './capture-data'
+import { PaymentsTrial, paymentsTrialFrames } from './payments-trial'
+import { ReservationsTour } from './reservations-tour'
+import {
+  reservationOpening,
+  reservationDemo,
+  reservationClosing,
+  type ReservationTake,
+} from './reservations-data'
 import { Notebook } from './notebook'
+import { weekendDuration, type WeekendTake } from './weekend-data'
+import { WeekendTour } from './weekend-tour'
+import { WeekendPhotos, photoDuration } from './weekend-photos'
+import { dynamicDuration, WeekendDynamic } from './weekend-dynamic'
 import { ScreenRecording } from './screen'
 import {
   color,
@@ -28,7 +41,7 @@ import {
 type TourProps = { take?: Take; music?: boolean }
 const duration = openingSeconds + demoSeconds + closingSeconds
 
-function BackgroundAudio() {
+function BackgroundAudio({ seconds = duration }: { seconds?: number }) {
   return (
     <Audio
       src={staticFile('music.wav')}
@@ -36,7 +49,7 @@ function BackgroundAudio() {
       volume={(frame) =>
         interpolate(
           frame,
-          [0, 1.4 * fps, (duration - 2) * fps, duration * fps],
+          [0, 1.4 * fps, (seconds - 2) * fps, seconds * fps],
           [0, 0.45, 0.45, 0],
           {
             extrapolateLeft: 'clamp',
@@ -98,14 +111,137 @@ function Tour({ take, music }: TourProps) {
   )
 }
 
+const reservationDuration =
+  reservationOpening + reservationDemo + reservationClosing
+type ReservationProps = { take?: ReservationTake; music?: boolean }
+
+function Reservations({ take, music }: ReservationProps) {
+  return (
+    <ReservationsTour
+      take={take}
+      audio={
+        music ? <BackgroundAudio seconds={reservationDuration} /> : undefined
+      }
+    />
+  )
+}
+
+function Trial({ take, music }: TourProps) {
+  return (
+    <PaymentsTrial
+      take={take}
+      audio={
+        music ? (
+          <BackgroundAudio seconds={paymentsTrialFrames / fps} />
+        ) : undefined
+      }
+    />
+  )
+}
+
+function Rodrigo({ take, music }: TourProps) {
+  return (
+    <RodrigoTour
+      take={take}
+      audio={
+        music ? <BackgroundAudio seconds={rodrigoFrames / fps} /> : undefined
+      }
+    />
+  )
+}
+
+type WeekendProps = { take?: WeekendTake; music?: boolean }
+
+function Weekend({ take, music }: WeekendProps) {
+  return (
+    <WeekendTour
+      take={take}
+      audio={music ? <BackgroundAudio seconds={weekendDuration} /> : undefined}
+    />
+  )
+}
+
+function PhotoWeekend({ take, music }: WeekendProps) {
+  return (
+    <WeekendPhotos
+      take={take}
+      audio={music ? <BackgroundAudio seconds={photoDuration} /> : undefined}
+    />
+  )
+}
+function DynamicWeekend({ take, music }: WeekendProps) {
+  return (
+    <WeekendDynamic
+      take={take}
+      audio={music ? <BackgroundAudio seconds={dynamicDuration} /> : undefined}
+    />
+  )
+}
+
 registerRoot(() => (
-  <Composition
-    id="CobrosPendientes"
-    component={Tour}
-    defaultProps={{} as TourProps}
-    width={1080}
-    height={1920}
-    fps={fps}
-    durationInFrames={duration * fps}
-  />
+  <>
+    <Composition
+      id="CobrosPendientes"
+      component={Tour}
+      defaultProps={{} as TourProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={duration * fps}
+    />
+    <Composition
+      id="CobrosRevision"
+      component={Trial}
+      defaultProps={{} as TourProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={paymentsTrialFrames}
+    />
+    <Composition
+      id="CobrosRodrigo"
+      component={Rodrigo}
+      defaultProps={{} as TourProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={rodrigoFrames}
+    />
+    <Composition
+      id="Reservas"
+      component={Reservations}
+      defaultProps={{} as ReservationProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={reservationDuration * fps}
+    />
+    <Composition
+      id="FinDeSemana"
+      component={Weekend}
+      defaultProps={{} as WeekendProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={weekendDuration * fps}
+    />
+    <Composition
+      id="FinDeSemanaDinamico"
+      component={DynamicWeekend}
+      defaultProps={{} as WeekendProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={dynamicDuration * fps}
+    />
+    <Composition
+      id="FinDeSemanaFotos"
+      component={PhotoWeekend}
+      defaultProps={{} as WeekendProps}
+      width={1080}
+      height={1920}
+      fps={fps}
+      durationInFrames={photoDuration * fps}
+    />
+  </>
 ))

@@ -80,6 +80,27 @@ export function ScreenRecording({ take }: { take: Take }) {
     [take.recordedPayment, 17.55],
     [take.closingTotal, take.duration],
   ] as const
+  const title =
+    time < 5.45
+      ? 'Con Maytu, consulta tus cobros pendientes en cualquier momento.'
+      : time < 10.55
+        ? 'Consulta el saldo de cada estadía.'
+        : time < 18.3
+          ? 'Registra los pagos que recibes.'
+          : 'Tus cuentas, siempre al día.'
+  return <RecordedScreen title={title} zooms={zooms} taps={take.taps} />
+}
+
+export function RecordedScreen({
+  title,
+  zooms,
+  taps,
+}: {
+  title: string
+  zooms: readonly (readonly [Cue, number])[]
+  taps: Cue[]
+}) {
+  const time = useCurrentFrame() / fps
   const focused = zooms.find(([cue, until]) => time >= cue.time && time < until)
   const weight = focused ? focus(time, focused[0], focused[1]) : 0
   const rect = focused?.[0].rect
@@ -94,14 +115,6 @@ export function ScreenRecording({ take }: { take: Take }) {
     ),
   )
   const y = -camera
-  const title =
-    time < 5.45
-      ? 'Con Maytu, consulta tus cobros pendientes en cualquier momento.'
-      : time < 10.55
-        ? 'Consulta el saldo de cada estadía.'
-        : time < 18.3
-          ? 'Registra los pagos que recibes.'
-          : 'Tus cuentas, siempre al día.'
   return (
     <AbsoluteFill>
       <Editorial>{title}</Editorial>
@@ -133,7 +146,7 @@ export function ScreenRecording({ take }: { take: Take }) {
             style={{ width: '100%', height: '100%' }}
           />
           {rect && <GoldenHighlight rect={rect} intensity={weight} />}
-          {take.taps.map((cue, index) => {
+          {taps.map((cue, index) => {
             const age = time - cue.time
             if (age < -0.1 || age > 0.42) return null
             const size = interpolate(age, [-0.1, 0.42], [15, 34], clamp)

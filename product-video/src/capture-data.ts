@@ -11,6 +11,12 @@ export type Take = {
   recordedPayment: Cue
   closingTotal: Cue
   taps: Cue[]
+  rodrigo?: {
+    updatedBalance: Cue
+    submitPayment: Cue
+    advanceMinor: number
+    amountMinor: number
+  }
 }
 
 export const fps = 30
