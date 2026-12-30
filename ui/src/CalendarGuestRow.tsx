@@ -9,6 +9,7 @@ import { formatCalendarDateRange } from './services/dateFormatting'
 type Props = {
   event: {
     responsibleName: string
+    vehicleLabel?: string
     adults: number
     children: number
     infants: number
@@ -44,12 +45,18 @@ export default function CalendarGuestRow({
       onClick={onOpen}
     >
       <Stack {...uiProps.row} sx={uiStyles.availabilityCalendarStack}>
-        <Typography sx={uiStyles.boldText}>{event.responsibleName}</Typography>
+        <Typography sx={uiStyles.boldText}>
+          {event.vehicleLabel ?? event.responsibleName}
+        </Typography>
         <Chip size="small" label={statusLabel} />
       </Stack>
       <AccommodationIdentity
         identity={identity}
-        people={event.adults + event.children + event.infants}
+        people={
+          event.vehicleLabel
+            ? undefined
+            : event.adults + event.children + event.infants
+        }
       />
       <Typography variant="caption" color="text.secondary">
         {formatCalendarDateRange(

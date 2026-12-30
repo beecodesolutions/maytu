@@ -1,3 +1,4 @@
+import { reservationKindSchema } from './reservations'
 import { z } from 'zod'
 import { parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import {
@@ -104,6 +105,7 @@ export const campingProfileSchema = z.object({
   activeGroups: safeCount,
   activePeople: safeCount,
   activeVehicles: safeCount,
+  activeStoredVehicles: safeCount.optional(),
   pendingAmountMinor: moneySchema,
   pendingBalances: z
     .array(
@@ -257,6 +259,7 @@ export const closureSchema = costBreakdownSchema.extend({
   closedBy: z.string(),
 })
 export const staySchema = z.object({
+  kind: reservationKindSchema.optional(),
   id: z.string(),
   reservationId: z.uuid().nullable().default(null),
   moneyDecimals: moneyDecimalsSchema.default(null),

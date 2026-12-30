@@ -137,6 +137,13 @@ function reservationViewFromAssociation(
   const totalMinor = reservationTotal(row, stay)
   const value = {
     id: row.id,
+    ...(row.kind === 'vehicle_storage'
+      ? {
+          kind: row.kind,
+          vehicleDescription: row.vehicleDescription,
+          licensePlate: row.licensePlate,
+        }
+      : {}),
     campingId: row.campingId,
     stayId: stay?.id ?? null,
     accommodationTypeId: row.accommodationTypeId,
@@ -259,6 +266,9 @@ function auditState(
     'typeId',
     'unitId',
     'stayId',
+    'kind',
+    'vehicleDescription',
+    'licensePlate',
     'source',
     'adults',
     'children',

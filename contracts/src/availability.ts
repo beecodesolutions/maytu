@@ -200,6 +200,7 @@ const occupancyIntervalSchema = z.strictObject({
 })
 
 const guestOccupancySchema = occupancyIntervalSchema.extend({
+  vehicleLabel: z.string().optional(),
   responsibleName: z.string(),
   adults: safeCount,
   children: safeCount,

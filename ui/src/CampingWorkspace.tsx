@@ -6,10 +6,12 @@ import PricingSettings from './PricingSettings'
 import CampingProfileSettings from './CampingProfileSettings'
 import { uiProps, uiStyles } from './app/theme'
 import { stayConfirmationDuration } from './app/theme/styles'
+import { vehicleLabel } from './services/vehicleStorage'
 import AccommodationFilter from './AccommodationFilter'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import {
   accommodationFilterChanged,
+  availableAccommodationFilter,
   selectAccommodationFilter,
 } from './app/accommodationFilterSlice'
 import { scrollWorkspaceToTop } from './app/workspaceScroll'
@@ -142,20 +144,37 @@ export default function CampingWorkspace({
   const { t, i18n } = useTranslation()
   const { greeting, period } = useTimeOfDay()
   const section = useWorkspaceSection()
-  const primaryAction = section === 'reservations' ? 'reservation-create' : 'check-in'
+  const primaryAction =
+    section === 'reservations' ? 'reservation-create' : 'check-in'
   const [stayStatus, setStayStatus] = useState<'active' | 'closed'>('active')
   const dispatch = useAppDispatch()
-  const accommodation = useAppSelector(selectAccommodationFilter)
+  const requestedFilter = useAppSelector(selectAccommodationFilter)
+  const accommodationTypes = useAccommodationTypesQuery(undefined, {
+    skip: section !== 'stays',
+  })
+  const storageEnabled = Boolean(
+    accommodationTypes.data?.some(
+      (type) => type.enabled && type.kind === 'vehicle_storage',
+    ),
+  )
+  const accommodation = availableAccommodationFilter(
+    requestedFilter,
+    storageEnabled,
+  )
   const dialog = useWorkspaceDialog()
   const selection = dialog?.kind === 'stay' ? dialog : null
   const setSelection = (value: StaySelection) =>
     openWorkspaceDialog({ kind: 'stay', ...value })
   const [todayRefreshKey, setTodayRefreshKey] = useState(0)
   const checkInOpen = dialog?.kind === 'check-in'
-  const [reservedName, setReservedName] = useState<string | null>(null)
+  const [reservationNotice, setReservationNotice] = useState<{
+    name: string
+    storage: boolean
+  } | null>(null)
   const [arrival, setArrival] = useState<{
     name: string
     stayId: string
+    storage: boolean
   } | null>(null)
   const [confirmedArrivals, setConfirmedArrivals] = useState<
     ReadonlySet<string>
@@ -175,16 +194,16 @@ export default function CampingWorkspace({
 
   useEffect(() => () => clearTimeout(departureTimer.current), [])
 
-  function onCheckIn(name: string, stayId: string, reservationId?: string) {
-    setArrival({ name, stayId })
-    if (reservationId)
-      setConfirmedArrivals((ids) => new Set(ids).add(reservationId))
-    setTodayRefreshKey((value) => value + 1)
-  }
-
   function onReservationCheckIn(reservation: ReservationResponse) {
-    if (reservation.stayId)
-      onCheckIn(reservation.responsibleName, reservation.stayId, reservation.id)
+    if (!reservation.stayId) return
+    const storage = reservation.kind === 'vehicle_storage'
+    setArrival({
+      name: storage ? vehicleLabel(reservation) : reservation.responsibleName,
+      stayId: reservation.stayId,
+      storage,
+    })
+    setConfirmedArrivals((ids) => new Set(ids).add(reservation.id))
+    setTodayRefreshKey((value) => value + 1)
   }
 
   function onCheckout(stay: Stay, previous: Stay) {
@@ -269,12 +288,7 @@ export default function CampingWorkspace({
           onClose={closeWorkspaceDialog}
           onSuccess={(reservation) => {
             closeWorkspaceDialog()
-            if (reservation.stayId)
-              onCheckIn(
-                reservation.responsibleName,
-                reservation.stayId,
-                reservation.id,
-              )
+            onReservationCheckIn(reservation)
           }}
         />
       )}
@@ -289,7 +303,13 @@ export default function CampingWorkspace({
               kind: 'reservation-detail',
               id: reservation.id,
             })
-            setReservedName(reservation.responsibleName)
+            const storage = reservation.kind === 'vehicle_storage'
+            setReservationNotice({
+              name: storage
+                ? vehicleLabel(reservation)
+                : reservation.responsibleName,
+              storage,
+            })
             setTodayRefreshKey((value) => value + 1)
           }}
         />
@@ -346,14 +366,29 @@ export default function CampingWorkspace({
             {logoutState.isError && (
               <Alert severity="error">{t('auth.logoutError')}</Alert>
             )}
-            {reservedName && (
-              <Alert severity="success" onClose={() => setReservedName(null)}>
-                {t('reservationCreate.success', { name: reservedName })}
+            {reservationNotice && (
+              <Alert
+                severity="success"
+                onClose={() => setReservationNotice(null)}
+              >
+                {t(
+                  reservationNotice.storage
+                    ? 'vehicleStorage.reserved'
+                    : 'reservationCreate.success',
+                  {
+                    name: reservationNotice.name,
+                  },
+                )}
               </Alert>
             )}
             {arrival && (
               <Alert severity="success" onClose={() => setArrival(null)}>
-                {t('checkIn.success', { name: arrival.name })}
+                {t(
+                  arrival.storage
+                    ? 'vehicleStorage.delivered'
+                    : 'checkIn.success',
+                  { name: arrival.name },
+                )}
               </Alert>
             )}
             {departureNotice && (
@@ -363,13 +398,18 @@ export default function CampingWorkspace({
               >
                 <Stack {...uiProps.responsiveRowSmall}>
                   <span>
-                    {t('stay.checkoutSuccess', {
-                      amount: formatMoney(
-                        departureNotice.account.balanceMinor,
-                        departureNotice.currency,
-                        i18n.language,
-                      ),
-                    })}
+                    {t(
+                      departureNotice.kind === 'vehicle_storage'
+                        ? 'vehicleStorage.pickupSuccess'
+                        : 'stay.checkoutSuccess',
+                      {
+                        amount: formatMoney(
+                          departureNotice.account.balanceMinor,
+                          departureNotice.currency,
+                          i18n.language,
+                        ),
+                      },
+                    )}
                   </span>
                   <Button
                     size="small"
@@ -390,18 +430,33 @@ export default function CampingWorkspace({
         header={
           profile && (
             <HomeHeader
-              compactSection={section === 'stays' || section === 'reservations' ? section : undefined}
+              compactSection={
+                section === 'stays' || section === 'reservations'
+                  ? section
+                  : undefined
+              }
               name={profile.name}
               greeting={
-                section === 'home' ? t(greeting) : t(`navigation.${section}`)
+                section === 'home'
+                  ? t(greeting)
+                  : section === 'stays' && accommodation === 'vehicle_storage'
+                    ? t(
+                        stayStatus === 'active'
+                          ? 'vehicleStorage.activeTitle'
+                          : 'vehicleStorage.title',
+                      )
+                    : t(`navigation.${section}`)
               }
               userName={section === 'home' ? user.name : undefined}
               period={section === 'home' ? period : undefined}
               action={
-                section === 'settings' ? undefined : {
-                  kind: primaryAction,
-                  onClick: () => openWorkspaceDialog({ kind: primaryAction }),
-                }
+                section === 'settings'
+                  ? undefined
+                  : {
+                      kind: primaryAction,
+                      onClick: () =>
+                        openWorkspaceDialog({ kind: primaryAction }),
+                    }
               }
             />
           )
@@ -465,7 +520,11 @@ export default function CampingWorkspace({
                   setStayStatus(value)
                   scrollWorkspaceToTop()
                 }}
-                aria-label={t('navigation.stayViews')}
+                aria-label={t(
+                  accommodation === 'vehicle_storage'
+                    ? 'vehicleStorage.listStatus'
+                    : 'navigation.stayViews',
+                )}
               >
                 <Tab value="active" label={t('navigation.inProgress')} />
                 <Tab value="closed" label={t('home.closedStays')} />
@@ -475,6 +534,7 @@ export default function CampingWorkspace({
             <SectionCard>
               <AccommodationFilter
                 value={accommodation}
+                storageEnabled={storageEnabled}
                 onChange={(value) => {
                   dispatch(accommodationFilterChanged(value))
                   scrollWorkspaceToTop()
@@ -500,6 +560,7 @@ export default function CampingWorkspace({
                   (!stays.isFetching && !stays.isError)) && (
                   <EnrichedStayList
                     items={stayItems}
+                    storageOnly={accommodation === 'vehicle_storage'}
                     highlightId={
                       stayStatus === 'active' ? highlightedStayId : undefined
                     }
@@ -577,12 +638,14 @@ export default function CampingWorkspace({
 
 function EnrichedStayList({
   items,
+  storageOnly,
   highlightId,
   departingId,
   timezone,
   onSelect,
 }: {
   items: Stay[]
+  storageOnly: boolean
   highlightId?: string
   departingId?: string
   timezone: string
@@ -622,6 +685,7 @@ function EnrichedStayList({
   return (
     <StayList
       items={items}
+      storageOnly={storageOnly}
       highlightId={highlightId}
       departingId={departingId}
       timezone={timezone}
@@ -726,17 +790,21 @@ function StayDetail({
   const [paymentKey, setPaymentKey] = useState(createUuid)
   const [error, setError] = useState('')
   const stay = stayQuery.data
+  const storage = stay?.kind === 'vehicle_storage'
   const reservationId = stay?.reservationId
+  const agreedDeparture = Boolean(
+    reservationId && stay?.kind !== 'vehicle_storage',
+  )
   const departureDate = checkoutDepartureDate(stay, selectedDeparture ?? today)
   const editable = !!stay && !stay.closure
   const minDeparture = stay?.arrivalDate ?? ''
   const checkout = action === 'close'
   const invalidDeparture =
     !!departureDate && (departureDate < minDeparture || departureDate > today)
-  const missingAgreedDeparture = Boolean(reservationId && !departureDate)
+  const missingAgreedDeparture = agreedDeparture && !departureDate
   const departureHelp = missingAgreedDeparture
     ? t('stay.agreedDepartureMissing')
-    : reservationId && departureDate > today
+    : agreedDeparture && departureDate > today
       ? t('stay.agreedDepartureFuture')
       : invalidDeparture
         ? t('stay.departureDateInvalid')
@@ -851,8 +919,12 @@ function StayDetail({
     } catch (e) {
       setError(
         errorStatus(e) === '409'
-          ? t('stay.checkoutConflict')
-          : t('stay.closeError'),
+          ? t(
+              storage
+                ? 'vehicleStorage.pickupConflict'
+                : 'stay.checkoutConflict',
+            )
+          : t(storage ? 'vehicleStorage.pickupError' : 'stay.closeError'),
       )
       if (errorStatus(e) === '409') void quote.refetch()
     }
@@ -876,7 +948,11 @@ function StayDetail({
       <TextField
         type="date"
         label={t(
-          reservationId ? 'stay.agreedDepartureDate' : 'stay.departureDate',
+          stay.kind === 'vehicle_storage'
+            ? 'vehicleStorage.pickupDate'
+            : agreedDeparture
+              ? 'stay.agreedDepartureDate'
+              : 'stay.departureDate',
         )}
         value={departureDate}
         error={invalidDeparture || missingAgreedDeparture}
@@ -888,23 +964,25 @@ function StayDetail({
           setError('')
         }}
         slotProps={{
-          input: { readOnly: Boolean(reservationId) },
+          input: { readOnly: agreedDeparture },
           inputLabel: { shrink: true },
           htmlInput: { min: minDeparture, max: today },
         }}
       />
-      {reservationId && (invalidDeparture || missingAgreedDeparture) && (
-        <Button
-          onClick={() =>
-            openWorkspaceDialog({
-              kind: 'reservation-detail',
-              id: reservationId,
-            })
-          }
-        >
-          {t('reservationCreate.detailTitle')}
-        </Button>
-      )}
+      {reservationId &&
+        agreedDeparture &&
+        (invalidDeparture || missingAgreedDeparture) && (
+          <Button
+            onClick={() =>
+              openWorkspaceDialog({
+                kind: 'reservation-detail',
+                id: reservationId,
+              })
+            }
+          >
+            {t('reservationCreate.detailTitle')}
+          </Button>
+        )}
       {quote.isError ? (
         <Alert
           severity="error"
@@ -999,11 +1077,15 @@ function StayDetail({
           : action === 'extras'
             ? `${t('stay.addExtraAction')} · `
             : action === 'close'
-              ? `${t('stay.closeTitle')} · `
+              ? `${t(stay?.kind === 'vehicle_storage' ? 'vehicleStorage.registerPickup' : 'stay.closeTitle')} · `
               : action === 'history'
                 ? `${t('stay.paymentHistory')} · `
                 : ''}
-        {stay?.responsibleName ?? t('home.loading')}
+        {stay?.kind === 'vehicle_storage'
+          ? [stay.licensePlate, stay.vehicleDescription]
+              .filter(Boolean)
+              .join(' · ')
+          : (stay?.responsibleName ?? t('home.loading'))}
       </ModalHeader>
       <DialogContent dividers>
         {stayQuery.isError && (
@@ -1017,30 +1099,53 @@ function StayDetail({
               <>
                 <Stack {...uiProps.responsiveRow}>
                   <Info
-                    label={t('checkIn.arrivalDate')}
+                    label={t(
+                      storage
+                        ? 'vehicleStorage.deliveryDate'
+                        : 'checkIn.arrivalDate',
+                    )}
                     value={formatDate(stay.arrivalDate, i18n.language)}
                   />
                   <Info
-                    label={t('checkIn.estimatedDeparture')}
+                    label={t(
+                      stay.kind === 'vehicle_storage'
+                        ? 'vehicleStorage.expectedPickup'
+                        : 'checkIn.estimatedDeparture',
+                    )}
                     value={
                       stay.estimatedDeparture
                         ? formatDate(stay.estimatedDeparture, i18n.language)
                         : t('stay.unscheduled')
                     }
                   />
-                  <Info
-                    label={t('stay.people')}
-                    value={String(countPeople(stay))}
-                  />
+                  {stay.kind === 'vehicle_storage' ? (
+                    <Info
+                      label={t('vehicleStorage.contractor')}
+                      value={stay.responsibleName}
+                    />
+                  ) : (
+                    <Info
+                      label={t('stay.people')}
+                      value={String(countPeople(stay))}
+                    />
+                  )}
                 </Stack>
                 {stay.closure && (
                   <Paper variant="outlined" sx={uiStyles.panelPadding}>
                     <Typography variant="h6">
-                      {t('stay.closedSummary')}
+                      {t(
+                        storage
+                          ? 'vehicleStorage.pickupRecorded'
+                          : 'stay.closedSummary',
+                      )}
                     </Typography>
                     <Box sx={uiStyles.stayDetailBox}>
                       <Info
-                        label={t('stay.departureDate')}
+                        label={t(
+                          storage
+                            ? 'vehicleStorage.pickupDate'
+                            : 'stay.departureDate',
+                        )}
                         value={formatDate(
                           stay.closure.departureDate,
                           i18n.language,
@@ -1051,7 +1156,11 @@ function StayDetail({
                         value={String(stay.closure.nights)}
                       />
                       <Info
-                        label={t('stay.accommodation')}
+                        label={t(
+                          storage
+                            ? 'vehicleStorage.priceLabel'
+                            : 'stay.accommodation',
+                        )}
                         value={formatMoney(
                           stay.closure.accommodationMinor,
                           stay.currency,
@@ -1350,7 +1459,11 @@ function StayDetail({
                   replaceWorkspaceDialog({ kind: 'stay', id, action: 'close' })
                 }
               >
-                {t('stay.closeTitle')}
+                {t(
+                  stay.kind === 'vehicle_storage'
+                    ? 'vehicleStorage.registerPickup'
+                    : 'stay.closeTitle',
+                )}
               </Button>
             )}
             {error && <Alert severity="error">{error}</Alert>}
@@ -1371,10 +1484,16 @@ function StayDetail({
           >
             {t(
               closeState.isLoading
-                ? 'stay.closing'
+                ? storage
+                  ? 'vehicleStorage.confirmingPickup'
+                  : 'stay.closing'
                 : checkoutBalance && checkoutBalance > 0
-                  ? 'stay.confirmPaymentClose'
-                  : 'stay.confirmClose',
+                  ? storage
+                    ? 'vehicleStorage.payAndPickup'
+                    : 'stay.confirmPaymentClose'
+                  : storage
+                    ? 'vehicleStorage.confirmPickup'
+                    : 'stay.confirmClose',
             )}
           </Button>
         </DialogActions>

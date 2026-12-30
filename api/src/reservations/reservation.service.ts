@@ -1,7 +1,11 @@
 import { StayService } from '../stays/stay.service'
 import { ReservationPaymentsService } from './reservation-payments.service'
 import { ReservationCheckInService } from './reservation-checkin.service'
-import { capacitySuitability, humanOccupancy } from '@camping/contracts'
+import {
+  capacitySuitability,
+  humanOccupancy,
+  reservationOccupantsAreValid,
+} from '@camping/contracts'
 import { availableBeds, assignBeds } from '../accommodations/bed-inventory'
 import { createHash } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
@@ -78,6 +82,13 @@ function state(row: ReservationEntity): Record<string, unknown> {
     infants: row.infants,
     pets: row.pets,
     capacityOverrideReason: row.capacityOverrideReason,
+    ...(row.kind === 'vehicle_storage'
+      ? {
+          kind: row.kind,
+          vehicleDescription: row.vehicleDescription,
+          licensePlate: row.licensePlate,
+        }
+      : {}),
     priceSnapshot: reservationPriceSnapshotSchema.parse(row.priceSnapshot),
     source: row.source,
   }
@@ -86,6 +97,16 @@ function state(row: ReservationEntity): Record<string, unknown> {
 function hashCreate(value: CreateInput): string {
   const normalized = {
     ...value,
+    ...(value.kind !== 'vehicle_storage'
+      ? {
+          kind: undefined,
+          vehicleDescription: undefined,
+          licensePlate: undefined,
+        }
+      : {
+          vehicleDescription: value.vehicleDescription || '',
+          licensePlate: value.licensePlate || '',
+        }),
     unitId: value.unitId ?? null,
     email: value.email ?? null,
     phone: value.phone ?? null,
@@ -144,9 +165,9 @@ function parseQuote(raw: unknown): QuoteInput {
 }
 
 function checkPeople(
-  value: Pick<QuoteInput, 'adults' | 'children' | 'infants'>,
+  value: Pick<QuoteInput, 'kind' | 'adults' | 'children' | 'infants' | 'pets'>,
 ): void {
-  if (!Number.isSafeInteger(value.adults + value.children + value.infants))
+  if (!reservationOccupantsAreValid(value))
     throw conflict('Ocupación fuera de rango', 'OCCUPANCY_INVALID')
 }
 
@@ -205,7 +226,7 @@ export class ReservationService {
       const offers: ReservationSearchResponse['offers'] = []
       for (const available of availability.types) {
         const type = typesById.get(available.typeId)
-        if (!type) continue
+        if (!type || type.kind !== (input.kind ?? 'lodging')) continue
         const { includeInsufficientCapacity: _filter, ...composition } = input
         const quoteInput = { ...composition, accommodationTypeId: type.id }
         if (type.inventoryMode === 'unlimited') {
@@ -229,11 +250,19 @@ export class ReservationService {
         for (const id of candidateIds) {
           const unit = unitsById.get(id)
           if (!unit || unit.typeId !== type.id) continue
-          const fit = capacitySuitability(
-            input,
-            unit.maxOccupancy,
-            camping.infantsConsumeCapacity,
-          )
+          const fit =
+            type.kind === 'vehicle_storage'
+              ? {
+                  capacityMatch: 'EXACT' as const,
+                  sparePlaces: 0,
+                  people: 0,
+                  childrenOverflow: false,
+                }
+              : capacitySuitability(
+                  input,
+                  unit.maxOccupancy,
+                  camping.infantsConsumeCapacity,
+                )
           let bedInfo = {}
           if (type.inventoryMode === 'shared') {
             const beds =
@@ -331,7 +360,7 @@ export class ReservationService {
           ...(unit && people > unit.maxOccupancy
             ? { occupancyWarning: { maxOccupancy: unit.maxOccupancy, people } }
             : {}),
-          ...(unit
+          ...(unit && type.kind !== 'vehicle_storage'
             ? {
                 capacityMatch:
                   type.inventoryMode === 'shared'
@@ -395,6 +424,13 @@ export class ReservationService {
           throw conflict('El pago supera el saldo pendiente', 'OVERPAYMENT')
         const row = manager.create(ReservationEntity, {
           ...details,
+          kind: type.kind,
+          vehicleDescription:
+            type.kind === 'vehicle_storage'
+              ? (input.vehicleDescription ?? '')
+              : '',
+          licensePlate:
+            type.kind === 'vehicle_storage' ? (input.licensePlate ?? '') : '',
           campingId: context.camping.id,
           unitId: input.unitId ?? null,
           email: input.email ?? null,
@@ -479,8 +515,18 @@ export class ReservationService {
         })
       if (query.checkInDate)
         builder.andWhere(
-          'reservation.check_in_date < :checkOutDate AND reservation.check_out_date > :checkInDate',
-          query,
+          `reservation.check_in_date < :checkOutDate AND (
+            reservation.check_out_date > :checkInDate OR (
+              reservation.kind = 'vehicle_storage' AND reservation.status = 'checked_in'
+              AND CAST(:today AS date) >= CAST(:checkInDate AS date)
+              AND EXISTS (
+                SELECT 1 FROM camping_private.stays stay
+                WHERE stay.camping_id = reservation.camping_id
+                  AND stay.reservation_id = reservation.id AND stay.closed_at IS NULL
+              )
+            )
+          )`,
+          { ...query, today: todayInTimezone(context.camping.timezone) },
         )
       const [rows, total] = await builder
         .orderBy('reservation.check_in_date', 'ASC')
@@ -606,6 +652,24 @@ export class ReservationService {
             'STALE_RESERVATION',
           )
         const replacement = this.replacement(row, patch)
+        if (
+          row.kind === 'vehicle_storage' &&
+          (!(replacement.email || replacement.phone) ||
+            !(replacement.licensePlate || replacement.vehicleDescription))
+        )
+          throw conflict(
+            'Indica la matrícula o descripción del vehículo y un contacto.',
+            'VALIDATION_ERROR',
+          )
+        if (
+          row.kind !== 'vehicle_storage' &&
+          (patch.licensePlate !== undefined ||
+            patch.vehicleDescription !== undefined)
+        )
+          throw conflict(
+            'Los datos de guarda solo se admiten en reservas de vehículos',
+            'VALIDATION_ERROR',
+          )
         const pricing = priceAffectsReservation(patch)
         const before = state(row)
         let nextSnapshot: PriceSnapshot | null = null
@@ -750,7 +814,11 @@ export class ReservationService {
     const today = todayInTimezone(timezone)
     if (checkOutDate < today)
       throw conflict('La salida no puede quedar en el pasado', 'PAST_CHECKOUT')
-    if (checkOutDate > row.checkOutDate && checkOutDate <= today)
+    if (
+      row.kind !== 'vehicle_storage' &&
+      checkOutDate > row.checkOutDate &&
+      checkOutDate <= today
+    )
       throw conflict(
         'La extensión debe terminar después de hoy',
         'FUTURE_CHECKOUT_REQUIRED',
@@ -823,6 +891,7 @@ export class ReservationService {
       manager,
       context.camping.id,
       {
+        kind: row.kind,
         accommodationTypeId: row.accommodationTypeId,
         unitId: row.unitId ?? undefined,
         checkInDate: row.checkInDate,
@@ -862,6 +931,7 @@ export class ReservationService {
       manager,
       context.camping.id,
       {
+        kind: row.kind,
         accommodationTypeId: row.accommodationTypeId,
         unitId: row.unitId ?? undefined,
         checkInDate: row.checkInDate,
@@ -925,6 +995,9 @@ export class ReservationService {
     patch: PatchInput | ReservationQuoteUpdate,
   ): QuoteInput & Partial<ReservationCreate> {
     return {
+      kind: row.kind,
+      vehicleDescription: patch.vehicleDescription ?? row.vehicleDescription,
+      licensePlate: patch.licensePlate ?? row.licensePlate,
       accommodationTypeId: patch.accommodationTypeId ?? row.accommodationTypeId,
       unitId:
         patch.unitId !== undefined
@@ -1030,13 +1103,18 @@ export class ReservationService {
         366 * 86400000
     )
       throw conflict(
-        'checkOutDate must be after checkInDate',
+        'La salida debe ser posterior al ingreso y el período puede abarcar hasta 366 noches.',
         'VALIDATION_ERROR',
       )
     const type = await manager.findOne(AccommodationTypeEntity, {
       where: { id: input.accommodationTypeId, campingId },
     })
     if (!type) throw notFound('Tipo de alojamiento')
+    if (type.kind !== (input.kind ?? 'lodging'))
+      throw conflict(
+        'El tipo no corresponde a la modalidad de la reserva',
+        'RESERVATION_KIND_MISMATCH',
+      )
     if (!type.enabled)
       throw conflict(
         'El tipo de alojamiento no está habilitado',

@@ -212,7 +212,7 @@ async function main(): Promise<void> {
         `GRANT SELECT, INSERT ON TABLE ${schemaIdentifier}.accommodation_types TO ${roleIdentifier}`,
       )
       await manager.query(
-        `GRANT UPDATE (name, inventory_mode, max_occupancy, base_nightly_price_minor, enabled, pricing, updated_at) ON TABLE ${schemaIdentifier}.accommodation_types TO ${roleIdentifier}`,
+        `GRANT UPDATE (name, kind, inventory_mode, max_occupancy, base_nightly_price_minor, enabled, pricing, updated_at) ON TABLE ${schemaIdentifier}.accommodation_types TO ${roleIdentifier}`,
       )
       await manager.query(
         `GRANT SELECT, INSERT ON TABLE ${schemaIdentifier}.accommodation_units TO ${roleIdentifier}`,

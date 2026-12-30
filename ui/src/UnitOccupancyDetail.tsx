@@ -26,7 +26,9 @@ import { occupancyEventKey } from './services/calendarEvents'
 export type EventSelection = { key: string; date: string; focus: boolean }
 const eventKinds = ['reservation', 'stay', 'block'] as const
 
-export function UnitOccupancyLegend() {
+export function UnitOccupancyLegend({
+  vehicleStorage = false,
+}: { vehicleStorage?: boolean } = {}) {
   const { t } = useTranslation()
   return (
     <Stack {...uiProps.rowMedium} useFlexGap sx={uiStyles.wrapRow}>
@@ -44,7 +46,11 @@ export function UnitOccupancyLegend() {
           variant="caption"
           sx={uiStyles.unitOccupancyLegend(kind)}
         >
-          {t(`unitOccupancy.${kind}`)}
+          {t(
+            vehicleStorage && kind === 'stay'
+              ? 'vehicleStorage.status.checked_in'
+              : `unitOccupancy.${kind}`,
+          )}
         </Typography>
       ))}
     </Stack>
@@ -78,7 +84,8 @@ export default function UnitOccupancyDetail({
 }) {
   const { t, i18n } = useTranslation()
   return (
-    <SectionCard flat
+    <SectionCard
+      flat
       title={formatCalendarDate(date, i18n.language, { style: 'full' })}
       subtitle={accommodationLabel}
     >
@@ -114,11 +121,21 @@ export default function UnitOccupancyDetail({
                     : null
                 if (event.kind !== 'block') {
                   const isStay = event.kind === 'stay'
-                  const statusLabel = isStay
-                    ? event.status === 'active'
-                      ? t('calendar.status.checked_in')
-                      : t(`unitOccupancy.${event.status}`)
-                    : t(`calendar.status.${event.status}`)
+                  const statusLabel = event.vehicleLabel
+                    ? isStay
+                      ? t(
+                          event.status === 'overdue'
+                            ? 'vehicleStorage.overduePickup'
+                            : event.status === 'closed'
+                              ? 'vehicleStorage.status.checked_out'
+                              : 'vehicleStorage.status.checked_in',
+                        )
+                      : t(`vehicleStorage.status.${event.status}`)
+                    : isStay && event.status !== 'active'
+                      ? t(`unitOccupancy.${event.status}`)
+                      : t(
+                          `calendar.status.${isStay ? 'checked_in' : event.status}`,
+                        )
                   return (
                     <CalendarGuestRow
                       key={key}
@@ -140,7 +157,12 @@ export default function UnitOccupancyDetail({
                             : { kind: 'reservation-detail', id: event.id },
                         )
                       }
-                      identity={{ kind: 'individual', label: unitName ?? '' }}
+                      identity={{
+                        kind: event.vehicleLabel
+                          ? 'vehicle_storage'
+                          : 'individual',
+                        label: unitName ?? '',
+                      }}
                       today={today}
                       focusRequest={selected ?? undefined}
                     />

@@ -17,6 +17,7 @@ type Props = {
   onMonthChange?: (month: string) => void
   days?: Record<string, CalendarDayStatus>
   summaryField?: ReactNode
+  vehicleStorage?: boolean
   editable?: boolean
   disabled?: boolean
   onChange: (startDate: string, endDate: string) => void
@@ -31,6 +32,7 @@ export default function DateRangeCalendar({
   onMonthChange,
   days,
   summaryField,
+  vehicleStorage = false,
   editable = false,
   disabled = false,
   onChange,
@@ -66,6 +68,13 @@ export default function DateRangeCalendar({
       >
         {(['start', 'end'] as const).map((name) => {
           const isStart = name === 'start'
+          const label = vehicleStorage
+            ? t(
+                isStart
+                  ? 'vehicleStorage.expectedDelivery'
+                  : 'vehicleStorage.expectedPickup',
+              )
+            : t(`dateRange.${name}`)
           const value = isStart ? startDate : endDate
           const id = `${fieldId}-${name}`
           const displayDate = (isStart ? validStart : validEnd)
@@ -78,7 +87,7 @@ export default function DateRangeCalendar({
             <TextField
               key={name}
               id={id}
-              label={t(`dateRange.${name}`)}
+              label={label}
               type="date"
               required
               fullWidth
@@ -103,7 +112,7 @@ export default function DateRangeCalendar({
           ) : (
             <Box key={name} aria-live="polite">
               <Typography variant="subtitle2" color="primary.main">
-                {t(`dateRange.${name}`)}
+                {label}
               </Typography>
               <Typography>
                 {displayDate ?? t('dateRange.selectDate')}
@@ -120,7 +129,11 @@ export default function DateRangeCalendar({
           variant="caption"
           color="error"
         >
-          {t('reservationCreate.invalidDeparture')}
+          {t(
+            vehicleStorage
+              ? 'vehicleStorage.datesInvalid'
+              : 'reservationCreate.invalidDeparture',
+          )}
         </Typography>
       )}
       {editable && (

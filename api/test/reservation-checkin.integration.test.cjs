@@ -606,3 +606,281 @@ test('voiding a linked payment advances both versions and replays idempotently',
   )
   assert.equal(stayAfterReplay.version, 2)
 })
+
+test('vehicle storage prices both inventory modes and keeps vehicle, payments and inventory through pickup', async () => {
+  const initialProfile = (await request('/api/camping')).value
+  const today = todayUtc()
+  const tomorrow = dateShift(today, 1)
+  const expectedPickup = dateShift(today, 2)
+  const extension = dateShift(today, 3)
+  const pricing = {
+    basis: 'per_unit',
+    rates: { adults: 0, children: 0, infants: 0 },
+    includedOccupancy: { adults: 0, children: 0, infants: 0 },
+    extraPersonRates: { adults: 0, children: 0, infants: 0 },
+    petNightlyPriceMinor: 0,
+    weekdays: [
+      {
+        day: new Date(`${today}T00:00:00Z`).getUTCDay(),
+        rates: { baseNightlyPriceMinor: 3500 },
+      },
+    ],
+    discounts: [
+      {
+        blockNights: 2,
+        repeat: true,
+        benefit: { type: 'FIXED_PRICE', value: 4000 },
+      },
+    ],
+  }
+  async function addStorageType(inventoryMode, maxOccupancy) {
+    const result = await request('/api/accommodations/types', {
+      method: 'POST',
+      body: {
+        kind: 'vehicle_storage',
+        name: `Storage ${inventoryMode}`,
+        inventoryMode,
+        maxOccupancy,
+        pricing,
+        baseNightlyPriceMinor: 3000,
+        enabled: true,
+      },
+    })
+    assert.equal(result.response.status, 201, JSON.stringify(result.value))
+    assert.equal(result.value.kind, 'vehicle_storage')
+    return result.value
+  }
+
+  const assigned = await addStorageType('individual', 1)
+  const unlimited = await addStorageType('unlimited', null)
+  const space = await request('/api/accommodations/units', {
+    method: 'POST',
+    body: {
+      typeId: assigned.id,
+      name: 'Plaza 1',
+      maxOccupancy: 1,
+      enabled: true,
+    },
+  })
+  assert.equal(space.response.status, 201, JSON.stringify(space.value))
+  const composition = {
+    kind: 'vehicle_storage',
+    checkInDate: today,
+    checkOutDate: expectedPickup,
+    adults: 0,
+    children: 0,
+    infants: 0,
+  }
+  const search = await request('/api/reservations/search', {
+    method: 'POST',
+    body: composition,
+  })
+  assert.equal(search.response.status, 201, JSON.stringify(search.value))
+  assert.deepEqual(
+    search.value.offers.map((offer) => offer.priceSnapshot.totalMinor),
+    [4000, 4000],
+  )
+  assert.ok(
+    search.value.offers.every(
+      (offer) => offer.input.kind === 'vehicle_storage',
+    ),
+  )
+
+  const assignedInput = {
+    ...composition,
+    accommodationTypeId: assigned.id,
+    unitId: space.value.id,
+  }
+  const unlimitedInput = { ...composition, accommodationTypeId: unlimited.id }
+  const contact = {
+    responsibleName: 'Storage customer',
+    email: 'storage@example.test',
+  }
+  const create = (input, fields = {}) =>
+    request('/api/reservations', {
+      method: 'POST',
+      body: {
+        ...input,
+        ...contact,
+        licensePlate: 'OVER-42',
+        acceptedTotalMinor: 4000,
+        idempotencyKey: randomUUID(),
+        ...fields,
+      },
+    })
+
+  const invalid = await create(assignedInput, { adults: 1 })
+  assert.equal(invalid.response.status, 400)
+  const createKey = randomUUID()
+  const advance = {
+    idempotencyKey: randomUUID(),
+    amountMinor: 1500,
+    method: 'cash',
+    paidOn: today,
+  }
+  const contenders = await Promise.all([
+    create(assignedInput, {
+      idempotencyKey: createKey,
+      payment: advance,
+      checkInOnCreate: true,
+    }),
+    create(assignedInput, { licensePlate: 'OTHER-01' }),
+  ])
+  const winner = contenders.find((result) => result.response.status === 201)
+  assert.ok(winner, JSON.stringify(contenders.map((result) => result.value)))
+  assert.equal(
+    contenders.filter((result) => result.response.status === 409).length,
+    1,
+  )
+  const checked =
+    winner.value.licensePlate === 'OVER-42'
+      ? winner.value
+      : (await checkIn(winner.value)).result.value
+  assert.equal(checked.status, 'checked_in')
+  const settledEarly = checked.licensePlate === 'OVER-42' ? 1500 : 0
+  if (settledEarly) {
+    const replay = await create(assignedInput, {
+      idempotencyKey: createKey,
+      payment: advance,
+      checkInOnCreate: true,
+    })
+    assert.equal(replay.value.stayId, checked.stayId)
+    assert.equal(replay.value.payments.length, 1)
+  }
+
+  for (const licensePlate of ['FREE-01', 'FREE-02']) {
+    const result = await create(unlimitedInput, { licensePlate })
+    assert.equal(result.response.status, 201, JSON.stringify(result.value))
+    assert.equal(result.value.unitId, null)
+  }
+  const park = await request(`/api/stays/${checked.stayId}`)
+  assert.equal(park.value.kind, 'vehicle_storage')
+  assert.equal(park.value.adults, 0)
+  assert.equal(park.value.hasVehicle, true)
+  assert.equal(park.value.licensePlate, checked.licensePlate)
+  assert.equal(park.value.account.paidMinor, settledEarly)
+
+  const changedRate = await request(
+    `/api/accommodations/types/${assigned.id}`,
+    {
+      method: 'PATCH',
+      body: { baseNightlyPriceMinor: 6000 },
+    },
+  )
+  assert.equal(
+    changedRate.response.status,
+    200,
+    JSON.stringify(changedRate.value),
+  )
+  const quotePath = `/api/reservations/${checked.id}/quote`
+  const edit = { version: checked.version, checkOutDate: extension }
+  const extensionQuote = await request(quotePath, {
+    method: 'POST',
+    body: edit,
+  })
+  assert.equal(
+    extensionQuote.response.status,
+    201,
+    JSON.stringify(extensionQuote.value),
+  )
+  assert.equal(extensionQuote.value.priceSnapshot.totalMinor, 7000)
+  const extensionResult = await request(`/api/reservations/${checked.id}`, {
+    method: 'PATCH',
+    body: { ...edit, acceptedTotalMinor: 7000 },
+  })
+  assert.equal(
+    extensionResult.response.status,
+    200,
+    JSON.stringify(extensionResult.value),
+  )
+  const extended = await request(`/api/stays/${checked.stayId}`)
+  assert.equal(extended.value.estimatedDeparture, extension)
+
+  const closed = await request(`/api/stays/${checked.stayId}/close`, {
+    method: 'POST',
+    body: {
+      departureDate: today,
+      version: extended.value.version,
+      payment: {
+        ...advance,
+        idempotencyKey: randomUUID(),
+        amountMinor: 7000 - settledEarly,
+      },
+    },
+  })
+  assert.equal(closed.response.status, 201, JSON.stringify(closed.value))
+  assert.equal(closed.value.closure.departureDate, today)
+  assert.equal(closed.value.account.balanceMinor, 0)
+  const afterPickup = await request('/api/reservations/search', {
+    method: 'POST',
+    body: { ...composition, checkInDate: tomorrow },
+  })
+  assert.ok(
+    afterPickup.value.offers.some(
+      (offer) => offer.input.unitId === space.value.id,
+    ),
+  )
+
+  const arrivedYesterday = dateShift(today, -1)
+  const pastDue = {
+    ...assignedInput,
+    checkInDate: arrivedYesterday,
+    checkOutDate: today,
+  }
+  const pastDueQuote = await request('/api/reservations/quote', {
+    method: 'POST',
+    body: pastDue,
+  })
+  assert.equal(
+    pastDueQuote.response.status,
+    201,
+    JSON.stringify(pastDueQuote.value),
+  )
+  const pastDueReservation = await create(pastDue, {
+    licensePlate: 'DUE-TODAY',
+    acceptedTotalMinor: pastDueQuote.value.priceSnapshot.totalMinor,
+  })
+  assert.equal(
+    pastDueReservation.response.status,
+    201,
+    JSON.stringify(pastDueReservation.value),
+  )
+  await checkIn(pastDueReservation.value, arrivedYesterday)
+  const activeStorage = await request(
+    '/api/stays?status=active&accommodation=vehicle_storage',
+  )
+  assert.equal(activeStorage.response.status, 200)
+  assert.deepEqual(
+    activeStorage.value.items.map((stay) => stay.licensePlate),
+    ['DUE-TODAY'],
+  )
+  const storageHistory = await request(
+    '/api/stays?status=closed&accommodation=vehicle_storage',
+  )
+  assert.deepEqual(
+    storageHistory.value.items.map((stay) => stay.id),
+    [checked.stayId],
+  )
+  for (const mode of ['individual', 'camping']) {
+    const filtered = await request(
+      `/api/stays?status=active&accommodation=${mode}`,
+    )
+    assert.equal(filtered.response.status, 200)
+    assert.ok(
+      filtered.value.items.every((stay) => stay.kind !== 'vehicle_storage'),
+    )
+  }
+  const profile = (await request('/api/camping')).value
+  assert.equal(profile.activeVehicles, initialProfile.activeVehicles + 1)
+  assert.equal(profile.activeGroups, initialProfile.activeGroups)
+  assert.equal(profile.activePeople, initialProfile.activePeople)
+  const dueToday = await request('/api/reservations/search', {
+    method: 'POST',
+    body: composition,
+  })
+  assert.ok(
+    dueToday.value.offers.every(
+      (offer) => offer.input.unitId !== space.value.id,
+    ),
+  )
+})

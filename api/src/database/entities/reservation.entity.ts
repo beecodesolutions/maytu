@@ -1,3 +1,4 @@
+import type { ReservationKind } from '@camping/contracts'
 import {
   Column,
   Entity,
@@ -23,6 +24,20 @@ export type ReservationStatus =
 @Unique('uq_reservations_camping_id', ['campingId', 'id'])
 @Unique('uq_reservations_camping_idempotency', ['campingId', 'idempotencyKey'])
 export class ReservationEntity {
+  @Column({ type: 'varchar', length: 16, default: 'lodging' })
+  kind!: ReservationKind
+
+  @Column({
+    name: 'vehicle_description',
+    type: 'varchar',
+    length: 200,
+    default: '',
+  })
+  vehicleDescription!: string
+
+  @Column({ name: 'license_plate', type: 'varchar', length: 40, default: '' })
+  licensePlate!: string
+
   @PrimaryGeneratedColumn('uuid')
   id!: string
 

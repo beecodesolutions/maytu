@@ -157,7 +157,9 @@ export class StayService {
       throw new BadRequestException('Estado inválido')
     if (
       accommodation &&
-      !['total', 'camping', 'individual'].includes(accommodation)
+      !['total', 'camping', 'individual', 'vehicle_storage'].includes(
+        accommodation,
+      )
     )
       throw new BadRequestException('Alojamiento inválido')
     const query = this.dataSource
@@ -173,6 +175,10 @@ export class StayService {
           ? 'stay.closedAt IS NOT NULL'
           : 'stay.closedAt IS NULL',
       )
+    if (accommodation === 'vehicle_storage')
+      query.andWhere("stay.kind = 'vehicle_storage'")
+    if (accommodation === 'individual' || accommodation === 'camping')
+      query.andWhere("stay.kind = 'lodging'")
     if (accommodation === 'individual')
       query.andWhere(
         '(reservation.unitId IS NOT NULL OR accommodationType.inventoryMode = :mode)',
@@ -420,7 +426,9 @@ export class StayService {
   calculate(stay: StayEntity, departureDate: string): CostBreakdown {
     const nights = daysBetween(stay.arrivalDate, departureDate)
     const accommodationMinor = stay.accommodationPriceSnapshot
-      ? this.linkedAccommodationTotal(stay, nights)
+      ? stay.kind === 'vehicle_storage'
+        ? stay.accommodationPriceSnapshot.totalMinor
+        : this.linkedAccommodationTotal(stay, nights)
       : ensureSafeMoney(
           stay.adults * stay.rates.adults * nights +
             stay.children * stay.rates.children * nights +
@@ -483,6 +491,7 @@ export class StayService {
   toStay(stay: StayEntity, timezone: string): Stay {
     return {
       id: stay.id,
+      ...(stay.kind === 'vehicle_storage' ? { kind: stay.kind } : {}),
       responsibleName: stay.responsibleName,
       document: stay.document,
       nationality: stay.nationality,
@@ -881,7 +890,7 @@ export class StayService {
     reservation: ReservationEntity | null,
     departureDate: string,
   ): void {
-    if (!stay.reservationId) return
+    if (!stay.reservationId || stay.kind === 'vehicle_storage') return
     const accepted = reservation?.checkOutDate ?? stay.estimatedDeparture
     if (!accepted || departureDate !== accepted)
       throw conflict(

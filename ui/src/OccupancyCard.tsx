@@ -17,6 +17,7 @@ import AccommodationFilter from './AccommodationFilter'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import {
   accommodationFilterChanged,
+  availableAccommodationFilter,
   selectAccommodationFilter,
 } from './app/accommodationFilterSlice'
 import {
@@ -87,7 +88,11 @@ function LiveOccupancyCard({ profile }: LiveProps) {
   const [readReservations] = useLazyReservationsQuery()
   const [readStays] = useLazyStaysQuery()
   const dispatch = useAppDispatch()
-  const filter = useAppSelector(selectAccommodationFilter)
+  const storageEnabled = Boolean(
+    types.data?.some((type) => type.enabled && type.kind === 'vehicle_storage'),
+  )
+  const requestedFilter = useAppSelector(selectAccommodationFilter)
+  const filter = availableAccommodationFilter(requestedFilter, storageEnabled)
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<State>({ status: 'loading' })
   const retry = useCallback(() => {
@@ -134,6 +139,7 @@ function LiveOccupancyCard({ profile }: LiveProps) {
     profile.activeGroups,
     profile.activePeople,
     profile.activeVehicles,
+    profile.activeStoredVehicles,
     profile.pendingAmountMinor,
     profile.timezone,
     readReservations,
@@ -162,6 +168,7 @@ function LiveOccupancyCard({ profile }: LiveProps) {
       action={
         <AccommodationFilter
           value={filter}
+          storageEnabled={storageEnabled}
           onChange={(value) => dispatch(accommodationFilterChanged(value))}
         />
       }
@@ -184,6 +191,12 @@ function LiveOccupancyCard({ profile }: LiveProps) {
         >
           {t('home.occupancyLoadError')}
         </Alert>
+      ) : selectedMetrics && filter === 'vehicle_storage' ? (
+        <Metric
+          value={selectedMetrics.vehicles}
+          label={t('home.vehicles', { count: selectedMetrics.vehicles })}
+          primary
+        />
       ) : selectedMetrics ? (
         <Box sx={uiStyles.liveOccupancyCardBox}>
           <Box sx={uiStyles.shrinkable}>

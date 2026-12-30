@@ -59,6 +59,7 @@ import type {
   StayQuote,
 } from '@camping/contracts'
 import type { ZodType } from 'zod'
+import type { AccommodationFilterValue } from '../app/accommodationFilterSlice'
 export type { CampingProfile } from '@camping/contracts'
 
 import type {
@@ -349,7 +350,7 @@ export const apiSlice = createApi({
       StayPage,
       {
         status: 'active' | 'closed'
-        accommodation: 'total' | 'camping' | 'individual'
+        accommodation: AccommodationFilterValue
       },
       number
     >({

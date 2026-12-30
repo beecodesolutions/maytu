@@ -134,3 +134,27 @@ it('requires a booking source and preserves it with the guest details', () => {
     notes: 'Late arrival',
   })
 })
+
+it('sends zero guests for storage and requires both vehicle identification and a contact', () => {
+  const storageType = {
+    ...type,
+    kind: 'vehicle_storage',
+    inventoryMode: 'unlimited',
+    maxOccupancy: null,
+  } satisfies AccommodationType
+  const storageSchema = reservationFormSchema([storageType], [])
+  const form = { ...values, unitId: '', licensePlate: 'OVER-42' }
+  expect(storageSchema.safeParse(form).success).toBe(false)
+  expect(
+    storageSchema.safeParse({ ...form, email: 'storage@example.test' }).success,
+  ).toBe(true)
+  const quote = reservationQuoteInput(form, storageType)
+  expect(quote).toMatchObject({
+    kind: 'vehicle_storage',
+    adults: 0,
+    children: 0,
+    infants: 0,
+    pets: 0,
+  })
+  expect(quote).not.toHaveProperty('unitId')
+})

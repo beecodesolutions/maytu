@@ -30,9 +30,10 @@ export async function reservationOccupancies(
      FROM (
        SELECT r.id, r.accommodation_type_id, r.unit_id, r.check_in_date,
               CASE
-                WHEN t.inventory_mode = 'individual' AND r.unit_id IS NOT NULL
-                  AND s.id IS NOT NULL
-                  AND COALESCE(s.estimated_departure, r.check_out_date) < $5::date
+                WHEN ((t.inventory_mode = 'individual' AND r.unit_id IS NOT NULL)
+                  OR r.kind = 'vehicle_storage') AND s.id IS NOT NULL
+                  AND (COALESCE(s.estimated_departure, r.check_out_date) < $5::date
+                    OR (r.kind = 'vehicle_storage' AND r.check_out_date = $5::date))
                 THEN GREATEST(r.check_out_date, $5::date + 1)
                 ELSE r.check_out_date
               END AS check_out_date,

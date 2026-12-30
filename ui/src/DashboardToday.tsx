@@ -59,6 +59,7 @@ import AccommodationFilter from './AccommodationFilter'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import {
   accommodationFilterChanged,
+  availableAccommodationFilter,
   selectAccommodationFilter,
 } from './app/accommodationFilterSlice'
 
@@ -247,24 +248,43 @@ function ReservationRow({
       accommodation: t('home.accommodation'),
       freeCamping: t('home.freeCamping'),
       unknownUnit: t('home.unknownUnit'),
+      vehicleStorage: t('vehicleStorage.title'),
     },
   })
   return (
     <ListItem disableGutters divider sx={uiStyles.operationalListRow}>
       <Box sx={uiStyles.flexContent}>
         <Typography sx={uiStyles.strongWrappedText}>
-          {reservation.responsibleName}
+          {reservation.kind === 'vehicle_storage'
+            ? [reservation.licensePlate, reservation.vehicleDescription]
+                .filter(Boolean)
+                .join(' · ')
+            : reservation.responsibleName}
         </Typography>
         <AccommodationIdentity
           identity={identity}
           compactMobile
-          people={guestCount(reservation)}
+          people={
+            reservation.kind === 'vehicle_storage'
+              ? undefined
+              : guestCount(reservation)
+          }
         />
       </Box>
       <Stack {...uiProps.rowSmall} sx={uiStyles.trailingActions}>
-        <Tooltip title={t('home.checkInAction')}>
+        <Tooltip
+          title={t(
+            reservation.kind === 'vehicle_storage'
+              ? 'vehicleStorage.registerDelivery'
+              : 'home.checkInAction',
+          )}
+        >
           <IconButton
-            aria-label={t('home.checkInAction')}
+            aria-label={t(
+              reservation.kind === 'vehicle_storage'
+                ? 'vehicleStorage.registerDelivery'
+                : 'home.checkInAction',
+            )}
             onClick={onCheckIn}
             sx={uiStyles.reservationRowIconButton}
           >
@@ -296,6 +316,7 @@ function DepartureRow({
   const { t } = useTranslation()
   const identity = buildAccommodationIdentity({
     reservation,
+    stayKind: stay.kind,
     hasReservation: Boolean(stay.reservationId),
     location: stay.location,
     typeNames,
@@ -305,6 +326,7 @@ function DepartureRow({
       accommodation: t('home.accommodation'),
       freeCamping: t('home.freeCamping'),
       unknownUnit: t('home.unknownUnit'),
+      vehicleStorage: t('vehicleStorage.title'),
     },
   })
   return (
@@ -315,19 +337,37 @@ function DepartureRow({
       >
         <Box sx={uiStyles.flexContent}>
           <Typography sx={uiStyles.strongWrappedText}>
-            {stay.responsibleName}
+            {stay.kind === 'vehicle_storage'
+              ? [stay.licensePlate, stay.vehicleDescription]
+                  .filter(Boolean)
+                  .join(' · ')
+              : stay.responsibleName}
           </Typography>
           <AccommodationIdentity
             identity={identity}
             compactMobile
-            people={stay.adults + stay.children + stay.infants}
+            people={
+              stay.kind === 'vehicle_storage'
+                ? undefined
+                : stay.adults + stay.children + stay.infants
+            }
           />
         </Box>
       </ListItemButton>
       <Stack {...uiProps.rowSmall} sx={uiStyles.trailingActions}>
-        <Tooltip title={t('home.checkOutAction')}>
+        <Tooltip
+          title={t(
+            stay.kind === 'vehicle_storage'
+              ? 'vehicleStorage.registerPickup'
+              : 'home.checkOutAction',
+          )}
+        >
           <IconButton
-            aria-label={t('home.checkOutAction')}
+            aria-label={t(
+              stay.kind === 'vehicle_storage'
+                ? 'vehicleStorage.registerPickup'
+                : 'home.checkOutAction',
+            )}
             onClick={onCheckOut}
             sx={checkoutActionStyles}
           >
@@ -397,7 +437,7 @@ export default function DashboardToday({
   const { t } = useTranslation()
   const query = useTodayData(profile, refreshKey)
   const dispatch = useAppDispatch()
-  const activeFilter = useAppSelector(selectAccommodationFilter)
+  const requestedFilter = useAppSelector(selectAccommodationFilter)
   const dialog = useWorkspaceDialog()
   const dashboard = query.status === 'ready' ? query.data : null
   const arrivals =
@@ -414,6 +454,13 @@ export default function DashboardToday({
       ? arrivals.find((reservation) => reservation.id === dialog.id)
       : null
   const types = useAccommodationTypesQuery()
+  const storageEnabled = Boolean(
+    types.data?.some((type) => type.enabled && type.kind === 'vehicle_storage'),
+  )
+  const activeFilter = availableAccommodationFilter(
+    requestedFilter,
+    storageEnabled,
+  )
   const units = useAccommodationUnitsQuery()
   const typeNames = useMemo(
     () => typeNameById((types.data ?? []) as AccommodationType[]),
@@ -439,6 +486,7 @@ export default function DashboardToday({
       : undefined
     const identity = buildAccommodationIdentity({
       reservation,
+      stayKind: stay.kind,
       hasReservation: Boolean(stay.reservationId),
       location: stay.location,
       typeModes,
@@ -446,6 +494,7 @@ export default function DashboardToday({
         accommodation: t('home.accommodation'),
         freeCamping: t('home.freeCamping'),
         unknownUnit: t('home.unknownUnit'),
+        vehicleStorage: t('vehicleStorage.title'),
       },
     })
     return identity.kind === activeFilter
@@ -528,19 +577,37 @@ export default function DashboardToday({
           }}
         />
       )}
-      <DashboardWidget flat
+      <DashboardWidget
+        flat
         titleId="active-stays-title"
-        title={t('home.activeStays')}
-        subtitle={t('home.activeStaysCount', { count: activeStays.length })}
+        title={t(
+          activeFilter === 'vehicle_storage'
+            ? 'vehicleStorage.activeTitle'
+            : activeFilter === 'total' &&
+                activeStays.some((stay) => stay.kind === 'vehicle_storage')
+              ? 'navigation.inProgress'
+              : 'home.activeStays',
+        )}
+        subtitle={
+          activeFilter === 'vehicle_storage'
+            ? t('vehicleStorage.vehicles', { count: activeStays.length })
+            : t('home.activeStaysCount', {
+                count: activeStays.filter(
+                  (stay) => stay.kind !== 'vehicle_storage',
+                ).length,
+              })
+        }
         action={
           <AccommodationFilter
             value={activeFilter}
+            storageEnabled={storageEnabled}
             onChange={(value) => dispatch(accommodationFilterChanged(value))}
           />
         }
       >
         <StayList
           items={activeStays}
+          storageOnly={activeFilter === 'vehicle_storage'}
           highlightId={highlightId}
           departingId={departingId}
           timezone={profile.timezone}
