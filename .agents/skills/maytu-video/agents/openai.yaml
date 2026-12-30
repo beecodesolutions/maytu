@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maytu · Videos de producto"
+  short_description: "Guion, captura real y edición de tours de Maytu"
+  default_prompt: "Usa $maytu-video para armar un guion de 45 segundos sobre tarifas de temporada al estilo del tour de Alejandra."
