@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import type { ReservationResponse, Stay } from '@camping/contracts'
 import LucideIcon from './components/LucideIcon'
+import { vehicleLabel } from './services/vehicleStorage'
 import AccommodationIdentity from './AccommodationIdentity'
 import { buildAccommodationIdentity } from './services/accommodationIdentity'
 import { todayInTimezone } from './checkIn/schema'
@@ -36,6 +37,7 @@ export type StaySelection = { id: string; action: StayAction }
 
 type Props = {
   items: Stay[]
+  storageOnly?: boolean
   highlightId?: string
   departingId?: string
   timezone: string
@@ -48,6 +50,7 @@ type Props = {
 
 export default function StayList({
   items,
+  storageOnly = false,
   highlightId,
   departingId,
   timezone,
@@ -73,18 +76,24 @@ export default function StayList({
   if (!items.length)
     return (
       <Stack {...uiProps.stackSmall} sx={uiStyles.panelPadding}>
-        <Typography color="text.secondary">{t('home.noStays')}</Typography>
+        <Typography color="text.secondary">
+          {t(storageOnly ? 'vehicleStorage.none' : 'home.noStays')}
+        </Typography>
       </Stack>
     )
   return (
     <>
-      <List disablePadding aria-label={t('home.staysList')}>
+      <List
+        disablePadding
+        aria-label={t(storageOnly ? 'vehicleStorage.list' : 'home.staysList')}
+      >
         {items.map((stay) => {
           const reservation = stay.reservationId
             ? reservationsById?.get(stay.reservationId)
             : undefined
           const identity = buildAccommodationIdentity({
             reservation,
+            stayKind: stay.kind,
             hasReservation: Boolean(stay.reservationId),
             location: stay.location,
             typeNames,
@@ -94,8 +103,16 @@ export default function StayList({
               accommodation: t('home.accommodation'),
               freeCamping: t('home.freeCamping'),
               unknownUnit: t('home.unknownUnit'),
+              vehicleStorage: t('vehicleStorage.title'),
             },
           })
+          const storage = stay.kind === 'vehicle_storage'
+          const name = storage ? vehicleLabel(stay) : stay.responsibleName
+          const departureAction = t(
+            storage ? 'vehicleStorage.registerPickup' : 'stay.closeTitle',
+          )
+          const pickupDate =
+            stay.closure?.departureDate ?? stay.estimatedDeparture
           const balance = stay.account.balanceMinor
           const hasBalance = balance !== 0
           const balanceLabel = t(
@@ -118,17 +135,25 @@ export default function StayList({
                   sx={uiStyles.stayListListItemButton}
                 >
                   <ListItemText
-                    primary={stay.responsibleName}
+                    primary={name}
                     secondary={
                       <AccommodationIdentity
                         identity={identity}
                         compactMobile
-                        meta={relativeDay(
-                          stay.arrivalDate,
-                          today,
-                          i18n.language,
-                        )}
-                        people={stay.adults + stay.children + stay.infants}
+                        meta={
+                          storage && pickupDate
+                            ? `${t(stay.closure ? 'vehicleStorage.status.checked_out' : pickupDate < today ? 'vehicleStorage.overduePickup' : 'vehicleStorage.expectedPickup')} · ${relativeDay(pickupDate, today, i18n.language)}`
+                            : relativeDay(
+                                stay.arrivalDate,
+                                today,
+                                i18n.language,
+                              )
+                        }
+                        people={
+                          stay.kind === 'vehicle_storage'
+                            ? undefined
+                            : stay.adults + stay.children + stay.infants
+                        }
                       />
                     }
                     slotProps={{
@@ -190,7 +215,7 @@ export default function StayList({
                   <Tooltip title={t('stay.moreActions')}>
                     <IconButton
                       id={`${menuId}-${stay.id}-button`}
-                      aria-label={`${t('stay.moreActions')}: ${stay.responsibleName}`}
+                      aria-label={`${t('stay.moreActions')}: ${name}`}
                       aria-haspopup="menu"
                       aria-controls={
                         menu?.stayId === stay.id ? menuId : undefined
@@ -211,9 +236,9 @@ export default function StayList({
                   </Tooltip>
                 )}
                 {!stay.closure && (
-                  <Tooltip title={t('stay.closeTitle')}>
+                  <Tooltip title={departureAction}>
                     <IconButton
-                      aria-label={t('stay.closeTitle')}
+                      aria-label={departureAction}
                       onClick={() => onSelect({ id: stay.id, action: 'close' })}
                       sx={checkoutActionStyles}
                     >

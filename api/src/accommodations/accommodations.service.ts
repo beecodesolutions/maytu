@@ -289,7 +289,11 @@ export class AccommodationsService {
             ...parsed.data,
             pricing:
               parsed.data.pricing ??
-              defaultTypePricing(parsed.data.inventoryMode, camping.rates),
+              defaultTypePricing(
+                parsed.data.inventoryMode,
+                camping.rates,
+                parsed.data.kind,
+              ),
             campingId: context.camping.id,
           })
           const saved = await manager.save(row)
@@ -353,6 +357,7 @@ export class AccommodationsService {
                 ? parsed.data.pricing
                 : row.pricing,
             name: parsed.data.name ?? row.name,
+            kind: parsed.data.kind ?? row.kind,
             inventoryMode: parsed.data.inventoryMode ?? row.inventoryMode,
             maxOccupancy:
               parsed.data.maxOccupancy !== undefined
@@ -370,6 +375,7 @@ export class AccommodationsService {
             merged.data.pricing = defaultTypePricing(
               merged.data.inventoryMode,
               camping.rates,
+              merged.data.kind,
             )
           }
           if (parsed.data.pricing)
@@ -380,7 +386,10 @@ export class AccommodationsService {
               }),
             )
 
-          if (merged.data.inventoryMode !== row.inventoryMode) {
+          if (
+            merged.data.inventoryMode !== row.inventoryMode ||
+            merged.data.kind !== row.kind
+          ) {
             const [units, reservations] = await Promise.all([
               manager.count(AccommodationUnitEntity, {
                 where: { campingId: context.camping.id, typeId: row.id },
@@ -394,7 +403,7 @@ export class AccommodationsService {
             ])
             if (units || reservations)
               throw conflict(
-                'No se puede cambiar el modo de inventario con unidades o reservas asociadas',
+                'No se puede cambiar la modalidad o el inventario con unidades o reservas asociadas',
                 'INVENTORY_MODE_LOCKED',
               )
           }
@@ -962,6 +971,7 @@ export class AccommodationsService {
       id: row.id,
       campingId: row.campingId,
       name: row.name,
+      ...(row.kind === 'vehicle_storage' ? { kind: row.kind } : {}),
       inventoryMode: row.inventoryMode,
       pricing: row.pricing,
       maxOccupancy: row.maxOccupancy,

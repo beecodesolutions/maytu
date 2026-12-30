@@ -30,11 +30,16 @@ import {
   type ReservationResponse,
   type CampingProfile,
   type ReservationCreate,
+  type ReservationKind,
   todayInTimezone,
 } from '@camping/contracts'
 import DateRangeCalendar from './components/DateRangeCalendar'
 import ReservationDateSummary from './components/ReservationDateSummary'
+import OverlandVehicleIcon from './assets/OverlandVehicleIcon'
+import { BedDouble } from 'lucide-react'
+import LucideIcon from './components/LucideIcon'
 import CountrySelect from './checkIn/CountrySelect'
+import MoneyField from './components/MoneyField'
 import ReservationReview from './ReservationReview'
 import FlowDialogTitle from './components/FlowDialogTitle'
 import PaymentStep, { PaymentStepConfirm } from './components/PaymentStep'
@@ -93,10 +98,22 @@ export default function ReservationCreateDialog({
       (type.inventoryMode === 'unlimited' ||
         units.some((unit) => unit.enabled && unit.typeId === type.id)),
   )
+  const [requestedKind, setRequestedKind] = useState<ReservationKind | null>(
+    null,
+  )
+  const hasLodging = usableTypes.some((type) => type.kind !== 'vehicle_storage')
+  const hasStorage = usableTypes.some((type) => type.kind === 'vehicle_storage')
+  const storage =
+    hasStorage && (!hasLodging || requestedKind === 'vehicle_storage')
+  const matchingTypes = usableTypes.filter(
+    (type) => (type.kind === 'vehicle_storage') === storage,
+  )
   const [state, dispatch] = useReducer(creationReducer, initialCreationState)
   const [requestQuote, quoteRequest] = useReservationQuoteCreateMutation()
   const [createReservation] = useReservationCreateMutation()
   const [step, setStep] = useState(0)
+  const [agreedTotal, setAgreedTotal] = useState<number | ''>('')
+  const [adjustmentReason, setAdjustmentReason] = useState('')
   const [offers, setOffers] = useState<CreationQuote[] | null>(null)
   const [selected, setSelected] = useState<CreationQuote | null>(null)
   const [includeInsufficientCapacity, setIncludeInsufficientCapacity] =
@@ -156,13 +173,19 @@ export default function ReservationCreateDialog({
   )
   const offerGroups = [
     {
-      title: 'reservationCreate.campingOptions' as const,
-      kind: 'camping' as const,
+      title: t(
+        storage
+          ? 'vehicleStorage.withoutSpaces'
+          : 'reservationCreate.campingOptions',
+      ),
+      kind: storage ? ('vehicle_storage' as const) : ('camping' as const),
       offers: visibleOffers.filter(({ input }) => !input.unitId),
     },
     {
-      title: 'reservationCreate.roomOptions' as const,
-      kind: 'individual' as const,
+      title: t(
+        storage ? 'vehicleStorage.withSpaces' : 'reservationCreate.roomOptions',
+      ),
+      kind: storage ? ('vehicle_storage' as const) : ('individual' as const),
       offers: visibleOffers.filter(({ input }) => input.unitId),
     },
   ].filter((group) => group.offers.length > 0)
@@ -171,6 +194,9 @@ export default function ReservationCreateDialog({
   const loading = typesQuery.isLoading || unitsQuery.isLoading
   const inventoryError = typesQuery.isError || unitsQuery.isError
   const noInventory = !loading && !inventoryError && usableTypes.length === 0
+  const canChooseService = hasLodging && hasStorage
+  const choosingService =
+    canChooseService && !requestedKind && !locked && !loading && !inventoryError
   const quote = state.quote
   const balance = quote?.priceSnapshot.totalMinor ?? 0
   const paymentInput = payment.input(balance, todayInTimezone(profile.timezone))
@@ -180,9 +206,10 @@ export default function ReservationCreateDialog({
   useEffect(() => {
     if (open) {
       contentRef.current?.scrollTo({ top: 0 })
-      if (reviewing) contentRef.current?.focus({ preventScroll: true })
+      if (reviewing || (canChooseService && !choosingService))
+        contentRef.current?.focus({ preventScroll: true })
     }
-  }, [open, reviewing, step])
+  }, [open, reviewing, step, canChooseService, choosingService])
   const changed = () => {
     dispatch({ type: 'change' })
   }
@@ -190,6 +217,8 @@ export default function ReservationCreateDialog({
     searchRevision.current += 1
     setOffers(null)
     setSelected(null)
+    setAgreedTotal('')
+    setAdjustmentReason('')
     setValue('accommodationTypeId', '')
     setValue('unitId', '')
     setValue('capacityOverrideReason', '')
@@ -204,13 +233,14 @@ export default function ReservationCreateDialog({
     }
     const values = getValues()
     const searchInput = reservationSearchSchema.safeParse({
+      ...(storage ? { kind: 'vehicle_storage' } : {}),
       checkInDate: values.checkInDate,
       checkOutDate: values.checkOutDate,
-      adults: values.adults,
-      children: values.children,
-      infants: values.infants,
-      pets: values.pets ?? 0,
-      includeInsufficientCapacity,
+      adults: storage ? 0 : values.adults,
+      children: storage ? 0 : values.children,
+      infants: storage ? 0 : values.infants,
+      pets: storage ? 0 : (values.pets ?? 0),
+      includeInsufficientCapacity: !storage && includeInsufficientCapacity,
     })
     if (
       !searchInput.success ||
@@ -226,8 +256,15 @@ export default function ReservationCreateDialog({
     try {
       const { offers: results } = await searchOffers(searchInput.data).unwrap()
       if (revision !== searchRevision.current) return
-      setOffers(results.map((offer) => ({ ...offer, responsibleName: '' })))
-      if (results.length) setStep(1)
+      const found = results.map((offer) => ({ ...offer, responsibleName: '' }))
+      setOffers(found)
+      if (storage && found.length === 1) {
+        const [offer] = found
+        setSelected(offer)
+        setValue('accommodationTypeId', offer.input.accommodationTypeId)
+        setValue('unitId', offer.input.unitId ?? '')
+        setStep(2)
+      } else if (results.length) setStep(1)
     } catch {
       if (revision === searchRevision.current) setSearchError(true)
     } finally {
@@ -266,7 +303,15 @@ export default function ReservationCreateDialog({
       })
       return
     }
-    const input = reservationQuoteInput(values, selectedType)
+    const input = {
+      ...reservationQuoteInput(values, selectedType),
+      ...(storage && agreedTotal !== ''
+        ? {
+            agreedTotalMinor: agreedTotal,
+            priceAdjustmentReason: adjustmentReason.trim(),
+          }
+        : {}),
+    }
 
     dispatch({ type: 'quote-start' })
     try {
@@ -306,6 +351,9 @@ export default function ReservationCreateDialog({
       const result = await createReservation(attempt).unwrap()
       dispatch({ type: 'reset' })
       reset(reservationDefaults(profile.timezone))
+      setRequestedKind(null)
+      setAgreedTotal('')
+      setAdjustmentReason('')
       setStep(0)
       setOffers(null)
       setSelected(null)
@@ -337,6 +385,12 @@ export default function ReservationCreateDialog({
       const attempt = reservationCreateSchema.parse({
         ...quote.input,
         ...reservationContact(values),
+        ...(storage
+          ? {
+              licensePlate: values.licensePlate,
+              vehicleDescription: values.vehicleDescription,
+            }
+          : {}),
         acceptedTotalMinor: quote.priceSnapshot.totalMinor,
         idempotencyKey: createUuid(),
         ...(checkInOnCreate && { checkInOnCreate: true }),
@@ -364,15 +418,22 @@ export default function ReservationCreateDialog({
         onClose={onClose}
         closeDisabled={saving}
         id="reservation-create-title"
-        title={t(checkInOnCreate ? 'checkIn.title' : 'reservationCreate.title')}
+        title={t(
+          checkInOnCreate
+            ? storage && !choosingService
+              ? 'vehicleStorage.registerDelivery'
+              : 'checkIn.title'
+            : 'reservationCreate.title',
+        )}
         steps={[
+          ...(canChooseService ? [t('vehicleStorage.chooseService')] : []),
           t('reservationCreate.step1'),
           t('reservationCreate.step2'),
           t('reservationCreate.step3'),
           t('reservationCreate.step4'),
           t('paymentStep.title'),
         ]}
-        step={step}
+        step={canChooseService ? (choosingService ? 0 : step + 1) : step}
       />
       <Box
         component="form"
@@ -380,6 +441,7 @@ export default function ReservationCreateDialog({
         onSubmit={(event) => {
           event.preventDefault()
           if (
+            choosingService ||
             saving ||
             searching ||
             quoteRequest.isLoading ||
@@ -407,480 +469,643 @@ export default function ReservationCreateDialog({
           tabIndex={-1}
           sx={uiStyles.reservationCreateDialogDialogContent}
         >
-          <Stack {...uiProps.stackForm}>
-            {searchError && (
-              <Alert severity="error">
-                {t('reservationCreate.searchError')}
-              </Alert>
-            )}
-            {offers?.length === 0 && (
-              <Alert severity="info">{t('reservationCreate.noOffers')}</Alert>
-            )}
-            {step === 1 && offers && (
-              <Stack {...uiProps.stackForm}>
-                <ReservationDateSummary
-                  startDate={checkInDate}
-                  endDate={checkOutDate}
-                  today={todayInTimezone(profile.timezone)}
-                />
-                <Box sx={uiStyles.reservationOfferFilters}>
-                  <TextField
-                    select
-                    fullWidth
-                    label={t('reservationCreate.type')}
-                    slotProps={uiProps.selectWithEmptyOption}
-                    value={typeFilter}
-                    onChange={(event) => {
-                      setTypeFilter(event.target.value)
-                      setUnitFilter('')
-                    }}
+          {choosingService ? (
+            <Box sx={uiStyles.reservationServiceChoices}>
+              {(
+                [
+                  {
+                    kind: 'lodging',
+                    label: 'vehicleStorage.lodging',
+                    icon: BedDouble,
+                  },
+                  {
+                    kind: 'vehicle_storage',
+                    label: 'vehicleStorage.title',
+                    icon: null,
+                  },
+                ] as const
+              ).map(({ kind, label, icon }) => (
+                <Button
+                  key={kind}
+                  type="button"
+                  variant="outlined"
+                  color="inherit"
+                  sx={uiStyles.reservationServiceChoice(
+                    kind === 'vehicle_storage',
+                  )}
+                  onClick={() => {
+                    setRequestedKind(kind)
+                    setTypeFilter('')
+                    setUnitFilter('')
+                    searchChanged()
+                  }}
+                >
+                  <Box
+                    component="span"
+                    sx={uiStyles.reservationServiceChoiceIcon}
                   >
-                    <MenuItem value="">{t('reservationCreate.all')}</MenuItem>
-                    {usableTypes.map((type) => (
-                      <MenuItem key={type.id} value={type.id}>
-                        {type.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  {showUnitFilter && (
+                    {icon ? (
+                      <LucideIcon
+                        icon={icon}
+                        fontSize="large"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <OverlandVehicleIcon
+                        fontSize="large"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </Box>
+                  <Typography component="span" variant="subtitle1">
+                    {t(label)}
+                  </Typography>
+                </Button>
+              ))}
+            </Box>
+          ) : (
+            <Stack {...uiProps.stackForm}>
+              {searchError && (
+                <Alert severity="error">
+                  {t(
+                    storage
+                      ? 'vehicleStorage.searchError'
+                      : 'reservationCreate.searchError',
+                  )}
+                </Alert>
+              )}
+              {offers?.length === 0 && (
+                <Alert severity="info">{t('reservationCreate.noOffers')}</Alert>
+              )}
+              {step === 1 && offers && (
+                <Stack {...uiProps.stackForm}>
+                  <ReservationDateSummary
+                    startDate={checkInDate}
+                    endDate={checkOutDate}
+                    today={todayInTimezone(profile.timezone)}
+                  />
+                  <Box sx={uiStyles.reservationOfferFilters}>
                     <TextField
                       select
                       fullWidth
-                      label={t('reservationCreate.unit')}
+                      label={t(
+                        storage
+                          ? 'vehicleStorage.storageType'
+                          : 'reservationCreate.type',
+                      )}
                       slotProps={uiProps.selectWithEmptyOption}
-                      value={activeUnitFilter}
-                      onChange={(event) => setUnitFilter(event.target.value)}
+                      value={typeFilter}
+                      onChange={(event) => {
+                        setTypeFilter(event.target.value)
+                        setUnitFilter('')
+                      }}
                     >
                       <MenuItem value="">{t('reservationCreate.all')}</MenuItem>
-                      {filterUnits.map((unit) => (
-                        <MenuItem key={unit.id} value={unit.id}>
-                          {unit.name}
+                      {matchingTypes.map((type) => (
+                        <MenuItem key={type.id} value={type.id}>
+                          {type.name}
                         </MenuItem>
                       ))}
                     </TextField>
+                    {showUnitFilter && (
+                      <TextField
+                        select
+                        fullWidth
+                        label={t(
+                          storage
+                            ? 'vehicleStorage.space'
+                            : 'reservationCreate.unit',
+                        )}
+                        slotProps={uiProps.selectWithEmptyOption}
+                        value={activeUnitFilter}
+                        onChange={(event) => setUnitFilter(event.target.value)}
+                      >
+                        <MenuItem value="">
+                          {t('reservationCreate.all')}
+                        </MenuItem>
+                        {filterUnits.map((unit) => (
+                          <MenuItem key={unit.id} value={unit.id}>
+                            {unit.name}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    )}
+                  </Box>
+                  {offers.length > 0 && offerGroups.length === 0 && (
+                    <Alert severity="info">
+                      {t('reservationCreate.noOffers')}
+                    </Alert>
                   )}
-                </Box>
-                {offers.length > 0 && offerGroups.length === 0 && (
-                  <Alert severity="info">
-                    {t('reservationCreate.noOffers')}
-                  </Alert>
-                )}
-                <RadioGroup
-                  aria-label={t('reservationCreate.step2')}
-                  sx={uiStyles.reservationOfferGroups}
-                  value={
-                    selected
-                      ? `${selected.input.accommodationTypeId}:${selected.input.unitId ?? ''}`
-                      : ''
+                  <RadioGroup
+                    aria-label={t('reservationCreate.step2')}
+                    sx={uiStyles.reservationOfferGroups}
+                    value={
+                      selected
+                        ? `${selected.input.accommodationTypeId}:${selected.input.unitId ?? ''}`
+                        : ''
+                    }
+                  >
+                    {offerGroups.map((group) => (
+                      <Box
+                        key={group.title}
+                        sx={uiStyles.reservationOfferGroup}
+                      >
+                        {offerGroups.length > 1 && (
+                          <Typography variant="h3">
+                            <Stack
+                              component="span"
+                              {...uiProps.rowSmall}
+                              sx={uiStyles.alignCenter}
+                            >
+                              <AccommodationIdentityIcon kind={group.kind} />
+                              <span>{group.title}</span>
+                            </Stack>
+                          </Typography>
+                        )}
+                        {group.offers.map((offer) => {
+                          const { accommodationTypeId, unitId } = offer.input
+                          const key = `${accommodationTypeId}:${unitId ?? ''}`
+                          const typeName = types.find(
+                            ({ id }) => id === accommodationTypeId,
+                          )?.name
+                          const typeUnits = units.filter(
+                            (unit) =>
+                              unit.enabled &&
+                              unit.typeId === accommodationTypeId,
+                          )
+                          const unitName =
+                            typeUnits.length > 1
+                              ? typeUnits.find(({ id }) => id === unitId)?.name
+                              : undefined
+                          return (
+                            <FormControlLabel
+                              key={key}
+                              value={key}
+                              disableTypography
+                              sx={uiStyles.reservationOfferRow}
+                              control={<Radio size="small" />}
+                              label={
+                                <Box sx={uiStyles.reservationOfferDetails}>
+                                  <Typography
+                                    component="span"
+                                    variant="subtitle2"
+                                  >
+                                    {unitName ??
+                                      typeName ??
+                                      offer.accommodationName}
+                                  </Typography>
+                                  <Typography
+                                    component="span"
+                                    variant="subtitle2"
+                                    sx={uiStyles.tariffBreakdownAmount}
+                                  >
+                                    {formatMoney(
+                                      offer.priceSnapshot.totalMinor,
+                                      offer.priceSnapshot.currency,
+                                      i18n.language,
+                                    )}
+                                  </Typography>
+                                  <Box
+                                    sx={uiStyles.reservationOfferDescription}
+                                  >
+                                    {unitName &&
+                                      typeName &&
+                                      unitName !== typeName && (
+                                        <Typography
+                                          variant="body2"
+                                          color="text.secondary"
+                                        >
+                                          {typeName}
+                                        </Typography>
+                                      )}
+                                    {!storage && (
+                                      <ReservationOfferCapacity offer={offer} />
+                                    )}
+                                  </Box>
+                                </Box>
+                              }
+                              onChange={() => {
+                                setSelected(offer)
+                                setValue(
+                                  'accommodationTypeId',
+                                  offer.input.accommodationTypeId,
+                                )
+                                setValue('unitId', offer.input.unitId ?? '')
+                                if (offer !== selected) {
+                                  setAgreedTotal('')
+                                  setAdjustmentReason('')
+                                  setValue('capacityOverrideReason', '')
+                                  clearErrors('capacityOverrideReason')
+                                }
+                                changed()
+                              }}
+                            />
+                          )
+                        })}
+                      </Box>
+                    ))}
+                  </RadioGroup>
+                </Stack>
+              )}
+
+              {step === 2 && quoteRequest.isLoading && (
+                <Typography role="status">{t('checkIn.quoting')}</Typography>
+              )}
+              {state.error && (
+                <Alert severity="error">{errorText(state.error)}</Alert>
+              )}
+              {!locked && loading && (
+                <Typography role="status">{t('common.loading')}</Typography>
+              )}
+              {!locked && inventoryError && (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button onClick={retryInventory}>
+                      {t('common.retry')}
+                    </Button>
                   }
                 >
-                  {offerGroups.map((group) => (
-                    <Box key={group.title} sx={uiStyles.reservationOfferGroup}>
-                      {offerGroups.length > 1 && (
-                        <Typography variant="h3">
-                          <Stack
-                            component="span"
-                            {...uiProps.rowSmall}
-                            sx={uiStyles.alignCenter}
-                          >
-                            <AccommodationIdentityIcon kind={group.kind} />
-                            <span>{t(group.title)}</span>
-                          </Stack>
+                  {t('reservationCreate.inventoryError')}
+                </Alert>
+              )}
+              {!locked && noInventory && (
+                <Alert severity="info">
+                  {t('reservationCreate.noInventory')}
+                </Alert>
+              )}
+              <Box
+                component="fieldset"
+                hidden={step === 1 || step === 4}
+                disabled={
+                  locked ||
+                  loading ||
+                  inventoryError ||
+                  noInventory ||
+                  quoteRequest.isLoading
+                }
+                sx={uiStyles.fieldsetReset}
+              >
+                <Stack {...uiProps.stackForm} useFlexGap>
+                  <Box hidden={step !== 0}>
+                    <Stack {...uiProps.stackForm}>
+                      <DateRangeCalendar
+                        editable
+                        vehicleStorage={storage}
+                        startDate={checkInDate}
+                        endDate={checkOutDate}
+                        today={todayInTimezone(profile.timezone)}
+                        minDate={todayInTimezone(profile.timezone)}
+                        disabled={
+                          locked ||
+                          loading ||
+                          inventoryError ||
+                          noInventory ||
+                          searching
+                        }
+                        onChange={datesChanged}
+                        summaryField={
+                          <TextField
+                            name="nights"
+                            label={t('reservationCreate.nightsField')}
+                            sx={uiStyles.dateRangeNightsField}
+                            id="reservation-nights"
+                            type="number"
+                            required
+                            fullWidth
+                            value={nightsDraft ?? nights}
+                            onChange={(event) =>
+                              nightsChanged(event.target.value)
+                            }
+                            disabled={locked || !checkInDate}
+                            error={invalidNights}
+                            slotProps={{
+                              inputLabel: { shrink: true },
+                              htmlInput: {
+                                'aria-describedby': invalidNights
+                                  ? 'reservation-nights-error'
+                                  : undefined,
+                                min: 1,
+                                max: 366,
+                                step: 1,
+                                inputMode: 'numeric',
+                              },
+                            }}
+                          />
+                        }
+                      />
+                      {invalidNights && (
+                        <Typography
+                          id="reservation-nights-error"
+                          role="alert"
+                          variant="caption"
+                          color="error"
+                        >
+                          {t('reservationCreate.invalidNights')}
                         </Typography>
                       )}
-                      {group.offers.map((offer) => {
-                        const { accommodationTypeId, unitId } = offer.input
-                        const key = `${accommodationTypeId}:${unitId ?? ''}`
-                        const typeName = types.find(
-                          ({ id }) => id === accommodationTypeId,
-                        )?.name
-                        const unitName = units.find(
-                          ({ id }) => id === unitId,
-                        )?.name
-                        return (
-                          <FormControlLabel
-                            key={key}
-                            value={key}
-                            disableTypography
-                            sx={uiStyles.reservationOfferRow}
-                            control={<Radio size="small" />}
-                            label={
-                              <Box sx={uiStyles.reservationOfferDetails}>
-                                <Typography
-                                  component="span"
-                                  variant="subtitle2"
-                                >
-                                  {unitName ?? offer.accommodationName}
-                                </Typography>
-                                <Typography
-                                  component="span"
-                                  variant="subtitle2"
-                                  sx={uiStyles.tariffBreakdownAmount}
-                                >
-                                  {formatMoney(
-                                    offer.priceSnapshot.totalMinor,
-                                    offer.priceSnapshot.currency,
-                                    i18n.language,
-                                  )}
-                                </Typography>
-                                <Box sx={uiStyles.reservationOfferDescription}>
-                                  {unitName &&
-                                    typeName &&
-                                    unitName !== typeName && (
-                                      <Typography
-                                        variant="body2"
-                                        color="text.secondary"
-                                      >
-                                        {typeName}
-                                      </Typography>
-                                    )}
-                                  <ReservationOfferCapacity offer={offer} />
-                                </Box>
-                              </Box>
-                            }
-                            onChange={() => {
-                              setSelected(offer)
-                              setValue(
-                                'accommodationTypeId',
-                                offer.input.accommodationTypeId,
-                              )
-                              setValue('unitId', offer.input.unitId ?? '')
-                              if (offer !== selected) {
-                                setValue('capacityOverrideReason', '')
-                                clearErrors('capacityOverrideReason')
-                              }
+                      {!storage && (
+                        <>
+                          <Box sx={uiStyles.reservationGuestCountGrid}>
+                            <GuestCountFields
+                              ageRanges={profile.ageRanges}
+                              register={register}
+                              errors={errors}
+                              onChange={searchChanged}
+                            />
+                          </Box>
+                          <CapacitySearchOption
+                            checked={includeInsufficientCapacity}
+                            onChange={(value) => {
+                              setIncludeInsufficientCapacity(value)
+                              searchChanged()
+                            }}
+                          />
+                        </>
+                      )}
+                    </Stack>
+                  </Box>
+                  {step === 2 && selected && (
+                    <Stack {...uiProps.stackForm}>
+                      <ReservationReview
+                        quote={quote ?? selected}
+                        accommodationTitle={accommodationTitle}
+                        ageRanges={profile.ageRanges}
+                        today={todayInTimezone(profile.timezone)}
+                      />
+                      {storage && (
+                        <Stack {...uiProps.responsiveRow}>
+                          <MoneyField
+                            label={t('vehicleStorage.agreedTotal')}
+                            valueMinor={agreedTotal}
+                            currency={selected.priceSnapshot.currency}
+                            moneyDecimals={selected.priceSnapshot.moneyDecimals}
+                            onChangeMinor={(value) => {
+                              setAgreedTotal(value)
                               changed()
                             }}
                           />
-                        )
-                      })}
-                    </Box>
-                  ))}
-                </RadioGroup>
-              </Stack>
-            )}
-
-            {step === 2 && quoteRequest.isLoading && (
-              <Typography role="status">{t('checkIn.quoting')}</Typography>
-            )}
-            {state.error && (
-              <Alert severity="error">{errorText(state.error)}</Alert>
-            )}
-            {!locked && loading && (
-              <Typography role="status">{t('common.loading')}</Typography>
-            )}
-            {!locked && inventoryError && (
-              <Alert
-                severity="error"
-                action={
-                  <Button onClick={retryInventory}>{t('common.retry')}</Button>
-                }
-              >
-                {t('reservationCreate.inventoryError')}
-              </Alert>
-            )}
-            {!locked && noInventory && (
-              <Alert severity="info">
-                {t('reservationCreate.noInventory')}
-              </Alert>
-            )}
-            <Box
-              component="fieldset"
-              hidden={step === 1 || step === 4}
-              disabled={
-                locked ||
-                loading ||
-                inventoryError ||
-                noInventory ||
-                quoteRequest.isLoading
-              }
-              sx={uiStyles.fieldsetReset}
-            >
-              <Stack {...uiProps.stackForm} useFlexGap>
-                <Box hidden={step !== 0}>
-                  <Stack {...uiProps.stackForm}>
-                    <DateRangeCalendar
-                      editable
-                      startDate={checkInDate}
-                      endDate={checkOutDate}
-                      today={todayInTimezone(profile.timezone)}
-                      minDate={todayInTimezone(profile.timezone)}
-                      disabled={
-                        locked ||
-                        loading ||
-                        inventoryError ||
-                        noInventory ||
-                        searching
-                      }
-                      onChange={datesChanged}
-                      summaryField={
+                          {agreedTotal !== '' && (
+                            <TextField
+                              label={t('vehicleStorage.adjustmentReason')}
+                              required
+                              value={adjustmentReason}
+                              onChange={(event) => {
+                                setAdjustmentReason(event.target.value)
+                                changed()
+                              }}
+                              slotProps={{ htmlInput: { maxLength: 500 } }}
+                            />
+                          )}
+                        </Stack>
+                      )}
+                      {selected.capacityMatch === 'INSUFFICIENT' && (
                         <TextField
-                          name="nights"
-                          label={t('reservationCreate.nightsField')}
-                          sx={uiStyles.dateRangeNightsField}
-                          id="reservation-nights"
-                          type="number"
-                          required
                           fullWidth
-                          value={nightsDraft ?? nights}
-                          onChange={(event) =>
-                            nightsChanged(event.target.value)
-                          }
-                          disabled={locked || !checkInDate}
-                          error={invalidNights}
+                          label={t('pricing.capacityOverride')}
+                          error={!!errors.capacityOverrideReason}
+                          helperText={errorText(
+                            errors.capacityOverrideReason?.message,
+                          )}
                           slotProps={{
-                            inputLabel: { shrink: true },
-                            htmlInput: {
-                              'aria-describedby': invalidNights
-                                ? 'reservation-nights-error'
-                                : undefined,
-                              min: 1,
-                              max: 366,
-                              step: 1,
-                              inputMode: 'numeric',
-                            },
+                            htmlInput: register('capacityOverrideReason', {
+                              onChange: () => changed(),
+                            }),
                           }}
                         />
-                      }
-                    />
-                    {invalidNights && (
-                      <Typography
-                        id="reservation-nights-error"
-                        role="alert"
-                        variant="caption"
-                        color="error"
-                      >
-                        {t('reservationCreate.invalidNights')}
+                      )}
+                    </Stack>
+                  )}
+                  <Box hidden={step !== 3}>
+                    <Stack {...uiProps.stackForm}>
+                      <Typography>
+                        {accommodationTitle ?? quote?.accommodationName}
                       </Typography>
-                    )}
-                    <Box sx={uiStyles.reservationGuestCountGrid}>
-                      <GuestCountFields
-                        ageRanges={profile.ageRanges}
-                        register={register}
-                        errors={errors}
-                        onChange={searchChanged}
+                      <ReservationDateSummary
+                        startDate={checkInDate}
+                        endDate={checkOutDate}
+                        today={todayInTimezone(profile.timezone)}
                       />
-                    </Box>
-                    <CapacitySearchOption
-                      checked={includeInsufficientCapacity}
-                      onChange={(value) => {
-                        setIncludeInsufficientCapacity(value)
-                        searchChanged()
-                      }}
-                    />
-                  </Stack>
-                </Box>
-                {step === 2 && selected && (
-                  <Stack {...uiProps.stackForm}>
-                    <ReservationReview
-                      quote={quote ?? selected}
-                      accommodationTitle={accommodationTitle}
-                      ageRanges={profile.ageRanges}
-                      today={todayInTimezone(profile.timezone)}
-                    />
-                    {selected.capacityMatch === 'INSUFFICIENT' && (
                       <TextField
+                        label={t('checkIn.responsibleName')}
+                        required
                         fullWidth
-                        label={t('pricing.capacityOverride')}
-                        error={!!errors.capacityOverrideReason}
-                        helperText={errorText(
-                          errors.capacityOverrideReason?.message,
-                        )}
-                        slotProps={{
-                          htmlInput: register('capacityOverrideReason', {
-                            onChange: () => changed(),
-                          }),
-                        }}
+                        autoComplete="name"
+                        error={!!errors.responsibleName}
+                        helperText={errorText(errors.responsibleName?.message)}
+                        slotProps={{ htmlInput: register('responsibleName') }}
                       />
-                    )}
-                  </Stack>
-                )}
-                <Box hidden={step !== 3}>
-                  <Stack {...uiProps.stackForm}>
-                    <Typography>
-                      {accommodationTitle ?? quote?.accommodationName}
-                    </Typography>
-                    <ReservationDateSummary
-                      startDate={checkInDate}
-                      endDate={checkOutDate}
-                      today={todayInTimezone(profile.timezone)}
-                    />
-                    <TextField
-                      label={t('checkIn.responsibleName')}
-                      required
-                      fullWidth
-                      autoComplete="name"
-                      error={!!errors.responsibleName}
-                      helperText={errorText(errors.responsibleName?.message)}
-                      slotProps={{ htmlInput: register('responsibleName') }}
-                    />
-                    <Stack {...uiProps.responsiveRow}>
-                      <Controller
-                        name="nationality"
-                        control={control}
-                        render={({ field }) => (
-                          <CountrySelect
-                            label={t('checkIn.nationality')}
-                            value={field.value}
-                            inputRef={field.ref}
-                            onBlur={field.onBlur}
-                            disabled={
-                              locked || loading || inventoryError || noInventory
-                            }
-                            error={errorText(errors.nationality?.message)}
-                            onChange={(country) => {
-                              field.onChange(country)
-                              if (!getFieldState('phoneCountry').isDirty)
-                                setValue('phoneCountry', country)
+                      {storage && (
+                        <Stack {...uiProps.responsiveRow}>
+                          <TextField
+                            label={t('checkIn.licensePlate')}
+                            error={!!errors.licensePlate}
+                            helperText={errorText(errors.licensePlate?.message)}
+                            slotProps={{ htmlInput: register('licensePlate') }}
+                          />
+                          <TextField
+                            label={t('checkIn.vehicleDescription')}
+                            error={!!errors.vehicleDescription}
+                            helperText={errorText(
+                              errors.vehicleDescription?.message,
+                            )}
+                            slotProps={{
+                              htmlInput: register('vehicleDescription'),
                             }}
                           />
-                        )}
+                        </Stack>
+                      )}
+                      {!storage && (
+                        <Stack {...uiProps.responsiveRow}>
+                          <Controller
+                            name="nationality"
+                            control={control}
+                            render={({ field }) => (
+                              <CountrySelect
+                                label={t('checkIn.nationality')}
+                                value={field.value}
+                                inputRef={field.ref}
+                                onBlur={field.onBlur}
+                                disabled={
+                                  locked ||
+                                  loading ||
+                                  inventoryError ||
+                                  noInventory
+                                }
+                                error={errorText(errors.nationality?.message)}
+                                onChange={(country) => {
+                                  field.onChange(country)
+                                  if (!getFieldState('phoneCountry').isDirty)
+                                    setValue('phoneCountry', country)
+                                }}
+                              />
+                            )}
+                          />
+                          <TextField
+                            label={t('checkIn.document')}
+                            fullWidth
+                            error={!!errors.document}
+                            helperText={errorText(errors.document?.message)}
+                            slotProps={{ htmlInput: register('document') }}
+                          />
+                        </Stack>
+                      )}
+                      <Box sx={uiStyles.contactFields}>
+                        <Controller
+                          name="phoneCountry"
+                          control={control}
+                          render={({ field }) => (
+                            <CountrySelect
+                              label={t('checkIn.phoneCountryCode')}
+                              value={field.value}
+                              inputRef={field.ref}
+                              onBlur={field.onBlur}
+                              onChange={field.onChange}
+                              disabled={
+                                locked ||
+                                loading ||
+                                inventoryError ||
+                                noInventory
+                              }
+                              error={errorText(errors.phoneCountry?.message)}
+                              callingCode
+                            />
+                          )}
+                        />
+                        <TextField
+                          label={t('checkIn.phone')}
+                          type="tel"
+                          fullWidth
+                          autoComplete="tel-national"
+                          error={!!errors.phone}
+                          helperText={errorText(errors.phone?.message)}
+                          slotProps={{ htmlInput: register('phone') }}
+                        />
+                      </Box>
+                      <TextField
+                        label={t('reservationCreate.email')}
+                        type="email"
+                        fullWidth
+                        autoComplete="email"
+                        error={!!errors.email}
+                        helperText={errorText(errors.email?.message)}
+                        slotProps={{ htmlInput: register('email') }}
                       />
                       <TextField
-                        label={t('checkIn.document')}
+                        label={t('reservationCreate.source')}
                         fullWidth
-                        error={!!errors.document}
-                        helperText={errorText(errors.document?.message)}
-                        slotProps={{ htmlInput: register('document') }}
+                        required
+                        error={!!errors.source}
+                        helperText={errorText(errors.source?.message)}
+                        slotProps={{ htmlInput: register('source') }}
+                      />
+                      <TextField
+                        label={t('reservationCreate.notes')}
+                        multiline
+                        minRows={2}
+                        fullWidth
+                        error={!!errors.notes}
+                        helperText={errorText(errors.notes?.message)}
+                        slotProps={{ htmlInput: register('notes') }}
                       />
                     </Stack>
-                    <Box sx={uiStyles.contactFields}>
-                      <Controller
-                        name="phoneCountry"
-                        control={control}
-                        render={({ field }) => (
-                          <CountrySelect
-                            label={t('checkIn.phoneCountryCode')}
-                            value={field.value}
-                            inputRef={field.ref}
-                            onBlur={field.onBlur}
-                            onChange={field.onChange}
-                            disabled={
-                              locked || loading || inventoryError || noInventory
-                            }
-                            error={errorText(errors.phoneCountry?.message)}
-                            callingCode
-                          />
-                        )}
-                      />
-                      <TextField
-                        label={t('checkIn.phone')}
-                        type="tel"
-                        fullWidth
-                        autoComplete="tel-national"
-                        error={!!errors.phone}
-                        helperText={errorText(errors.phone?.message)}
-                        slotProps={{ htmlInput: register('phone') }}
-                      />
-                    </Box>
-                    <TextField
-                      label={t('reservationCreate.email')}
-                      type="email"
-                      fullWidth
-                      autoComplete="email"
-                      error={!!errors.email}
-                      helperText={errorText(errors.email?.message)}
-                      slotProps={{ htmlInput: register('email') }}
-                    />
-                    <TextField
-                      label={t('reservationCreate.source')}
-                      fullWidth
-                      required
-                      error={!!errors.source}
-                      helperText={errorText(errors.source?.message)}
-                      slotProps={{ htmlInput: register('source') }}
-                    />
-                    <TextField
-                      label={t('reservationCreate.notes')}
-                      multiline
-                      minRows={2}
-                      fullWidth
-                      error={!!errors.notes}
-                      helperText={errorText(errors.notes?.message)}
-                      slotProps={{ htmlInput: register('notes') }}
-                    />
-                  </Stack>
-                </Box>
-              </Stack>
-            </Box>
-            {step === 4 && quote && (
-              <PaymentStep
-                totalLabel={t('reservationCreate.totalLabel')}
-                payment={payment}
-                balance={quote.priceSnapshot.totalMinor}
-                currency={quote.priceSnapshot.currency}
-                moneyDecimals={quote.priceSnapshot.moneyDecimals}
-                busy={locked || saving}
-              />
-            )}
-          </Stack>
+                  </Box>
+                </Stack>
+              </Box>
+              {step === 4 && quote && (
+                <PaymentStep
+                  totalLabel={t('reservationCreate.totalLabel')}
+                  payment={payment}
+                  balance={quote.priceSnapshot.totalMinor}
+                  currency={quote.priceSnapshot.currency}
+                  moneyDecimals={quote.priceSnapshot.moneyDecimals}
+                  busy={locked || saving}
+                />
+              )}
+            </Stack>
+          )}
         </DialogContent>
-        <DialogActions sx={uiStyles.reservationCreateDialogDialogActions}>
-          {step > 0 && !locked && (
-            <Button
-              onClick={() => {
-                if (step < 3) changed()
-                setStep(step - 1)
-              }}
-              disabled={saving || searching || quoteRequest.isLoading}
-            >
-              {t('reservationCreate.back')}
-            </Button>
-          )}
-          {step === 4 && quote && !locked ? (
-            <PaymentStepConfirm
-              busy={
-                isSubmitting ||
-                saving ||
-                loading ||
-                inventoryError ||
-                noInventory
-              }
-              canConfirm={canConfirm}
-              label={
-                checkInOnCreate
-                  ? t('reservationCreate.checkInFor', {
-                      amount: formatMoney(
-                        quote.priceSnapshot.totalMinor,
-                        quote.priceSnapshot.currency,
-                        i18n.language,
-                      ),
-                    })
-                  : undefined
-              }
-              hasPayment={paymentInput !== null}
-            />
-          ) : (
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={
-                searching ||
-                (step === 0 && !nights) ||
-                (step === 1 && !selected) ||
-                saving ||
-                invalidNights ||
-                isSubmitting ||
-                quoteRequest.isLoading ||
-                (!locked && (loading || inventoryError || noInventory))
-              }
-            >
-              {saving
-                ? t('checkIn.saving')
-                : state.phase === 'uncertain'
-                  ? t('reservationCreate.retrySave')
-                  : quoteRequest.isLoading
-                    ? t('checkIn.quoting')
-                    : t(
-                        step === 0
-                          ? 'reservationCreate.search'
-                          : step === 2
-                            ? 'reservationCreate.enterDetails'
-                            : 'reservationCreate.continue',
-                      )}
-            </Button>
-          )}
-        </DialogActions>
+        {!choosingService && (
+          <DialogActions sx={uiStyles.reservationCreateDialogDialogActions}>
+            {(step > 0 || (canChooseService && !!requestedKind)) && !locked && (
+              <Button
+                onClick={() => {
+                  if (step === 0) {
+                    setRequestedKind(null)
+                    searchChanged()
+                    return
+                  }
+                  if (step < 3) changed()
+                  setStep(step - 1)
+                }}
+                disabled={saving || searching || quoteRequest.isLoading}
+              >
+                {t('reservationCreate.back')}
+              </Button>
+            )}
+            {step === 4 && quote && !locked ? (
+              <PaymentStepConfirm
+                busy={
+                  isSubmitting ||
+                  saving ||
+                  loading ||
+                  inventoryError ||
+                  noInventory
+                }
+                canConfirm={canConfirm}
+                label={
+                  checkInOnCreate
+                    ? t(
+                        storage
+                          ? 'vehicleStorage.deliveryFor'
+                          : 'reservationCreate.checkInFor',
+                        {
+                          amount: formatMoney(
+                            quote.priceSnapshot.totalMinor,
+                            quote.priceSnapshot.currency,
+                            i18n.language,
+                          ),
+                        },
+                      )
+                    : undefined
+                }
+                hasPayment={paymentInput !== null}
+              />
+            ) : (
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={
+                  searching ||
+                  (step === 0 && !nights) ||
+                  (step === 1 && !selected) ||
+                  (step === 2 &&
+                    agreedTotal !== '' &&
+                    !adjustmentReason.trim()) ||
+                  saving ||
+                  invalidNights ||
+                  isSubmitting ||
+                  quoteRequest.isLoading ||
+                  (!locked && (loading || inventoryError || noInventory))
+                }
+              >
+                {saving
+                  ? t('checkIn.saving')
+                  : state.phase === 'uncertain'
+                    ? t('reservationCreate.retrySave')
+                    : quoteRequest.isLoading
+                      ? t('checkIn.quoting')
+                      : t(
+                          step === 0
+                            ? 'reservationCreate.search'
+                            : step === 2
+                              ? 'reservationCreate.enterDetails'
+                              : 'reservationCreate.continue',
+                        )}
+              </Button>
+            )}
+          </DialogActions>
+        )}
       </Box>
     </Dialog>
   )

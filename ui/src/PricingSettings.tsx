@@ -54,7 +54,11 @@ function initialPricing(
 ): AccommodationPricing {
   return {
     ...(type?.pricing ??
-      defaultTypePricing(type?.inventoryMode ?? 'individual', profile.rates)),
+      defaultTypePricing(
+        type?.inventoryMode ?? 'individual',
+        profile.rates,
+        type?.kind,
+      )),
     baseNightlyPriceMinor: type?.baseNightlyPriceMinor ?? 0,
   }
 }
@@ -149,8 +153,27 @@ export default function PricingSettings({
                   onClick={() => setSelection({ mode: 'edit', id: item.id })}
                 >
                   <ListItemText
-                    primary={<Stack component="span" {...uiProps.rowSmall} sx={uiStyles.alignCenter}><AccommodationIdentityIcon kind={item.inventoryMode === 'unlimited' ? 'camping' : 'individual'} />{item.name}</Stack>}
-                    secondary={t(`pricing.${item.inventoryMode}`)}
+                    primary={
+                      <Stack
+                        component="span"
+                        {...uiProps.rowSmall}
+                        sx={uiStyles.alignCenter}
+                      >
+                        <AccommodationIdentityIcon
+                          kind={
+                            item.inventoryMode === 'unlimited'
+                              ? 'camping'
+                              : 'individual'
+                          }
+                        />
+                        {item.name}
+                      </Stack>
+                    }
+                    secondary={
+                      item.kind === 'vehicle_storage'
+                        ? `${t('vehicleStorage.title')} · ${t(item.inventoryMode === 'individual' ? 'vehicleStorage.withSpaces' : 'vehicleStorage.withoutSpaces')}`
+                        : t(`pricing.${item.inventoryMode}`)
+                    }
                     slotProps={{ primary: { sx: uiStyles.strongWrappedText } }}
                   />
                 </ListItemButton>
@@ -190,6 +213,8 @@ function TypePricingEditor({
 }) {
   const { t, i18n } = useTranslation()
   const editorId = useId()
+  const [kind, setKind] = useState(type?.kind ?? 'lodging')
+  const storage = kind === 'vehicle_storage'
   const [name, setName] = useState(type?.name ?? '')
   const [inventoryMode, setMode] = useState<AccommodationType['inventoryMode']>(
     type?.inventoryMode ?? 'individual',
@@ -228,8 +253,10 @@ function TypePricingEditor({
     const { baseNightlyPriceMinor: _base, ...settings } = parsed.data
     const body = {
       name,
+      ...(storage ? { kind } : {}),
       inventoryMode,
-      maxOccupancy: inventoryMode === 'unlimited' ? null : capacity,
+      maxOccupancy:
+        inventoryMode === 'unlimited' ? null : storage ? 1 : capacity,
       baseNightlyPriceMinor: pricing.baseNightlyPriceMinor,
       pricing: settings,
     }
@@ -256,6 +283,35 @@ function TypePricingEditor({
           onChange={(e) => setName(e.target.value)}
           required
         />
+        {!type && (
+          <TextField
+            select
+            label={t('vehicleStorage.modality')}
+            value={kind}
+            onChange={(event) => {
+              const nextKind =
+                event.target.value === 'vehicle_storage'
+                  ? 'vehicle_storage'
+                  : 'lodging'
+              const nextMode =
+                nextKind === 'vehicle_storage' && inventoryMode === 'shared'
+                  ? 'individual'
+                  : inventoryMode
+              setKind(nextKind)
+              setMode(nextMode)
+              setPricing({
+                ...pricing,
+                basis: defaultTypePricing(nextMode, profile.rates, nextKind)
+                  .basis,
+              })
+            }}
+          >
+            <MenuItem value="lodging">{t('vehicleStorage.lodging')}</MenuItem>
+            <MenuItem value="vehicle_storage">
+              {t('vehicleStorage.title')}
+            </MenuItem>
+          </TextField>
+        )}
         <Box sx={uiStyles.formGrid}>
           <TextField
             select
@@ -269,7 +325,10 @@ function TypePricingEditor({
                 mode === 'unlimited'
               ) {
                 setMode(mode)
-                if (mode === 'shared' || inventoryMode === 'shared' || !type) {
+                if (
+                  !storage &&
+                  (mode === 'shared' || inventoryMode === 'shared' || !type)
+                ) {
                   setPricing({
                     ...pricing,
                     basis:
@@ -283,13 +342,21 @@ function TypePricingEditor({
               }
             }}
           >
-            {(['individual', 'unlimited', 'shared'] as const).map((mode) => (
-              <MenuItem key={mode} value={mode}>
-                {t(`pricing.${mode}`)}
-              </MenuItem>
-            ))}
+            {(['individual', 'unlimited', 'shared'] as const)
+              .filter((mode) => !storage || mode !== 'shared')
+              .map((mode) => (
+                <MenuItem key={mode} value={mode}>
+                  {storage
+                    ? t(
+                        mode === 'individual'
+                          ? 'vehicleStorage.withSpaces'
+                          : 'vehicleStorage.withoutSpaces',
+                      )
+                    : t(`pricing.${mode}`)}
+                </MenuItem>
+              ))}
           </TextField>
-          {inventoryMode !== 'unlimited' && (
+          {!storage && inventoryMode !== 'unlimited' && (
             <TextField
               type="number"
               label={t('pricing.capacity')}
@@ -299,36 +366,42 @@ function TypePricingEditor({
           )}
         </Box>
         <Box sx={uiStyles.formGrid}>
-          <TextField
-            select
-            label={t('pricing.basis')}
-            value={pricing.basis}
-            disabled={inventoryMode === 'shared'}
-            onChange={(e) => {
-              const basis = e.target.value
-              if (
-                basis === 'per_unit' ||
-                basis === 'per_person' ||
-                basis === 'per_bed'
-              )
-                setPricing({ ...pricing, basis })
-            }}
-          >
-            {(['per_unit', 'per_person'] as const).map((basis) => (
-              <MenuItem key={basis} value={basis}>
-                {t(`pricing.${basis}`)}
-              </MenuItem>
-            ))}
-            {inventoryMode === 'shared' && (
-              <MenuItem value="per_bed">{t('pricing.per_bed')}</MenuItem>
-            )}
-          </TextField>
+          {!storage && (
+            <TextField
+              select
+              label={t('pricing.basis')}
+              value={pricing.basis}
+              disabled={inventoryMode === 'shared'}
+              onChange={(e) => {
+                const basis = e.target.value
+                if (
+                  basis === 'per_unit' ||
+                  basis === 'per_person' ||
+                  basis === 'per_bed'
+                )
+                  setPricing({ ...pricing, basis })
+              }}
+            >
+              {(['per_unit', 'per_person'] as const).map((basis) => (
+                <MenuItem key={basis} value={basis}>
+                  {t(`pricing.${basis}`)}
+                </MenuItem>
+              ))}
+              {inventoryMode === 'shared' && (
+                <MenuItem value="per_bed">{t('pricing.per_bed')}</MenuItem>
+              )}
+            </TextField>
+          )}
           {pricing.basis !== 'per_person' &&
-            money(t('pricing.base'), pricing.baseNightlyPriceMinor, (value) =>
-              setPricing({ ...pricing, baseNightlyPriceMinor: value }),
+            money(
+              t(storage ? 'vehicleStorage.perNight' : 'pricing.base'),
+              pricing.baseNightlyPriceMinor,
+              (value) =>
+                setPricing({ ...pricing, baseNightlyPriceMinor: value }),
             )}
         </Box>
-        {pricing.basis === 'per_unit' &&
+        {!storage &&
+          pricing.basis === 'per_unit' &&
           categories.map((category) => (
             <Stack key={category} {...uiProps.stackSmall}>
               <Typography>{t(`checkIn.${category}`)}</Typography>
@@ -379,9 +452,10 @@ function TypePricingEditor({
                 )}
               </Box>
             ))}
-          {money(t('pricing.pets'), pricing.petNightlyPriceMinor, (value) =>
-            setPricing({ ...pricing, petNightlyPriceMinor: value }),
-          )}
+          {!storage &&
+            money(t('pricing.pets'), pricing.petNightlyPriceMinor, (value) =>
+              setPricing({ ...pricing, petNightlyPriceMinor: value }),
+            )}
         </Box>
         <Box>
           <Accordion disableGutters>
@@ -426,11 +500,16 @@ function TypePricingEditor({
                       <Box sx={uiStyles.formGrid}>
                         {pricing.basis !== 'per_person' &&
                           money(
-                            t('pricing.base'),
+                            t(
+                              storage
+                                ? 'vehicleStorage.perNight'
+                                : 'pricing.base',
+                            ),
                             rate.baseNightlyPriceMinor,
                             (v) => setRate({ baseNightlyPriceMinor: v }),
                           )}
-                        {pricing.basis !== 'per_bed' &&
+                        {!storage &&
+                          pricing.basis !== 'per_bed' &&
                           categories.map((c) => (
                             <Box key={c}>
                               {money(
@@ -452,11 +531,12 @@ function TypePricingEditor({
                               )}
                             </Box>
                           ))}
-                        {money(
-                          t('pricing.pets'),
-                          rate.petNightlyPriceMinor,
-                          (v) => setRate({ petNightlyPriceMinor: v }),
-                        )}
+                        {!storage &&
+                          money(
+                            t('pricing.pets'),
+                            rate.petNightlyPriceMinor,
+                            (v) => setRate({ petNightlyPriceMinor: v }),
+                          )}
                       </Box>
                       <Button
                         onClick={() =>
@@ -658,6 +738,7 @@ function TypePricingEditor({
 }
 function UnitSettings({ type }: { type: AccommodationType }) {
   const { t } = useTranslation()
+  const storage = type.kind === 'vehicle_storage'
   const sectionId = useId()
   const [expandedUnit, setExpandedUnit] = useState<string | null>(null)
   const units = useAccommodationUnitsQuery({ typeId: type.id })
@@ -665,7 +746,7 @@ function UnitSettings({ type }: { type: AccommodationType }) {
   const [capacity, setCapacity] = useState(type.maxOccupancy ?? 1)
   const [create, status] = useCreateAccommodationUnitMutation()
   return (
-    <SectionCard title={t('pricing.units')}>
+    <SectionCard title={t(storage ? 'vehicleStorage.spaces' : 'pricing.units')}>
       {units.isLoading && (
         <Typography role="status">{t('common.loading')}</Typography>
       )}
@@ -694,6 +775,7 @@ function UnitSettings({ type }: { type: AccommodationType }) {
               <UnitEditor
                 key={unit.updatedAt}
                 unit={unit}
+                storage={storage}
                 shared={type.inventoryMode === 'shared'}
               />
             </AccordionDetails>
@@ -705,12 +787,14 @@ function UnitSettings({ type }: { type: AccommodationType }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <TextField
-        type="number"
-        label={t('pricing.capacity')}
-        value={capacity}
-        onChange={(e) => setCapacity(Number(e.target.value))}
-      />
+      {!storage && (
+        <TextField
+          type="number"
+          label={t('pricing.capacity')}
+          value={capacity}
+          onChange={(e) => setCapacity(Number(e.target.value))}
+        />
+      )}
       <Button
         disabled={status.isLoading || !name.trim()}
         onClick={() =>
@@ -725,7 +809,7 @@ function UnitSettings({ type }: { type: AccommodationType }) {
             .catch(() => {})
         }
       >
-        {t('pricing.addUnit')}
+        {t(storage ? 'vehicleStorage.addSpace' : 'pricing.addUnit')}
       </Button>
       {(units.isError || status.isError) && (
         <Alert severity="error">{t('settings.saveError')}</Alert>
@@ -786,9 +870,11 @@ function BedSettings({ unitId }: { unitId: string }) {
 function UnitEditor({
   unit,
   shared,
+  storage,
 }: {
   unit: AccommodationUnit
   shared: boolean
+  storage: boolean
 }) {
   const { t } = useTranslation()
   const [name, setName] = useState(unit.name)
@@ -802,12 +888,14 @@ function UnitEditor({
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <TextField
-        type="number"
-        label={t('pricing.capacity')}
-        value={capacity}
-        onChange={(e) => setCapacity(Number(e.target.value))}
-      />
+      {!storage && (
+        <TextField
+          type="number"
+          label={t('pricing.capacity')}
+          value={capacity}
+          onChange={(e) => setCapacity(Number(e.target.value))}
+        />
+      )}
       <FormControlLabel
         label={t('pricing.enabled')}
         control={

@@ -53,7 +53,7 @@ export class StayController {
   @ApiQuery({
     name: 'accommodation',
     required: false,
-    enum: ['total', 'camping', 'individual'],
+    enum: ['total', 'camping', 'individual', 'vehicle_storage'],
   })
   @ApiQuery({ name: 'status', required: false, enum: ['active', 'closed'] })
   @ApiQuery({

@@ -204,6 +204,13 @@ export class ReservationCheckInService {
       context.camping.id,
       reservationId,
     )
+    if (reservation.kind === 'vehicle_storage')
+      input = {
+        ...input,
+        hasVehicle: true,
+        vehicleDescription: reservation.vehicleDescription,
+        licensePlate: reservation.licensePlate,
+      }
     const existingStay = await manager.findOne(StayEntity, {
       where: {
         campingId: context.camping.id,
@@ -253,6 +260,7 @@ export class ReservationCheckInService {
       campingId: context.camping.id,
       createdById: context.user.id,
       reservationId: reservation.id,
+      kind: reservation.kind,
       responsibleName: reservation.responsibleName,
       document: reservation.document ?? '',
       nationality: reservation.nationality ?? '',
@@ -405,6 +413,7 @@ export class ReservationCheckInService {
       reservation.adults,
       reservation.children,
       reservation.infants,
+      reservation.pets,
     )
     return snapshot
   }

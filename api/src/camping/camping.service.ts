@@ -37,18 +37,24 @@ export class CampingService {
     const row = await this.dataSource
       .getRepository(StayEntity)
       .createQueryBuilder('stay')
-      .select('COUNT(stay.id)', 'groups')
+      .select("COUNT(*) FILTER (WHERE stay.kind = 'lodging')", 'groups')
+      .addSelect(
+        "COUNT(*) FILTER (WHERE stay.kind = 'vehicle_storage')",
+        'storedVehicles',
+      )
       .addSelect(
         'COALESCE(SUM(stay.adults + stay.children + stay.infants), 0)',
         'people',
       )
-      .addSelect(
-        'COALESCE(SUM(CASE WHEN stay.has_vehicle THEN 1 ELSE 0 END), 0)',
-        'vehicles',
-      )
+      .addSelect('COUNT(*) FILTER (WHERE stay.has_vehicle)', 'vehicles')
       .where('stay.camping_id = :campingId', { campingId: camping.id })
       .andWhere('stay.closed_at IS NULL')
-      .getRawOne<{ groups: string; people: string; vehicles: string }>()
+      .getRawOne<{
+        groups: string
+        people: string
+        vehicles: string
+        storedVehicles: string
+      }>()
     const stays = await this.dataSource.getRepository(StayEntity).find({
       where: { campingId: camping.id },
       relations: { extras: true, payments: true },
@@ -78,6 +84,7 @@ export class CampingService {
       activeGroups: Number(row?.groups ?? 0),
       activePeople: Number(row?.people ?? 0),
       activeVehicles: Number(row?.vehicles ?? 0),
+      activeStoredVehicles: Number(row?.storedVehicles ?? 0),
       pendingAmountMinor: balances.get(camping.currency) ?? 0,
       pendingBalances: [...balances]
         .sort(([left], [right]) => left.localeCompare(right))

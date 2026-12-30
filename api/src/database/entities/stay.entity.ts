@@ -1,3 +1,4 @@
+import type { ReservationKind } from '@camping/contracts'
 import {
   Column,
   Entity,
@@ -24,6 +25,9 @@ import { ReservationEntity } from './reservation.entity'
 @Entity({ name: 'stays' })
 @Index('idx_stays_camping_closed', ['campingId', 'closedAt'])
 export class StayEntity {
+  @Column({ type: 'varchar', length: 16, default: 'lodging' })
+  kind!: ReservationKind
+
   @PrimaryGeneratedColumn('uuid')
   id!: string
 

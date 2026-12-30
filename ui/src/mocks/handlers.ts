@@ -170,7 +170,7 @@ export const handlers = [
     const accommodation = url.searchParams.get('accommodation')
     // Demo stays are walk-ins without an individual accommodation reservation.
     const filtered = stays.filter((stay) =>
-      accommodation === 'individual'
+      accommodation === 'individual' || accommodation === 'vehicle_storage'
         ? false
         : status === 'closed'
           ? !!stay.closure

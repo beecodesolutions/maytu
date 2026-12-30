@@ -2,6 +2,7 @@ import { uiProps, uiStyles } from './app/theme'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Box, Stack, SvgIcon } from '@mui/material'
+import OverlandVehicleIcon from './assets/OverlandVehicleIcon'
 import { Users } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import type {
@@ -15,6 +16,13 @@ export function AccommodationIdentityIcon({
   kind: AccommodationIdentityKind
 }) {
   if (kind === 'neutral') return null
+  if (kind === 'vehicle_storage')
+    return (
+      <OverlandVehicleIcon
+        aria-hidden="true"
+        sx={uiStyles.vehicleStoragePictogram}
+      />
+    )
   return (
     <SvgIcon
       aria-hidden="true"

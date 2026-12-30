@@ -92,7 +92,12 @@ function TypeSummary({ type, summary }: TypeAvailability) {
 
   return summary.tone === 'unlimited' ? (
     <Typography variant="body2" color="text.secondary">
-      {t('calendar.unlimitedReservations', { count: summary.reserved })}
+      {t(
+        type.kind === 'vehicle_storage'
+          ? 'vehicleStorage.expectedVehicles'
+          : 'calendar.unlimitedReservations',
+        { count: summary.reserved },
+      )}
     </Typography>
   ) : (
     <Box sx={uiStyles.dayDetailChips}>
@@ -200,7 +205,8 @@ function DayDetail({
   }, [readReservations, date, typeId])
   const currentReservations = reservationState.items
   return (
-    <SectionCard flat
+    <SectionCard
+      flat
       titleId="calendar-day-detail-title"
       title={formatCalendarDate(date, i18n.language, { style: 'full' })}
     >
@@ -228,7 +234,16 @@ function DayDetail({
                   variant={typeId === undefined ? 'body1' : 'h3'}
                   sx={typeId === undefined ? uiStyles.boldText : undefined}
                 >
-                  <Box component="span" sx={uiStyles.inventoryLabel}><AccommodationIdentityIcon kind={type.inventoryMode === 'unlimited' ? 'camping' : 'individual'} />{type.name}</Box>
+                  <Box component="span" sx={uiStyles.inventoryLabel}>
+                    <AccommodationIdentityIcon
+                      kind={
+                        type.inventoryMode === 'unlimited'
+                          ? 'camping'
+                          : 'individual'
+                      }
+                    />
+                    {type.name}
+                  </Box>
                 </Typography>
                 <TypeSummary type={type} summary={summary} />
               </Stack>
@@ -253,10 +268,20 @@ function DayDetail({
               key={reservation.id}
               event={{
                 ...reservation,
+                vehicleLabel:
+                  reservation.kind === 'vehicle_storage'
+                    ? [reservation.licensePlate, reservation.vehicleDescription]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : undefined,
                 startDate: reservation.checkInDate,
                 endDate: reservation.checkOutDate,
               }}
-              statusLabel={t(`calendar.status.${reservation.status}`)}
+              statusLabel={t(
+                reservation.kind === 'vehicle_storage'
+                  ? `vehicleStorage.status.${reservation.status}`
+                  : `calendar.status.${reservation.status}`,
+              )}
               onOpen={() =>
                 openWorkspaceDialog({
                   kind: 'reservation-detail',
@@ -433,7 +458,8 @@ export default function AvailabilityCalendar({
 
   return (
     <Box sx={uiStyles.availabilityWorkspace}>
-      <SectionCard flat
+      <SectionCard
+        flat
         title={t('calendar.title')}
         subtitle={t('navigation.reservationsHelp')}
       >
@@ -559,7 +585,13 @@ export default function AvailabilityCalendar({
                   unit
                     ? {
                         items: events.map((event) => {
-                          const category = t(`unitOccupancy.${event.kind}`)
+                          const category = t(
+                            event.kind === 'stay' && event.vehicleLabel
+                              ? event.status === 'closed'
+                                ? 'vehicleStorage.status.checked_out'
+                                : 'vehicleStorage.status.checked_in'
+                              : `unitOccupancy.${event.kind}`,
+                          )
                           return {
                             id: occupancyEventKey(event),
                             kind: event.kind,
@@ -568,11 +600,11 @@ export default function AvailabilityCalendar({
                             label:
                               event.kind === 'block'
                                 ? category
-                                : event.responsibleName,
+                                : (event.vehicleLabel ?? event.responsibleName),
                             accessibleLabel:
                               event.kind === 'block'
                                 ? category
-                                : `${event.responsibleName} · ${category}`,
+                                : `${event.vehicleLabel ?? event.responsibleName} · ${category}`,
                           }
                         }),
                         onSelect: (event, date) => {
@@ -589,7 +621,13 @@ export default function AvailabilityCalendar({
               />
             </Box>
           )}
-          {unit ? <UnitOccupancyLegend /> : <CalendarLegend />}
+          {unit ? (
+            <UnitOccupancyLegend
+              vehicleStorage={displayedType?.kind === 'vehicle_storage'}
+            />
+          ) : (
+            <CalendarLegend />
+          )}
         </Stack>
         {(types.isLoading ||
           availability.isLoading ||

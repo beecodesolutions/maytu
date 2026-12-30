@@ -117,7 +117,11 @@ export default function ReservationCheckInDialog({
         onClose={onClose}
         closeDisabled={busy}
       >
-        {t('checkIn.reservationTitle')}
+        {t(
+          reservation.kind === 'vehicle_storage'
+            ? 'vehicleStorage.registerDelivery'
+            : 'checkIn.reservationTitle',
+        )}
       </ModalHeader>
       <DialogContent dividers>
         <Stack {...uiProps.stackForm}>
@@ -130,18 +134,26 @@ export default function ReservationCheckInDialog({
               {reservation.responsibleName}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {t('checkIn.reservationGuests', {
-                adults: reservation.adults,
-                children: reservation.children,
-                infants: reservation.infants,
-                pets: reservation.pets ?? 0,
-              })}
+              {reservation.kind === 'vehicle_storage'
+                ? [reservation.licensePlate, reservation.vehicleDescription]
+                    .filter(Boolean)
+                    .join(' · ')
+                : t('checkIn.reservationGuests', {
+                    adults: reservation.adults,
+                    children: reservation.children,
+                    infants: reservation.infants,
+                    pets: reservation.pets ?? 0,
+                  })}
             </Typography>
           </Box>
           <Divider />
           <TextField
             type="date"
-            label={t('checkIn.arrivalDate')}
+            label={t(
+              reservation.kind === 'vehicle_storage'
+                ? 'vehicleStorage.deliveryDate'
+                : 'checkIn.arrivalDate',
+            )}
             value={arrivalDate}
             onChange={(event) => {
               setArrivalDate(event.target.value)
@@ -156,44 +168,48 @@ export default function ReservationCheckInDialog({
               },
             }}
           />
-          <Stack {...uiProps.stackSmall}>
-            <Typography
-              variant="subtitle1"
-              sx={uiStyles.reservationCreateDialogTypography}
-            >
-              {t('checkIn.vehicleSection')}
-            </Typography>
-            <Button
-              type="button"
-              size="small"
-              variant="outlined"
-              disabled={busy}
-              onClick={() => setHasVehicle((value) => !value)}
-              sx={uiStyles.reservationCheckInDialogButton}
-            >
-              {t(hasVehicle ? 'checkIn.withoutVehicle' : 'checkIn.addVehicle')}
-            </Button>
-            {hasVehicle && (
-              <Stack {...uiProps.responsiveRow}>
-                <TextField
-                  label={t('checkIn.vehicleDescription')}
-                  value={vehicleDescription}
-                  onChange={(event) =>
-                    setVehicleDescription(event.target.value)
-                  }
-                  disabled={busy}
-                  fullWidth
-                />
-                <TextField
-                  label={t('checkIn.licensePlate')}
-                  value={licensePlate}
-                  onChange={(event) => setLicensePlate(event.target.value)}
-                  disabled={busy}
-                  fullWidth
-                />
-              </Stack>
-            )}
-          </Stack>
+          {reservation.kind !== 'vehicle_storage' && (
+            <Stack {...uiProps.stackSmall}>
+              <Typography
+                variant="subtitle1"
+                sx={uiStyles.reservationCreateDialogTypography}
+              >
+                {t('checkIn.vehicleSection')}
+              </Typography>
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                disabled={busy}
+                onClick={() => setHasVehicle((value) => !value)}
+                sx={uiStyles.reservationCheckInDialogButton}
+              >
+                {t(
+                  hasVehicle ? 'checkIn.withoutVehicle' : 'checkIn.addVehicle',
+                )}
+              </Button>
+              {hasVehicle && (
+                <Stack {...uiProps.responsiveRow}>
+                  <TextField
+                    label={t('checkIn.vehicleDescription')}
+                    value={vehicleDescription}
+                    onChange={(event) =>
+                      setVehicleDescription(event.target.value)
+                    }
+                    disabled={busy}
+                    fullWidth
+                  />
+                  <TextField
+                    label={t('checkIn.licensePlate')}
+                    value={licensePlate}
+                    onChange={(event) => setLicensePlate(event.target.value)}
+                    disabled={busy}
+                    fullWidth
+                  />
+                </Stack>
+              )}
+            </Stack>
+          )}
           <TextField
             label={t('checkIn.location')}
             value={location}
@@ -247,7 +263,13 @@ export default function ReservationCheckInDialog({
             onClick={() => void confirm()}
             disabled={busy || paymentInput === null}
           >
-            {t(checkInState.isLoading ? 'checkIn.saving' : 'checkIn.confirm')}
+            {t(
+              checkInState.isLoading
+                ? 'checkIn.saving'
+                : reservation.kind === 'vehicle_storage'
+                  ? 'vehicleStorage.registerDelivery'
+                  : 'checkIn.confirm',
+            )}
           </Button>
         ) : (
           <Button

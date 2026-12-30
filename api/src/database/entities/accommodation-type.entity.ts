@@ -1,3 +1,4 @@
+import type { ReservationKind } from '@camping/contracts'
 import type { AccommodationPricingSettings } from '@camping/contracts'
 import {
   Column,
@@ -21,6 +22,9 @@ export type AccommodationMode = InventoryMode
 @Unique('uq_accommodation_types_camping_id', ['campingId', 'id'])
 @Unique('uq_accommodation_types_camping_name', ['campingId', 'name'])
 export class AccommodationTypeEntity {
+  @Column({ type: 'varchar', length: 16, default: 'lodging' })
+  kind!: ReservationKind
+
   @PrimaryGeneratedColumn('uuid')
   id!: string
 

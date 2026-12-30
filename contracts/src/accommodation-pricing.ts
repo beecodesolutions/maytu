@@ -1,4 +1,4 @@
-import type { InventoryMode } from './reservations'
+import type { InventoryMode, ReservationKind } from './reservations'
 import { z } from 'zod'
 import {
   ageRangesSchema,
@@ -141,14 +141,17 @@ export type AccommodationPricingSettings = z.infer<
 export function defaultTypePricing(
   mode: InventoryMode,
   rates: AccommodationPricingSettings['rates'],
+  kind?: ReservationKind,
 ): AccommodationPricingSettings {
   return {
     basis:
-      mode === 'shared'
-        ? 'per_bed'
-        : mode === 'unlimited'
-          ? 'per_person'
-          : 'per_unit',
+      kind === 'vehicle_storage'
+        ? 'per_unit'
+        : mode === 'shared'
+          ? 'per_bed'
+          : mode === 'unlimited'
+            ? 'per_person'
+            : 'per_unit',
     rates,
     extraPersonRates: { adults: 0, children: 0, infants: 0 },
     includedOccupancy: { adults: 0, children: 0, infants: 0 },

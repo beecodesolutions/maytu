@@ -172,3 +172,52 @@ describe('individual occupancy', () => {
     expect(result).toEqual({ occupied: 2, total: 3, unoccupied: 1 })
   })
 })
+
+it('counts stored vehicles in the total and keeps them out of lodging filters', () => {
+  const storage = {
+    id: 'storage',
+    enabled: true,
+    inventoryMode: 'individual',
+    kind: 'vehicle_storage',
+  } as const
+  const result = summarizeOccupancy(
+    [...types, storage],
+    [{ id: 'space', typeId: storage.id, enabled: true }],
+    [
+      {
+        id: 'booking',
+        status: 'checked_in',
+        stayId: 'vehicle',
+        unitId: 'space',
+        accommodationTypeId: storage.id,
+      },
+    ],
+    [
+      {
+        id: 'vehicle',
+        kind: 'vehicle_storage',
+        reservationId: 'booking',
+        adults: 0,
+        children: 0,
+        infants: 0,
+        hasVehicle: true,
+      },
+      {
+        id: 'guest',
+        reservationId: null,
+        adults: 1,
+        children: 0,
+        infants: 0,
+        hasVehicle: true,
+      },
+    ],
+  )
+  expect(result.total).toEqual({ groups: 1, people: 1, vehicles: 2 })
+  expect(result.camping).toEqual({ groups: 1, people: 1, vehicles: 1 })
+  expect(result.vehicle_storage).toEqual({ groups: 0, people: 0, vehicles: 1 })
+  expect(result.individualUnits).toEqual({
+    occupied: 0,
+    total: 0,
+    unoccupied: 0,
+  })
+})

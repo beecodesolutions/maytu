@@ -30,7 +30,7 @@ describe.each([lightTheme, darkTheme])('Maytu $palette.mode theme', (theme) => {
         )
       }
     }
-    for (const color of [palette.primary, palette.secondary]) {
+    for (const color of [palette.primary, palette.secondary, palette.info]) {
       expect(
         getContrastRatio(color.main, color.contrastText),
       ).toBeGreaterThanOrEqual(4.5)

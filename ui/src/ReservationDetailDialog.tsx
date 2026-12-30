@@ -1,3 +1,4 @@
+import { vehicleLabel } from './services/vehicleStorage'
 import ModalHeader from './components/ModalHeader'
 import {
   Alert,
@@ -76,6 +77,7 @@ export default function ReservationDetailDialog({
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
   const reservation = query.currentData
+  const storage = reservation?.kind === 'vehicle_storage'
   const unitId = reservation?.unitId
   const document = reservation?.document?.trim()
   const country = reservation?.nationality
@@ -141,7 +143,9 @@ export default function ReservationDetailDialog({
         )}
         {checkedInName && (
           <Alert severity="success">
-            {t('checkIn.success', { name: checkedInName })}
+            {t(storage ? 'vehicleStorage.delivered' : 'checkIn.success', {
+              name: checkedInName,
+            })}
           </Alert>
         )}
         {query.isLoading && (
@@ -171,7 +175,11 @@ export default function ReservationDetailDialog({
               </Typography>
             )}
             <Typography>
-              {t(`calendar.status.${reservation.status}`)}
+              {t(
+                storage
+                  ? `vehicleStorage.status.${reservation.status}`
+                  : `calendar.status.${reservation.status}`,
+              )}
             </Typography>
             <ReservationReview
               today={today}
@@ -180,12 +188,14 @@ export default function ReservationDetailDialog({
                 priceSnapshot: reservation.priceSnapshot,
                 responsibleName: reservation.responsibleName,
                 accommodationName: [
-                  type?.name ?? t('home.accommodation'),
+                  type?.name ??
+                    t(storage ? 'vehicleStorage.title' : 'home.accommodation'),
                   unit?.name,
                 ]
                   .filter(Boolean)
                   .join(' · '),
                 input: {
+                  kind: reservation.kind,
                   accommodationTypeId: reservation.accommodationTypeId,
                   ...(reservation.unitId ? { unitId: reservation.unitId } : {}),
                   checkInDate: reservation.checkInDate,
@@ -278,7 +288,11 @@ export default function ReservationDetailDialog({
                 component="h3"
                 variant="subtitle1"
               >
-                {t('reservationCreate.detailsSection')}
+                {t(
+                  storage
+                    ? 'vehicleStorage.contactDetails'
+                    : 'reservationCreate.detailsSection',
+                )}
               </Typography>
               <Paper variant="outlined" sx={uiStyles.reservationGuestCard}>
                 <Stack {...uiProps.stackSmall}>
@@ -290,6 +304,16 @@ export default function ReservationDetailDialog({
                       <Typography variant="subtitle1" sx={uiStyles.wrappedText}>
                         {reservation.responsibleName}
                       </Typography>
+                      {reservation.kind === 'vehicle_storage' && (
+                        <Typography>
+                          {[
+                            reservation.licensePlate,
+                            reservation.vehicleDescription,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Typography>
+                      )}
                       {country && (
                         <Tooltip title={t('checkIn.nationality')}>
                           <Stack {...uiProps.rowSmall} role="group">
@@ -360,7 +384,11 @@ export default function ReservationDetailDialog({
                   disabled={query.isFetching || query.isError}
                   onClick={() => setCheckInReservation(reservation)}
                 >
-                  {t('home.checkInAction')}
+                  {t(
+                    storage
+                      ? 'vehicleStorage.registerDelivery'
+                      : 'home.checkInAction',
+                  )}
                 </Button>
               ) : undefined
             }
@@ -373,7 +401,9 @@ export default function ReservationDetailDialog({
           onClose={() => setCheckInReservation(null)}
           onSuccess={(updated) => {
             setCheckInReservation(null)
-            setCheckedInName(updated.responsibleName)
+            setCheckedInName(
+              storage ? vehicleLabel(updated) : updated.responsibleName,
+            )
             onCheckInSuccess(updated)
           }}
         />

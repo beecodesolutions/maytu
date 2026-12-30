@@ -132,7 +132,11 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   tabbedSection: { minWidth: 0 } satisfies SxProps<Theme>,
   fileCard: {
-    p: { xs: 2, sm: 3 }, borderRadius: 2, borderTopLeftRadius: 0, borderTopRightRadius: 0, minWidth: 0,
+    p: { xs: 2, sm: 3 },
+    borderRadius: 2,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    minWidth: 0,
   } satisfies SxProps<Theme>,
   fileSection: {
     minWidth: 0,
@@ -245,7 +249,9 @@ export const uiStyles = {
   availabilityToday: { gridArea: 'today' } satisfies SxProps<Theme>,
   availabilityDateCalendar: (theme: Theme) => ({
     ...dateRangeCalendar(theme),
-    '& .calendar-hide-markers .rdp-day_button::before': { visibility: 'hidden' },
+    '& .calendar-hide-markers .rdp-day_button::before': {
+      visibility: 'hidden',
+    },
     '& .rdp-day_button': { paddingBottom: theme.spacing(0.75) },
     '& .rdp-day .rdp-day_button:focus-visible': { outlineOffset: -6 },
     ...Object.fromEntries(
@@ -310,7 +316,10 @@ export const uiStyles = {
     }),
   }),
   calendarEvent:
-    (kind: keyof typeof calendarEventMarkers, overlapping: boolean): SxProps<Theme> =>
+    (
+      kind: keyof typeof calendarEventMarkers,
+      overlapping: boolean,
+    ): SxProps<Theme> =>
     (theme) => {
       const accent = theme.palette[calendarEventMarkers[kind].color].main
       return {
@@ -335,7 +344,11 @@ export const uiStyles = {
       }
     },
   calendarInlineEvent:
-    (kind: keyof typeof calendarEventMarkers, lane: number, lanes: number): SxProps<Theme> =>
+    (
+      kind: keyof typeof calendarEventMarkers,
+      lane: number,
+      lanes: number,
+    ): SxProps<Theme> =>
     (theme) => {
       const mobileTrack = 10 / lanes
       const desktopTrack = 6 / Math.max(1, lanes - 1)
@@ -403,6 +416,56 @@ export const uiStyles = {
       '&:hover': { bgcolor: 'primary.dark' },
     },
   } satisfies SxProps<Theme>,
+  reservationServiceChoices: {
+    display: 'grid',
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr)',
+      sm: 'repeat(2, minmax(0, 1fr))',
+    },
+    gap: 2,
+  } satisfies SxProps<Theme>,
+  reservationServiceChoice:
+    (storage: boolean): SxProps<Theme> =>
+    (theme) => {
+      const color = storage
+        ? theme.palette.info.main
+        : theme.palette.secondary[
+            theme.palette.mode === 'dark' ? 'main' : 'dark'
+          ]
+      return {
+        '--reservation-service-color': color,
+        '--reservation-service-icon-bg': alpha(color, 0.14),
+        justifyContent: 'flex-start',
+        gap: 2,
+        px: 2,
+        minHeight: { xs: 144, sm: 120 },
+        textAlign: 'start',
+        textTransform: 'none',
+        color: theme.palette.text.primary,
+        borderColor: color,
+        bgcolor: alpha(color, 0.05),
+        boxShadow: `0 3px 8px ${alpha(theme.palette.common.black, theme.palette.mode === 'dark' ? 0.2 : 0.09)}`,
+        '&:hover': {
+          bgcolor: alpha(color, 0.09),
+          borderColor: color,
+        },
+      }
+    },
+  reservationServiceChoiceIcon: {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: 56,
+    height: 56,
+    borderRadius: 2,
+    color: 'var(--reservation-service-color)',
+    bgcolor: 'var(--reservation-service-icon-bg)',
+  } satisfies SxProps<Theme>,
+  vehicleStoragePictogram: {
+    fontSize: 18,
+    flexShrink: 0,
+    color: 'info.main',
+  } satisfies SxProps<Theme>,
   accommodationFilterLucideIcon: {
     mr: { xs: 0, sm: 0.5 },
     fontSize: 17,
@@ -422,7 +485,9 @@ export const uiStyles = {
     flexShrink: 0,
     color: camping
       ? theme.palette.primary[theme.palette.mode === 'dark' ? 'main' : 'dark']
-      : theme.palette.secondary[theme.palette.mode === 'dark' ? 'main' : 'dark'],
+      : theme.palette.secondary[
+          theme.palette.mode === 'dark' ? 'main' : 'dark'
+        ],
   }),
   accommodationIdentityBox: (compactMobile: boolean): SxProps<Theme> => ({
     minWidth: 0,
@@ -716,11 +781,27 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   mountainWash: (theme: Theme) => ({
     fill: theme.palette.mode === 'dark' ? '#AEC4AD' : '#738F76',
-    fillOpacity: theme.palette.mode === 'dark' ? 0.22 : 0.30,
+    fillOpacity: theme.palette.mode === 'dark' ? 0.22 : 0.3,
   }),
-  sectionIllustration: { width: 36, height: 36, flexShrink: 0, color: 'primary.main' } satisfies SxProps<Theme>,
-  calendarSurface: { bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, p: { xs: 1, sm: 2 } } satisfies SxProps<Theme>,
-  inventoryLabel: { display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0 } satisfies SxProps<Theme>,
+  sectionIllustration: {
+    width: 36,
+    height: 36,
+    flexShrink: 0,
+    color: 'primary.main',
+  } satisfies SxProps<Theme>,
+  calendarSurface: {
+    bgcolor: 'background.paper',
+    border: 1,
+    borderColor: 'divider',
+    borderRadius: 2,
+    p: { xs: 1, sm: 2 },
+  } satisfies SxProps<Theme>,
+  inventoryLabel: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 0.75,
+    minWidth: 0,
+  } satisfies SxProps<Theme>,
   todayEmptySchedule: {
     flex: 1,
     color: 'text.secondary',
@@ -1139,7 +1220,10 @@ export const uiStyles = {
     justifyContent: 'space-between',
     gap: 1,
   } satisfies SxProps<Theme>,
-  dayDetailBox: { mt: 1.5, containerType: 'inline-size' } satisfies SxProps<Theme>,
+  dayDetailBox: {
+    mt: 1.5,
+    containerType: 'inline-size',
+  } satisfies SxProps<Theme>,
   bottomGap: { mb: 2 } satisfies SxProps<Theme>,
   dayDetailTypes:
     (showAll: boolean): SxProps<Theme> =>
@@ -1255,7 +1339,11 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   dashboardTodayPaper: (attention: boolean) => (theme: Theme) => ({
     ...sectionCardLayout,
-    ...(attention && { borderColor: alpha(theme.palette.warning.main, 0.52), backgroundColor: alpha(theme.palette.warning.main, 0.07), boxShadow: `inset 3px 0 ${theme.palette.warning.main}` }),
+    ...(attention && {
+      borderColor: alpha(theme.palette.warning.main, 0.52),
+      backgroundColor: alpha(theme.palette.warning.main, 0.07),
+      boxShadow: `inset 3px 0 ${theme.palette.warning.main}`,
+    }),
     display: 'flex',
     flexDirection: 'column',
   }),
@@ -1305,7 +1393,10 @@ export const uiStyles = {
     borderRadius: 0,
   }),
   campingWorkspaceBox2: (theme: Theme) => ({
-    '& > div > section': { borderColor: alpha(theme.palette.text.secondary, 0.38), boxShadow: `0 3px 8px ${alpha(theme.palette.common.black, theme.palette.mode === 'dark' ? 0.20 : 0.09)}` },
+    '& > div > section': {
+      borderColor: alpha(theme.palette.text.secondary, 0.38),
+      boxShadow: `0 3px 8px ${alpha(theme.palette.common.black, theme.palette.mode === 'dark' ? 0.2 : 0.09)}`,
+    },
     display: 'grid',
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',

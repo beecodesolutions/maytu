@@ -21,17 +21,19 @@ export type OccupancySummary = {
   total: OccupancyMetrics
   camping: OccupancyMetrics
   individual: OccupancyMetrics
+  vehicle_storage: OccupancyMetrics
   individualUnits: IndividualOccupancy
 }
 
 function metrics(
   stays: ReadonlyArray<
-    Pick<Stay, 'adults' | 'children' | 'infants' | 'hasVehicle'>
+    Pick<Stay, 'adults' | 'children' | 'infants' | 'hasVehicle' | 'kind'>
   >,
 ): OccupancyMetrics {
+  const lodging = stays.filter((stay) => stay.kind !== 'vehicle_storage')
   return {
-    groups: stays.length,
-    people: stays.reduce(
+    groups: lodging.length,
+    people: lodging.reduce(
       (total, stay) => total + stay.adults + stay.children + stay.infants,
       0,
     ),
@@ -41,7 +43,7 @@ function metrics(
 
 export function summarizeOccupancy(
   types: ReadonlyArray<
-    Pick<AccommodationType, 'id' | 'enabled' | 'inventoryMode'>
+    Pick<AccommodationType, 'id' | 'enabled' | 'inventoryMode' | 'kind'>
   >,
   units: ReadonlyArray<Pick<AccommodationUnit, 'id' | 'typeId' | 'enabled'>>,
   reservations: ReadonlyArray<
@@ -53,7 +55,13 @@ export function summarizeOccupancy(
   stays: ReadonlyArray<
     Pick<
       Stay,
-      'id' | 'reservationId' | 'adults' | 'children' | 'infants' | 'hasVehicle'
+      | 'id'
+      | 'reservationId'
+      | 'adults'
+      | 'children'
+      | 'infants'
+      | 'hasVehicle'
+      | 'kind'
     >
   >,
 ): OccupancySummary {
@@ -62,10 +70,13 @@ export function summarizeOccupancy(
     if (!uniqueStayMap.has(stay.id)) uniqueStayMap.set(stay.id, stay)
   }
   const uniqueStays = Array.from(uniqueStayMap.values())
+  const lodgedStays = uniqueStays.filter(
+    (stay) => stay.kind !== 'vehicle_storage',
+  )
   const reservationsById = new Map(
     reservations.map((reservation) => [reservation.id, reservation]),
   )
-  const campingStays = uniqueStays.filter((stay) => {
+  const campingStays = lodgedStays.filter((stay) => {
     if (!stay.reservationId) return true
     const reservation = reservationsById.get(stay.reservationId)
     return (
@@ -74,7 +85,7 @@ export function summarizeOccupancy(
         ?.inventoryMode === 'unlimited'
     )
   })
-  const individualStays = uniqueStays.filter((stay) => {
+  const individualStays = lodgedStays.filter((stay) => {
     if (!stay.reservationId) return false
     const reservation = reservationsById.get(stay.reservationId)
     return (
@@ -87,6 +98,9 @@ export function summarizeOccupancy(
     total: metrics(uniqueStays),
     camping: metrics(campingStays),
     individual: metrics(individualStays),
+    vehicle_storage: metrics(
+      uniqueStays.filter((stay) => stay.kind === 'vehicle_storage'),
+    ),
     individualUnits: summarizeIndividualOccupancy(
       types,
       units,
@@ -98,7 +112,7 @@ export function summarizeOccupancy(
 
 export function summarizeIndividualOccupancy(
   types: ReadonlyArray<
-    Pick<AccommodationType, 'id' | 'enabled' | 'inventoryMode'>
+    Pick<AccommodationType, 'id' | 'enabled' | 'inventoryMode' | 'kind'>
   >,
   units: ReadonlyArray<Pick<AccommodationUnit, 'id' | 'typeId' | 'enabled'>>,
   reservations: ReadonlyArray<
@@ -109,13 +123,14 @@ export function summarizeIndividualOccupancy(
   >,
   stays: ReadonlyArray<Pick<Stay, 'id'>>,
 ): IndividualOccupancy {
+  const lodgingTypes = types.filter((type) => type.kind !== 'vehicle_storage')
   const individualTypeIds = new Set(
-    types
+    lodgingTypes
       .filter((type) => type.inventoryMode === 'individual')
       .map((type) => type.id),
   )
   const enabledTypeIds = new Set(
-    types
+    lodgingTypes
       .filter((type) => type.enabled && type.inventoryMode === 'individual')
       .map((type) => type.id),
   )

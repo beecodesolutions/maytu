@@ -27,6 +27,7 @@ import {
   useReservationEditQuoteMutation,
 } from './services/api'
 import { formatMoney } from './services/money'
+import MoneyField from './components/MoneyField'
 
 const labels = {
   edit: 'Editar reserva',
@@ -41,6 +42,8 @@ const fields = {
   children: 'Niños',
   infants: 'Bebés',
   pets: 'Mascotas',
+  licensePlate: 'Matrícula',
+  vehicleDescription: 'Descripción del vehículo',
   responsibleName: 'Responsable',
   phone: 'Teléfono',
   email: 'Correo electrónico',
@@ -55,6 +58,7 @@ const priceFields = new Set([
   'checkOutDate',
   'accommodationTypeId',
   'unitId',
+  'agreedTotalMinor',
   ...counts,
 ])
 
@@ -166,11 +170,14 @@ function ChangeDialog({
   onClose: () => void
   onSuccess: () => void
 }) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const storage = original.kind === 'vehicle_storage'
   const types = useAccommodationTypesQuery()
   const units = useAccommodationUnitsQuery()
   const [typeId, setTypeId] = useState(original.accommodationTypeId)
   const [unitId, setUnitId] = useState(original.unitId ?? '')
+  const [agreedTotal, setAgreedTotal] = useState<number | ''>('')
+  const [adjustmentReason, setAdjustmentReason] = useState('')
   const [preview, setPreview] = useState<{
     body: ReservationQuoteUpdate
     quote: ReservationUpdateQuote
@@ -182,6 +189,12 @@ function ChangeDialog({
   const [change] = useReservationChangeMutation()
   const editableInventory = original.status === 'confirmed'
   const unitMode = types.data?.find((item) => item.id === typeId)?.inventoryMode
+  const selectableUnits = (units.data ?? []).filter(
+    (item) =>
+      item.typeId === typeId && (item.enabled || item.id === original.unitId),
+  )
+  const effectiveUnitId =
+    storage && selectableUnits.length === 1 ? selectableUnits[0].id : unitId
   async function submit(form: HTMLFormElement) {
     setError('')
     setBusy(true)
@@ -207,11 +220,22 @@ function ChangeDialog({
             original[name as keyof ReservationResponse] ??
             (counts.has(name) ? 0 : '')
           if (String(previous) !== value)
-            changes[name] = counts.has(name) ? Number(value) : value || null
+            changes[name] = counts.has(name)
+              ? Number(value)
+              : name === 'licensePlate' || name === 'vehicleDescription'
+                ? value
+                : value || null
         }
         if (typeId !== original.accommodationTypeId)
           changes.accommodationTypeId = typeId
-        if (unitId !== (original.unitId ?? '')) changes.unitId = unitId || null
+        if (effectiveUnitId !== (original.unitId ?? ''))
+          changes.unitId = effectiveUnitId || null
+        if (storage && agreedTotal !== '') {
+          changes.agreedTotalMinor = agreedTotal
+          changes.priceAdjustmentReason = adjustmentReason.trim()
+          if (!editableInventory && changes.checkOutDate === undefined)
+            changes.checkOutDate = original.checkOutDate
+        }
         if (!Object.keys(changes).length) {
           onClose()
           return
@@ -309,7 +333,11 @@ function ChangeDialog({
                   <>
                     <TextField
                       select
-                      label="Tipo de alojamiento"
+                      label={
+                        storage
+                          ? t('vehicleStorage.storageType')
+                          : 'Tipo de alojamiento'
+                      }
                       value={typeId}
                       disabled={busy || !!preview}
                       onChange={(e) => {
@@ -320,8 +348,9 @@ function ChangeDialog({
                       {types.data
                         ?.filter(
                           (item) =>
-                            item.enabled ||
-                            item.id === original.accommodationTypeId,
+                            (item.kind === 'vehicle_storage') === storage &&
+                            (item.enabled ||
+                              item.id === original.accommodationTypeId),
                         )
                         .map((item) => (
                           <MenuItem key={item.id} value={item.id}>
@@ -329,40 +358,51 @@ function ChangeDialog({
                           </MenuItem>
                         ))}
                     </TextField>
-                    {unitMode && unitMode !== 'unlimited' && (
-                      <TextField
-                        select
-                        label="Unidad"
-                        required
-                        value={unitId}
-                        disabled={busy || !!preview}
-                        onChange={(e) => setUnitId(e.target.value)}
-                      >
-                        <MenuItem value="" disabled>
-                          Selecciona una unidad
-                        </MenuItem>
-                        {units.data
-                          ?.filter(
-                            (item) =>
-                              item.typeId === typeId &&
-                              (item.enabled || item.id === original.unitId),
-                          )
-                          .map((item) => (
+                    {unitMode &&
+                      unitMode !== 'unlimited' &&
+                      (!storage || selectableUnits.length !== 1) && (
+                        <TextField
+                          select
+                          label={storage ? t('vehicleStorage.space') : 'Unidad'}
+                          required
+                          value={unitId}
+                          disabled={busy || !!preview}
+                          onChange={(e) => setUnitId(e.target.value)}
+                        >
+                          <MenuItem value="" disabled>
+                            {storage
+                              ? t('vehicleStorage.selectSpace')
+                              : 'Selecciona una unidad'}
+                          </MenuItem>
+                          {selectableUnits.map((item) => (
                             <MenuItem key={item.id} value={item.id}>
                               {item.name}
                             </MenuItem>
                           ))}
-                      </TextField>
-                    )}
+                        </TextField>
+                      )}
                   </>
                 )}
                 {(Object.keys(fields) as (keyof typeof fields)[])
                   .filter((key) => editableInventory || key === 'checkOutDate')
+                  .filter((key) =>
+                    storage
+                      ? !counts.has(key) &&
+                        key !== 'document' &&
+                        key !== 'nationality'
+                      : key !== 'licensePlate' && key !== 'vehicleDescription',
+                  )
                   .map((key) => (
                     <TextField
                       key={key}
                       name={key}
-                      label={fields[key]}
+                      label={
+                        storage && key === 'checkOutDate'
+                          ? t('vehicleStorage.expectedPickup')
+                          : storage && key === 'checkInDate'
+                            ? t('vehicleStorage.expectedDelivery')
+                            : fields[key]
+                      }
                       disabled={busy || !!preview}
                       type={
                         counts.has(key)
@@ -386,6 +426,30 @@ function ChangeDialog({
                       defaultValue={original[key] ?? (counts.has(key) ? 0 : '')}
                     />
                   ))}
+                {storage && (
+                  <Stack {...uiProps.responsiveRow}>
+                    <MoneyField
+                      label={t('vehicleStorage.agreedTotal')}
+                      valueMinor={agreedTotal}
+                      currency={original.priceSnapshot.currency}
+                      moneyDecimals={original.priceSnapshot.moneyDecimals}
+                      onChangeMinor={setAgreedTotal}
+                      disabled={busy || !!preview}
+                    />
+                    {agreedTotal !== '' && (
+                      <TextField
+                        label={t('vehicleStorage.adjustmentReason')}
+                        value={adjustmentReason}
+                        onChange={(event) =>
+                          setAdjustmentReason(event.target.value)
+                        }
+                        disabled={busy || !!preview}
+                        required
+                        slotProps={{ htmlInput: { maxLength: 500 } }}
+                      />
+                    )}
+                  </Stack>
+                )}
                 {preview && (
                   <Alert severity="info">
                     Total anterior:{' '}

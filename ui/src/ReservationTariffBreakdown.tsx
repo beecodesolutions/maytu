@@ -79,6 +79,7 @@ export default function ReservationTariffBreakdown({
 }) {
   const { t, i18n } = useTranslation()
   const price = quote.priceSnapshot
+  const storage = quote.input.kind === 'vehicle_storage'
   const money = (amount: number) =>
     formatMoney(amount, price.currency, i18n.language)
   const displayDate = (date: string) =>
@@ -130,7 +131,9 @@ export default function ReservationTariffBreakdown({
     }
   }
   const includedOccupancy =
-    price.basis === 'per_unit' ? price.pricing?.includedOccupancy : undefined
+    price.basis === 'per_unit' && !storage
+      ? price.pricing?.includedOccupancy
+      : undefined
   const included = includedOccupancy
     ? (['adults', 'children', 'infants'] as const)
         .filter((name) => includedOccupancy[name] > 0)
@@ -145,7 +148,11 @@ export default function ReservationTariffBreakdown({
   return (
     <Stack {...uiProps.stackSmall} aria-label={t('pricing.tariffBreakdown')}>
       <Typography variant="body2" color="textSecondary">
-        {t(`pricing.${price.basis}`)}
+        {t(
+          quote.input.kind === 'vehicle_storage'
+            ? 'vehicleStorage.perNight'
+            : `pricing.${price.basis}`,
+        )}
         {price.basis === 'per_bed' && quote.requestedBeds !== undefined
           ? ` · ${t('pricing.reservedBeds', { count: quote.requestedBeds })}`
           : ''}
@@ -153,7 +160,9 @@ export default function ReservationTariffBreakdown({
       </Typography>
       {price.basis !== 'per_person' && (
         <ChargeRow
-          label={t('pricing.baseAccommodation')}
+          label={t(
+            storage ? 'vehicleStorage.priceLabel' : 'pricing.baseAccommodation',
+          )}
           amount={money(breakdown.accommodationMinor)}
           detail={dailyDetail(
             breakdown.nights.map((n) => n.baseMinor),
@@ -268,7 +277,11 @@ export default function ReservationTariffBreakdown({
                 </Typography>
                 {price.basis !== 'per_person' && (
                   <ChargeRow
-                    label={t('pricing.baseAccommodation')}
+                    label={t(
+                      storage
+                        ? 'vehicleStorage.priceLabel'
+                        : 'pricing.baseAccommodation',
+                    )}
                     amount={money(night.baseMinor)}
                   />
                 )}

@@ -30,6 +30,12 @@ const fields = z.object({
     .trim()
     .min(1, 'validation.required')
     .max(200, 'validation.invalid'),
+  vehicleDescription: z
+    .string()
+    .trim()
+    .max(200, 'validation.invalid')
+    .optional(),
+  licensePlate: z.string().trim().max(40, 'validation.invalid').optional(),
   document: z.string().trim().max(100, 'validation.invalid'),
   nationality: z.union([z.literal(''), z.enum(countries)]),
   phoneCountry: z.union([z.literal(''), z.enum(countries)]),
@@ -80,7 +86,20 @@ export function reservationFormSchema(
         path: ['checkOutDate'],
         message: 'reservationCreate.invalidDeparture',
       })
-    if (value.adults + value.children + value.infants === 0)
+    if (type?.kind === 'vehicle_storage') {
+      if (!(value.licensePlate || value.vehicleDescription))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['licensePlate'],
+          message: 'vehicleStorage.vehicleRequired',
+        })
+      if (!(value.email || value.phone))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['email'],
+          message: 'vehicleStorage.contactRequired',
+        })
+    } else if (value.adults + value.children + value.infants === 0)
       ctx.addIssue({
         code: 'custom',
         path: ['adults'],
@@ -136,15 +155,17 @@ export function reservationQuoteInput(
   value: ReservationFormValues,
   type: AccommodationType,
 ): ReservationQuoteCreate {
+  const storage = type.kind === 'vehicle_storage'
   return reservationQuoteCreateSchema.parse({
+    ...(storage ? { kind: type.kind } : {}),
     accommodationTypeId: value.accommodationTypeId,
     ...(type.inventoryMode !== 'unlimited' ? { unitId: value.unitId } : {}),
     checkInDate: value.checkInDate,
     checkOutDate: value.checkOutDate,
-    adults: value.adults,
-    children: value.children,
-    infants: value.infants,
-    pets: value.pets ?? 0,
+    adults: storage ? 0 : value.adults,
+    children: storage ? 0 : value.children,
+    infants: storage ? 0 : value.infants,
+    pets: storage ? 0 : (value.pets ?? 0),
     ...(value.capacityOverrideReason?.trim()
       ? { capacityOverrideReason: value.capacityOverrideReason.trim() }
       : {}),

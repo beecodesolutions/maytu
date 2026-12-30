@@ -1,6 +1,7 @@
-import type { ReservationResponse } from '@camping/contracts'
+import type { ReservationKind, ReservationResponse } from '@camping/contracts'
 
-export type AccommodationIdentityKind = 'individual' | 'camping' | 'shared' | 'neutral'
+export type AccommodationIdentityKind =
+  'individual' | 'camping' | 'shared' | 'neutral' | 'vehicle_storage'
 export type AccommodationIdentityValue = {
   kind: AccommodationIdentityKind
   label: string
@@ -10,10 +11,11 @@ type Labels = {
   accommodation: string
   freeCamping: string
   unknownUnit: string
+  vehicleStorage?: string
 }
 type ReservationIdentity = Pick<
   ReservationResponse,
-  'accommodationTypeId' | 'unitId'
+  'accommodationTypeId' | 'unitId' | 'kind'
 >
 
 export function indexReservationsById<
@@ -27,6 +29,7 @@ export function indexReservationsById<
 export function buildAccommodationIdentity({
   reservation,
   hasReservation = false,
+  stayKind,
   unitOnly = false,
   showUnit = true,
   location,
@@ -37,6 +40,7 @@ export function buildAccommodationIdentity({
 }: {
   reservation?: ReservationIdentity
   hasReservation?: boolean
+  stayKind?: ReservationKind
   unitOnly?: boolean
   showUnit?: boolean
   location?: string | null
@@ -45,21 +49,25 @@ export function buildAccommodationIdentity({
   unitNames?: Map<string, string>
   labels: Labels
 }): AccommodationIdentityValue {
+  const storage = (reservation?.kind ?? stayKind) === 'vehicle_storage'
   if (reservation) {
     const mode = typeModes?.get(reservation.accommodationTypeId)
     const typeName =
-      typeNames?.get(reservation.accommodationTypeId) ?? labels.accommodation
+      typeNames?.get(reservation.accommodationTypeId) ??
+      (storage ? labels.vehicleStorage : undefined) ??
+      labels.accommodation
     const unitName = !showUnit
       ? ''
       : reservation.unitId
         ? (unitNames?.get(reservation.unitId) ?? labels.unknownUnit)
-        : mode === 'unlimited'
+        : mode === 'unlimited' && !storage
           ? labels.freeCamping
           : ''
     const unitOnlyLabel = reservation.unitId ? unitName : ''
     return {
-      kind:
-        mode === 'individual' || Boolean(reservation.unitId)
+      kind: storage
+        ? 'vehicle_storage'
+        : mode === 'individual' || Boolean(reservation.unitId)
           ? 'individual'
           : mode === 'unlimited'
             ? 'camping'
@@ -68,7 +76,7 @@ export function buildAccommodationIdentity({
               : 'neutral',
       compactLabel: unitOnly
         ? unitOnlyLabel
-        : !showUnit
+        : !showUnit || (storage && !reservation.unitId)
           ? typeName
           : unitName ||
             (mode === 'unlimited' ? labels.freeCamping : labels.unknownUnit),
@@ -79,6 +87,11 @@ export function buildAccommodationIdentity({
           : `${typeName} · ${unitName}`,
     }
   }
+  if (storage)
+    return {
+      kind: 'vehicle_storage',
+      label: labels.vehicleStorage ?? labels.accommodation,
+    }
   if (hasReservation) {
     return {
       kind: 'neutral',

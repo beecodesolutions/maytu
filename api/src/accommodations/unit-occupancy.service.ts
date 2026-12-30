@@ -102,7 +102,9 @@ export class UnitOccupancyService {
         .andWhere(
           `CASE
             WHEN stay.closedAt IS NOT NULL THEN ${effectiveDeparture}
-            WHEN ${estimatedDeparture} < :today THEN CAST(:tomorrow AS date)
+            WHEN ${estimatedDeparture} < :today
+              OR (stay.kind = 'vehicle_storage' AND ${estimatedDeparture} = :today)
+              THEN CAST(:tomorrow AS date)
             ELSE ${estimatedDeparture}
           END > GREATEST(CAST(:checkInDate AS date), stay.arrivalDate)`,
         )
@@ -133,6 +135,16 @@ export class UnitOccupancyService {
           startDate: reservation.checkInDate,
           endDate: reservation.checkOutDate,
           responsibleName: reservation.responsibleName,
+          ...(reservation.kind === 'vehicle_storage'
+            ? {
+                vehicleLabel: [
+                  reservation.licensePlate,
+                  reservation.vehicleDescription,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              }
+            : {}),
           adults: reservation.adults,
           children: reservation.children,
           infants: reservation.infants,
@@ -149,6 +161,8 @@ export class UnitOccupancyService {
         if (!estimated) continue
         const actual = stay.closure?.departureDate ?? null
         const overdue = !actual && estimated < today
+        const storageDueToday =
+          !actual && stay.kind === 'vehicle_storage' && estimated === today
         const { totalMinor, paidMinor, balanceMinor } =
           this.stayService.account(stay, timezone)
         events.push({
@@ -156,10 +170,18 @@ export class UnitOccupancyService {
           kind: 'stay',
           status: actual ? 'closed' : overdue ? 'overdue' : 'active',
           startDate: stay.arrivalDate,
-          endDate: actual ?? (overdue ? tomorrow : estimated),
+          endDate:
+            actual ?? (overdue || storageDueToday ? tomorrow : estimated),
           estimatedDeparture: estimated,
           actualDeparture: actual,
           responsibleName: stay.responsibleName,
+          ...(stay.kind === 'vehicle_storage'
+            ? {
+                vehicleLabel: [stay.licensePlate, stay.vehicleDescription]
+                  .filter(Boolean)
+                  .join(' · '),
+              }
+            : {}),
           adults: stay.adults,
           children: stay.children,
           infants: stay.infants,

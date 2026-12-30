@@ -1,7 +1,15 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { RootState } from './store'
 
-export type AccommodationFilterValue = 'total' | 'camping' | 'individual'
+export type AccommodationFilterValue =
+  'total' | 'camping' | 'individual' | 'vehicle_storage'
+
+export function availableAccommodationFilter(
+  filter: AccommodationFilterValue,
+  storageEnabled: boolean,
+): AccommodationFilterValue {
+  return filter === 'vehicle_storage' && !storageEnabled ? 'total' : filter
+}
 
 type AccommodationFilterState = { value: AccommodationFilterValue }
 

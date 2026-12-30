@@ -93,13 +93,26 @@ const priceOverrideIsComplete = (value: {
 const priceOverrideMessage =
   'agreedTotalMinor and priceAdjustmentReason must be supplied together'
 
-const reservationGuestCountIsPositive = (value: {
+export const reservationKindSchema = z.enum(['lodging', 'vehicle_storage'])
+export type ReservationKind = z.infer<typeof reservationKindSchema>
+
+export function reservationOccupantsAreValid(value: {
+  kind?: ReservationKind
   adults: number
   children: number
   infants: number
-}) =>
-  Number.isSafeInteger(value.adults + value.children + value.infants) &&
-  value.adults + value.children + value.infants > 0
+  pets?: number
+}): boolean {
+  const people = value.adults + value.children + value.infants
+  return value.kind === 'vehicle_storage'
+    ? people === 0 && !value.pets
+    : Number.isSafeInteger(people) && people > 0
+}
+
+const reservationVehicleFields = {
+  vehicleDescription: z.string().trim().max(200).optional(),
+  licensePlate: z.string().trim().max(40).optional(),
+}
 
 export const inventoryModeSchema = z.enum(['individual', 'unlimited', 'shared'])
 export type InventoryMode = z.infer<typeof inventoryModeSchema>
@@ -120,6 +133,7 @@ export type ReservationSource = z.infer<typeof reservationSourceSchema>
 const idSchema = z.uuid()
 
 const accommodationTypeValuesSchema = z.strictObject({
+  kind: reservationKindSchema.optional(),
   name: nonBlankText(200),
   inventoryMode: inventoryModeSchema,
   maxOccupancy: reservationCount.nullable(),
@@ -129,10 +143,14 @@ const accommodationTypeValuesSchema = z.strictObject({
 })
 
 const accommodationTypeInvariant = (value: {
+  kind?: ReservationKind
   inventoryMode: InventoryMode
   maxOccupancy: number | null
   pricing?: { basis: string } | null
 }) =>
+  (value.kind !== 'vehicle_storage' ||
+    (value.inventoryMode !== 'shared' &&
+      (!value.pricing || value.pricing.basis === 'per_unit'))) &&
   (value.inventoryMode === 'shared'
     ? value.pricing?.basis === 'per_bed'
     : value.pricing?.basis !== 'per_bed') &&
@@ -246,6 +264,8 @@ export type ReservationBlock = z.infer<typeof reservationBlockSchema>
 
 const reservationValuesSchema = z
   .strictObject({
+    kind: reservationKindSchema.optional(),
+    ...reservationVehicleFields,
     accommodationTypeId: idSchema,
     unitId: idSchema.optional(),
     ...dateRange,
@@ -270,10 +290,25 @@ const reservationValuesSchema = z
     path: ['checkOutDate'],
     message: dateRangeMessage,
   })
-  .refine(reservationGuestCountIsPositive, {
+  .refine(reservationOccupantsAreValid, {
     path: ['adults'],
-    message: 'at least one guest is required',
+    message:
+      'Indica al menos un huésped para el hospedaje o cero ocupantes para la guarda.',
   })
+  .refine(
+    (value) =>
+      value.kind !== 'vehicle_storage' ||
+      Boolean(value.vehicleDescription || value.licensePlate),
+    {
+      path: ['licensePlate'],
+      message: 'Indica la matrícula o descripción del vehículo.',
+    },
+  )
+  .refine(
+    (value) =>
+      value.kind !== 'vehicle_storage' || Boolean(value.email || value.phone),
+    { path: ['email'], message: 'Indica un teléfono o correo de contacto.' },
+  )
   .refine(priceOverrideIsComplete, {
     path: ['priceAdjustmentReason'],
     message: priceOverrideMessage,
@@ -288,6 +323,7 @@ export type ReservationCreate = z.infer<typeof reservationCreateSchema>
  */
 export const reservationQuoteCreateSchema = z
   .strictObject({
+    kind: reservationKindSchema.optional(),
     accommodationTypeId: idSchema,
     unitId: idSchema.optional(),
     ...dateRange,
@@ -301,9 +337,10 @@ export const reservationQuoteCreateSchema = z
     path: ['checkOutDate'],
     message: dateRangeMessage,
   })
-  .refine(reservationGuestCountIsPositive, {
+  .refine(reservationOccupantsAreValid, {
     path: ['adults'],
-    message: 'at least one guest is required',
+    message:
+      'Indica al menos un huésped para el hospedaje o cero ocupantes para la guarda.',
   })
   .refine(priceOverrideIsComplete, {
     path: ['priceAdjustmentReason'],
@@ -316,6 +353,7 @@ export type ReservationQuoteCreate = z.infer<
 /** Read-only search across all enabled accommodation offers, capped at 366 nights. */
 export const reservationSearchSchema = z
   .strictObject({
+    kind: reservationKindSchema.optional(),
     includeInsufficientCapacity: z.boolean().optional(),
     ...dateRange,
     adults: reservationCount,
@@ -336,13 +374,15 @@ export const reservationSearchSchema = z
       message: 'date range cannot exceed 366 nights',
     },
   )
-  .refine(reservationGuestCountIsPositive, {
+  .refine(reservationOccupantsAreValid, {
     path: ['adults'],
-    message: 'at least one guest is required',
+    message:
+      'Indica al menos un huésped para el hospedaje o cero ocupantes para la guarda.',
   })
 export type ReservationSearch = z.infer<typeof reservationSearchSchema>
 
 const reservationPatchFields = {
+  ...reservationVehicleFields,
   accommodationTypeId: idSchema.optional(),
   unitId: idSchema.nullable().optional(),
   ...optionalDateRangeSchema.shape,
@@ -432,6 +472,8 @@ export const reservationAccountSchema = z.strictObject({
 export type ReservationAccount = z.infer<typeof reservationAccountSchema>
 
 export const reservationResponseSchema = z.strictObject({
+  kind: reservationKindSchema.optional(),
+  ...reservationVehicleFields,
   id: idSchema,
   campingId: idSchema,
   stayId: idSchema.nullable(),

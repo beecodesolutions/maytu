@@ -47,10 +47,12 @@ export default function ReservationReview({
         endDate={quote.input.checkOutDate}
         today={today}
       />
-      <GuestCountSummary
-        counts={quote.input}
-        ageRanges={price.basis === 'per_person' ? price.ageRanges : ageRanges}
-      />
+      {quote.input.kind !== 'vehicle_storage' && (
+        <GuestCountSummary
+          counts={quote.input}
+          ageRanges={price.basis === 'per_person' ? price.ageRanges : ageRanges}
+        />
+      )}
       <Divider />
       <Stack {...uiProps.stackSmall}>
         <Typography component="h4" variant="h6">
@@ -64,9 +66,14 @@ export default function ReservationReview({
           />
         ) : price.basis !== 'per_person' ? (
           <Typography color="text.secondary">
-            {t('reservationCreate.unitRate', {
-              amount: money(price.baseNightlyPriceMinor),
-            })}
+            {t(
+              quote.input.kind === 'vehicle_storage'
+                ? 'vehicleStorage.unitRate'
+                : 'reservationCreate.unitRate',
+              {
+                amount: money(price.baseNightlyPriceMinor),
+              },
+            )}
           </Typography>
         ) : (
           guests.map(({ name, count }) => (
