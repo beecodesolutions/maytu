@@ -10,6 +10,15 @@ const login = process.argv.includes('--cutover')
   : 'https://www.maytu.app/'
 const arrow = '<span aria-hidden="true">→</span>'
 
+function capture(screen, device, alt, c) {
+  const path = `/assets/${screen}-${device}.webp`
+  const [width, height] = device === 'mobile' ? [390, 844] : [1440, 1000]
+  return `<a class="${device}" href="${path}">
+    <img loading="lazy" width="${width}" height="${height}" alt="${alt}" src="${path}">
+    <span><span class="expand">${c.enlarge} · </span>${c.devices[device]} <span aria-hidden="true">↗</span></span>
+  </a>`
+}
+
 function page(lang, c) {
   const spanish = lang === 'es'
   const canonical = domain + (spanish ? '/' : '/en/')
@@ -58,7 +67,7 @@ ${production ? '' : '<meta name="robots" content="noindex,nofollow">'}
 </div>
 <figure class="cover">
 <img class="camp" src="/assets/camp-1280.webp" srcset="/assets/camp-640.webp 640w, /assets/camp-1280.webp 1280w" sizes="(max-width: 820px) 90vw, 45vw" width="1280" height="853" fetchpriority="high" alt="${c.camp}">
-<img class="mobile" src="/assets/dashboard-mobile.webp" width="390" height="844" alt="${c.scenes[0][3]}">
+<img class="hero-phone" src="/assets/dashboard-mobile.webp" width="390" height="844" alt="${c.scenes[0][3]}">
 <figcaption><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg> Aconcagua, Argentina</figcaption>
 </figure>
 </section>
@@ -70,22 +79,34 @@ ${c.scenes
   .map(
     ([, title, body, alt], i) => `<div class="scene">
 <div><h3>${title}</h3><p>${body}</p><small>${c.example}</small></div>
-<a href="/assets/${screens[i]}-desktop.webp"><img loading="lazy" width="1440" height="1000" alt="${alt}" src="/assets/${screens[i]}-desktop.webp">${c.enlarge} <span aria-hidden="true">↗</span></a>
+<div class="captures">
+${capture(screens[i], 'desktop', alt, c)}
+${capture(screens[i], 'mobile', alt, c)}
+</div>
 </div>`,
   )
   .join('')}
 </fieldset>
 </div></section>
 <section id="story" class="wrap">
-<div class="photos"><img loading="lazy" width="960" height="720" src="/assets/cabin.webp" alt="${c.cabin}"><img loading="lazy" width="800" height="533" src="/assets/lodge.webp" alt="${c.lodge}"></div>
+<div class="photos"><img loading="lazy" width="960" height="720" src="/assets/cabin.webp" alt="${c.cabin}"><img loading="lazy" width="640" height="960" src="/assets/coffee.webp" alt="${c.coffee}"></div>
 <div><p class="label">${c.region}</p><h2>${c.places}</h2><p>${c.rates}</p></div>
 </section>
 <section id="contact"><div class="wrap"><h2>${c.contact}</h2><p>${c.explain}</p>
 <a class="button" href="${mail}">${c.email} ${arrow}</a>
+<div class="address"><a href="mailto:${email}">${email}</a></div>
 </div></section>
 </main>
 <footer><div class="wrap"><img class="logo" src="/assets/horizontal-dark-outlined.svg" alt="Maytu" width="298" height="96">
 <p>${c.product} <a href="https://beecode.click/">BeeCode LLC</a></p><a href="mailto:${email}">${email}</a></div></footer>
+<dialog id="viewer" aria-label="${c.viewer}">
+<div class="toolbar">
+<button type="button" data-zoom aria-pressed="false">${c.zoom} 2×</button>
+<button type="button" data-close autofocus>${c.close} <span aria-hidden="true">×</span></button>
+</div>
+<div class="frame" tabindex="0" role="group" aria-label="${c.viewer}"><img alt=""></div>
+</dialog>
+<script defer src="/viewer.js"></script>
 </body></html>`
 }
 
@@ -103,6 +124,7 @@ for (const path of [
 ])
   copyFileSync('../brand/assets/' + path, 'dist/assets/' + path.split('/')[1])
 copyFileSync('style.css', 'dist/style.css')
+copyFileSync('viewer.js', 'dist/viewer.js')
 writeFileSync('dist/index.html', page('es', es))
 writeFileSync('dist/en/index.html', page('en', en))
 writeFileSync(

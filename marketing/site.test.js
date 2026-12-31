@@ -28,7 +28,23 @@ for (const [lang, path, other] of [
     assert.ok(html.includes('<html lang="' + lang + '">'))
     assert.equal(html.match(/<h1>/g)?.length, 1)
     assert.match(html, /noindex/)
-    assert.doesNotMatch(html, /<script|<form|\/api\//)
+    assert.doesNotMatch(html, /<form|\/api\//)
+    assert.deepEqual(html.match(/<script[^>]*>/g), [
+      '<script defer src="/viewer.js">',
+    ])
+    assert.ok(html.includes('<dialog id="viewer"'))
+    assert.ok(
+      html.includes(
+        '<div class="address"><a href="mailto:info@beecode.click">info@beecode.click</a>',
+      ),
+    )
+    for (const view of ['dashboard', 'reservations', 'stay-detail']) {
+      for (const device of ['desktop', 'mobile']) {
+        const path = '/assets/' + view + '-' + device + '.webp'
+        assert.ok(html.includes('class="' + device + '" href="' + path + '"'))
+        assert.ok(html.includes('src="' + path + '"'))
+      }
+    }
     assert.ok(
       html.includes('rel="canonical" href="https://maytu.app' + path + '"'),
     )

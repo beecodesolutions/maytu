@@ -211,7 +211,7 @@ h1 svg {
   object-position: 46% center;
   border-radius: 48% 48% 8px 8px/38% 38% 8px 8px;
 }
-.mobile {
+.hero-phone {
   position: absolute;
   width: 36%;
   bottom: -6%;
@@ -260,7 +260,8 @@ input:checked + label {
 }
 .scene {
   display: none;
-  grid-template-columns: 32% 1fr;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 4%;
   margin-top: 2.5rem;
 }
 #s0:checked ~ .scene:nth-of-type(1),
@@ -270,7 +271,7 @@ input:checked + label {
 }
 .scene a {
   font-size: 1rem;
-  text-align: right;
+  text-align: center;
   color: var(--green);
 }
 .scene img {
@@ -298,7 +299,9 @@ small {
 }
 .photos img + img {
   position: absolute;
-  width: 55%;
+  width: 44%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
   bottom: 0;
   right: 0;
   border: 7px solid var(--sand);
@@ -348,7 +351,7 @@ footer .wrap {
   .more {
     font-size: 1rem;
   }
-  .mobile {
+  .hero-phone {
     width: 42%;
   }
 }
@@ -396,7 +399,7 @@ footer .wrap {
     height: auto;
     aspect-ratio: 1.08;
   }
-  .mobile {
+  .hero-phone {
     width: 35%;
     left: -10%;
     border-radius: 1rem;
@@ -494,21 +497,127 @@ figcaption {
   align-items: center;
   gap: 0.25rem;
 }
-@media (min-width: 1050px) {
-  #functions .wrap {
-    position: relative;
-  }
-  #functions h2 {
-    width: 35%;
-  }
-  fieldset {
-    margin-top: 2rem;
-  }
+
+.scene p {
+  text-wrap: pretty;
+}
+.captures {
+  display: grid;
+  grid-template-columns: 3.116fr 1fr;
+  align-items: start;
+  gap: clamp(1rem, 1.6vw, 1.6rem);
+}
+.captures a {
+  min-width: 0;
+}
+.captures img {
+  width: 100%;
+}
+.captures a > span {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.captures a:hover img {
+  outline: 2px solid var(--green);
+}
+.captures .mobile img {
+  border-radius: 1rem;
+}
+.address {
+  margin-top: 1rem;
+  user-select: all;
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  padding: 0;
+  width: min(96vw, 1500px);
+  height: 94dvh;
+  max-height: 96dvh;
+  max-width: 98vw;
+  background: var(--sand);
+  border: none;
+  border-radius: 10px;
+  color: var(--pine);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: #102b23db;
+}
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: 0.8rem;
+}
+.toolbar button {
+  border: 1px solid var(--green);
+  color: var(--pine);
+  background: var(--paper);
+  font:
+    600 1.1rem Sans,
+    sans-serif;
+  border-radius: 6px;
+  padding: 0 1rem;
+  min-height: 44px;
+  cursor: pointer;
+  outline-color: var(--pine);
+}
+.toolbar button:is(:hover, [aria-pressed='true']) {
+  background: var(--green);
+  color: white;
+}
+.frame {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+  outline-offset: -4px;
+  container-type: size;
+  display: flex;
+}
+.frame img {
+  margin: auto;
+  max-width: none;
+  flex: none;
+  width: min(100cqw, 144cqh);
+}
+.frame.portrait img {
+  width: min(100cqw, 46.21cqh);
+}
+.frame.zoomed img {
+  width: min(200cqw, 288cqh);
+}
+.frame.portrait.zoomed img {
+  width: min(200cqw, 92.42cqh);
+}
+@media (min-width: 821px) and (max-width: 1150px) {
   .scene {
-    align-items: start;
-    margin-top: 2rem;
+    grid-template-columns: 1fr;
+    gap: 2rem;
   }
-  .scene a {
-    margin-top: -8rem;
+  .scene p {
+    max-width: 55ch;
+  }
+}
+@media (max-width: 820px) {
+  .captures {
+    display: block;
+  }
+  .captures .desktop {
+    display: none;
+  }
+  .captures .mobile {
+    display: block;
+    max-width: 390px;
+    margin: auto;
   }
 }
