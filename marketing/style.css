@@ -622,3 +622,46 @@ dialog::backdrop {
     margin: auto;
   }
 }
+#origin {
+  background: var(--paper);
+  padding: clamp(3.5rem, 7vw, 7rem) 0;
+  text-wrap: pretty;
+}
+#origin .wrap {
+  display: grid;
+  grid-template-columns: 53% 36%;
+  gap: 8%;
+  align-items: center;
+}
+#origin h2 {
+  margin-top: 1rem;
+  font-size: clamp(2.2rem, 3.6vw, 3.3rem);
+}
+#origin figure {
+  margin: 0;
+  background: var(--paper);
+  padding: 0.9rem;
+  box-shadow: 0 8px 36px #18382b26;
+  transform: rotate(2deg);
+}
+#origin figcaption {
+  position: static;
+  justify-content: center;
+  text-align: center;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+#origin strong {
+  color: var(--green);
+  font-weight: 650;
+}
+@media (max-width: 820px) {
+  #origin .wrap {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  #origin figure {
+    width: min(90%, 350px);
+    margin: auto;
+  }
+}

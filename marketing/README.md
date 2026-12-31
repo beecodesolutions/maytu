@@ -16,10 +16,13 @@ Abre [español](http://127.0.0.1:4122/) o [inglés](http://127.0.0.1:4122/en/). 
 - Interfaz real de Maytu de la revisión [1df276d](https://github.com/beecodesolutions/maytu/commit/1df276d3280415c7a09492ead5e122bbe4fb9781). Material de BeeCode del 5 de diciembre de 2026, documentado en business-development, portfolio/maytu/capture-record.md. Playwright y MSW locales, fechas y nombres ficticios, datos de contacto vacíos. Imágenes originales dashboard-mobile-light, dashboard-desktop-light, reservations-desktop-light y stay-detail-desktop-light convertidas a WebP sin pérdida. Las vistas móviles de Reservas y Cuenta se capturaron el 30 de diciembre en una copia aislada de esa misma revisión a 390 × 844 px con Playwright y MSW. Datos ficticios de calendario y estadía, sin proxy de API ni conexión a producción. Revisar vigencia visual antes de publicar.
 - Fotografías de las siguientes fichas gratuitas de Unsplash. Se reutilizó la imagen del café del material local de product-video/assets/unsplash.json. [Licencia de uso comercial](https://unsplash.com/license). Se redimensionaron y codificaron en WebP. Las escenas ilustran el entorno, sin atribuir condición de cliente a ningún establecimiento. Las siluetas lejanas no son identificables.
 
-| Archivo              | Lugar                    | Autor y fuente                                                                                                      |
-| -------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| camp-640 y camp-1280 | Aconcagua, Argentina     | [Slava Auchynnikau](https://unsplash.com/photos/a-group-of-tents-sitting-on-top-of-a-sandy-beach-vK8LPiJnsOU)       |
-| cabin                | Colonia Suiza, Argentina | [Agustin Gorordo Coggiola](https://unsplash.com/photos/a-rustic-cabin-beside-a-serene-lake-in-a-forest-uy8p6Vr3Hks) |
-| coffee               | Café de camping          | [Erik Fabian](https://unsplash.com/photos/hands-pouring-coffee-from-a-moka-pot-into-mugs-dKhHIFuDF28)               |
+| Archivo              | Lugar                        | Autor y fuente                                                                                                      |
+| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| camp-640 y camp-1280 | Aconcagua, Argentina         | [Slava Auchynnikau](https://unsplash.com/photos/a-group-of-tents-sitting-on-top-of-a-sandy-beach-vK8LPiJnsOU)       |
+| cabin                | Colonia Suiza, Argentina     | [Agustin Gorordo Coggiola](https://unsplash.com/photos/a-rustic-cabin-beside-a-serene-lake-in-a-forest-uy8p6Vr3Hks) |
+| coffee               | Café de camping              | [Erik Fabian](https://unsplash.com/photos/hands-pouring-coffee-from-a-moka-pot-into-mugs-dKhHIFuDF28)               |
+| journey              | Foto ilustrativa provisional | [elizabeth lies](https://unsplash.com/photos/a-van-is-parked-in-front-of-a-forest-HEgyvdaZoMg)                      |
+
+Antes de publicar, sustituir journey.webp por una foto autorizada del viaje familiar y actualizar el pie, el texto alternativo y las dimensiones en ambos idiomas.
 
 El video publicitario queda fuera de esta entrega. Hay varios cortes locales en product-video/out. Antes de incorporarlo tras el recorrido, identificar el máster autorizado, revisar música, fotografías, lectura móvil y alternativa textual o subtítulos. Usar póster y cargar el archivo solo al solicitar reproducción. El relato comercial complementa las capturas.

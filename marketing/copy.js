@@ -50,6 +50,16 @@ export const es = {
     'Configura tus reglas una vez y el motor de tarifas de Maytu las aplica al cotizar. Así puedes decirle al huésped cuánto pagará sin hacer las cuentas a mano.',
   cabin: 'Cabaña de madera junto al agua en Colonia Suiza, Argentina',
   coffee: 'Una persona sirve café en tazas de camping',
+  journey: {
+    label: 'Cómo nació Maytu',
+    title: 'Cuatro años de viaje. Cientos de campings. Una idea.',
+    start:
+      'Durante cuatro años viajé con mi familia en casa rodante desde Chile hasta México. En el camino conocimos cientos de campings, cada uno con su propia manera de recibirnos.',
+    end: 'De ese viaje nació Maytu. Quise crear una herramienta que se adaptara a la forma de trabajar de cada camping y dejara más tiempo para recibir a los huéspedes. Como familia, siempre agradecimos que alguien se tomara un momento para hacernos sentir en casa.',
+    author: 'Federico · Creador de Maytu',
+    alt: 'Casa rodante junto a un bosque',
+    caption: 'Foto ilustrativa',
+  },
   contact: '¿Quieres dejar atrás el cuaderno?',
   explain:
     'En la demo te mostramos cómo gestionar una reserva con tus tarifas, desde la primera consulta hasta el último pago. Si decides usar Maytu, te ayudamos a dar los primeros pasos.',
@@ -110,6 +120,16 @@ export const en = {
     'Set your rules once and Maytu applies them to each quote. You can tell guests what they’ll pay without doing the math by hand.',
   cabin: 'Wooden cabin by the water in Colonia Suiza, Argentina',
   coffee: 'Someone pouring fresh coffee into camping mugs',
+  journey: {
+    label: 'How Maytu began',
+    title: 'Four years on the road. Hundreds of campgrounds. One idea.',
+    start:
+      'For four years, my family and I traveled by camper van from Chile to Mexico. Along the way, we visited hundreds of campgrounds. Each had its own way of welcoming us.',
+    end: 'That journey inspired Maytu. I wanted to build a tool that fit the way each campground worked and gave hosts more time to welcome guests. As a family, we always appreciated it when someone took a moment to make us feel at home.',
+    author: 'Federico · Creator of Maytu',
+    alt: 'Camper van parked by a forest',
+    caption: 'Illustrative photo',
+  },
   contact: 'Ready to put down the notebook?',
   explain:
     'In the demo, we’ll walk you through a booking using your rates, from the first inquiry to the final payment. If you choose Maytu, we’ll help you get started.',

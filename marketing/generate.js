@@ -95,6 +95,14 @@ ${capture(screens[i], 'mobile', alt, c)}
 <p>${c.pricingExample}</p>
 <p>${c.pricingBenefit}</p></div>
 </section>
+<section id="origin"><div class="wrap">
+<div><p class="label">${c.journey.label}</p>
+<h2>${c.journey.title}</h2>
+<p>${c.journey.start}</p><p>${c.journey.end}</p>
+<strong>${c.journey.author}</strong></div>
+<figure><img loading="lazy" src="/assets/journey.webp" width="800" height="1067" alt="${c.journey.alt}">
+<figcaption>${c.journey.caption} · elizabeth lies / Unsplash</figcaption></figure>
+</div></section>
 <section id="contact"><div class="wrap"><h2>${c.contact}</h2><p>${c.explain}</p>
 <a class="button" href="${mail}">${c.email} ${arrow}</a>
 <div class="address"><a href="mailto:${email}">${email}</a></div>
