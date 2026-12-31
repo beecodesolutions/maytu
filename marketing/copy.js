@@ -50,9 +50,9 @@ export const es = {
     'Configura tus reglas una vez y el motor de tarifas de Maytu las aplica al cotizar. Así puedes decirle al huésped cuánto pagará sin hacer las cuentas a mano.',
   cabin: 'Cabaña de madera junto al agua en Colonia Suiza, Argentina',
   coffee: 'Una persona sirve café en tazas de camping',
-  contact: '¿Cómo cobras en tu alojamiento?',
+  contact: '¿Quieres dejar atrás el cuaderno?',
   explain:
-    'Cuéntanos cómo calculas el precio de una reserva y te mostramos ese ejemplo en una demo. Si decides usar Maytu, te ayudamos a configurar tus tarifas.',
+    'En la demo te mostramos cómo gestionar una reserva con tus tarifas, desde la primera consulta hasta el último pago. Si decides usar Maytu, te ayudamos a dar los primeros pasos.',
   email: 'Solicita una demo por correo',
   subject: 'Quiero conocer Maytu',
   body: 'Hola, me gustaría coordinar una demo de Maytu.\r\nNombre: \r\nAlojamiento: \r\nPaís: \r\nAsí calculo mis tarifas (opcional): ',
@@ -110,9 +110,9 @@ export const en = {
     'Set your rules once and Maytu applies them to each quote. You can tell guests what they’ll pay without doing the math by hand.',
   cabin: 'Wooden cabin by the water in Colonia Suiza, Argentina',
   coffee: 'Someone pouring fresh coffee into camping mugs',
-  contact: 'How do you set your rates?',
+  contact: 'Ready to put down the notebook?',
   explain:
-    'Tell us how you price a booking and we’ll walk through your example in a demo. If you choose Maytu, we’ll help you set up your rates.',
+    'In the demo, we’ll walk you through a booking using your rates, from the first inquiry to the final payment. If you choose Maytu, we’ll help you get started.',
   email: 'Request a demo by email',
   subject: 'Maytu demo request',
   body: 'Hello, I’d like to arrange a demo of Maytu.\r\nName: \r\nProperty: \r\nCountry: \r\nHow I set my rates (optional): ',
