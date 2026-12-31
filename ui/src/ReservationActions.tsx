@@ -28,6 +28,11 @@ import {
 } from './services/api'
 import { formatMoney } from './services/money'
 import MoneyField from './components/MoneyField'
+import ManualPriceFields from './components/ManualPriceFields'
+import {
+  manualPriceDraft,
+  manualPriceFromDraft,
+} from './services/manualPricing'
 
 const labels = {
   edit: 'Editar reserva',
@@ -59,6 +64,7 @@ const priceFields = new Set([
   'accommodationTypeId',
   'unitId',
   'agreedTotalMinor',
+  'manualPrice',
   ...counts,
 ])
 
@@ -177,6 +183,10 @@ function ChangeDialog({
   const [typeId, setTypeId] = useState(original.accommodationTypeId)
   const [unitId, setUnitId] = useState(original.unitId ?? '')
   const [agreedTotal, setAgreedTotal] = useState<number | ''>('')
+  const [priceDraft, setPriceDraft] = useState(() =>
+    manualPriceDraft(original.priceSnapshot.manualPrice),
+  )
+  const manualPrice = manualPriceFromDraft(priceDraft)
   const [adjustmentReason, setAdjustmentReason] = useState('')
   const [preview, setPreview] = useState<{
     body: ReservationQuoteUpdate
@@ -233,9 +243,18 @@ function ChangeDialog({
         if (storage && agreedTotal !== '') {
           changes.agreedTotalMinor = agreedTotal
           changes.priceAdjustmentReason = adjustmentReason.trim()
-          if (!editableInventory && changes.checkOutDate === undefined)
-            changes.checkOutDate = original.checkOutDate
+        } else if (
+          JSON.stringify(manualPrice) !==
+          JSON.stringify(original.priceSnapshot.manualPrice)
+        ) {
+          changes.manualPrice = manualPrice ?? null
         }
+        if (
+          !editableInventory &&
+          ('agreedTotalMinor' in changes || 'manualPrice' in changes) &&
+          changes.checkOutDate === undefined
+        )
+          changes.checkOutDate = original.checkOutDate
         if (!Object.keys(changes).length) {
           onClose()
           return
@@ -426,7 +445,17 @@ function ChangeDialog({
                       defaultValue={original[key] ?? (counts.has(key) ? 0 : '')}
                     />
                   ))}
-                {storage && (
+                {agreedTotal === '' && (
+                  <ManualPriceFields
+                    draft={priceDraft}
+                    onChange={setPriceDraft}
+                    currency={original.priceSnapshot.currency}
+                    moneyDecimals={original.priceSnapshot.moneyDecimals}
+                    storage={storage}
+                    disabled={busy || !!preview}
+                  />
+                )}
+                {storage && manualPrice === undefined && (
                   <Stack {...uiProps.responsiveRow}>
                     <MoneyField
                       label={t('vehicleStorage.agreedTotal')}
@@ -486,7 +515,13 @@ function ChangeDialog({
               Volver a editar
             </Button>
           )}
-          <Button type="submit" variant="contained" disabled={busy || conflict}>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={
+              busy || conflict || (action === 'edit' && manualPrice === null)
+            }
+          >
             {action !== 'edit'
               ? labels[action]
               : preview

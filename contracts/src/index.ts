@@ -18,6 +18,8 @@ export {
 } from './camping-location-data'
 export * from './money'
 import { reservationPriceSnapshotSchema } from './reservation-pricing'
+import { manualPriceSchema } from './manual-pricing'
+export * from './manual-pricing'
 export {
   ageRangesSchema,
   countries,
@@ -66,6 +68,7 @@ export const checkInRequestSchema = z
     licensePlate: z.string().trim(),
     location: z.string().trim(),
     payment: paymentInputSchema.optional(),
+    manualPrice: manualPriceSchema.optional(),
   })
   .refine(
     (v) =>

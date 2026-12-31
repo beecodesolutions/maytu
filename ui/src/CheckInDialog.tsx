@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { uiProps, uiStyles } from './app/theme'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { roundMoneyMinor, type CampingProfile } from '@camping/contracts'
+import {
+  applyManualPrice,
+  roundMoneyMinor,
+  type CampingProfile,
+} from '@camping/contracts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import {
@@ -22,8 +26,14 @@ import GuestCountFields from './components/GuestCountFields'
 import CountrySelect from './checkIn/CountrySelect'
 import FlowDialogTitle from './components/FlowDialogTitle'
 import PaymentStep, { PaymentStepConfirm } from './components/PaymentStep'
+import ManualPriceFields from './components/ManualPriceFields'
+import {
+  emptyManualPrice,
+  manualPriceFromDraft,
+} from './services/manualPricing'
 import { usePaymentDraft } from './components/useOptionalPayment'
 import { useCreateStayMutation } from './services/api'
+import { formatMoney } from './services/money'
 import {
   checkInDefaults,
   checkInSchemaForTimezone,
@@ -43,9 +53,10 @@ export default function CheckInDialog({
   onSuccess,
   profile,
 }: CheckInDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { timezone, ageRanges, rates, currency, moneyDecimals } = profile
   const payment = usePaymentDraft()
+  const [priceDraft, setPriceDraft] = useState(emptyManualPrice)
   const [step, setStep] = useState(0)
   const [retryPayment, setRetryPayment] = useState<CheckInRequest | null>(null)
   const sending = useRef(false)
@@ -91,18 +102,33 @@ export default function CheckInDialog({
         86_400_000,
     ),
   )
-  const total =
+  const manualPrice = manualPriceFromDraft(priceDraft)
+  const subtotal =
     nights *
     (adults * rates.adults +
       children * rates.children +
       infants * rates.infants)
-  const balance =
-    Number.isSafeInteger(total) && total >= 0
-      ? roundMoneyMinor(total, currency, moneyDecimals)
-      : 0
+  let balance = 0
+  let invalidPrice = manualPrice === null
+  let appliedPrice: ReturnType<typeof applyManualPrice> | undefined
+  try {
+    if (Number.isSafeInteger(subtotal) && subtotal >= 0) {
+      if (manualPrice)
+        appliedPrice = applyManualPrice(subtotal, nights, manualPrice)
+      balance = roundMoneyMinor(
+        appliedPrice?.totalMinor ?? subtotal,
+        currency,
+        moneyDecimals,
+      )
+    }
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    invalidPrice = true
+  }
   const paymentInput = payment.input(balance, today)
   const canConfirm =
-    balance === 0 || payment.amount === 0 || paymentInput !== null
+    !invalidPrice &&
+    (balance === 0 || payment.amount === 0 || paymentInput !== null)
   const errorText = (message: string | undefined) =>
     message ? t(message, { defaultValue: t('validation.invalid') }) : undefined
 
@@ -132,6 +158,7 @@ export default function CheckInDialog({
       if (!canConfirm) return
       await save({
         ...values,
+        ...(manualPrice ? { manualPrice } : {}),
         ...(paymentInput ? { payment: paymentInput } : {}),
       })
     })()
@@ -426,14 +453,39 @@ export default function CheckInDialog({
               </Box>
             </Box>
             {step === 2 && (
-              <PaymentStep
-                totalLabel={t('checkIn.totalAtArrival')}
-                payment={payment}
-                balance={balance}
-                currency={currency}
-                moneyDecimals={moneyDecimals}
-                busy={busy || Boolean(retryPayment)}
-              />
+              <Stack {...uiProps.stackForm}>
+                <ManualPriceFields
+                  draft={priceDraft}
+                  onChange={setPriceDraft}
+                  currency={currency}
+                  moneyDecimals={moneyDecimals}
+                  disabled={busy || Boolean(retryPayment)}
+                />
+                {appliedPrice && (
+                  <Typography variant="body2">
+                    {t('pricing.manualPriceSummary', {
+                      subtotal: formatMoney(
+                        appliedPrice.totalMinor + appliedPrice.discountMinor,
+                        currency,
+                        i18n.language,
+                      ),
+                      discount: formatMoney(
+                        appliedPrice.discountMinor,
+                        currency,
+                        i18n.language,
+                      ),
+                    })}
+                  </Typography>
+                )}
+                <PaymentStep
+                  totalLabel={t('checkIn.totalAtArrival')}
+                  payment={payment}
+                  balance={balance}
+                  currency={currency}
+                  moneyDecimals={moneyDecimals}
+                  busy={busy || Boolean(retryPayment)}
+                />
+              </Stack>
             )}
           </Stack>
         </DialogContent>

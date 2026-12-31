@@ -49,6 +49,12 @@ const nightlyRateSchema = z.strictObject({
 })
 export const accommodationPricingSchema = nightlyRateSchema.extend({
   basis: z.enum(['per_unit', 'per_person', 'per_bed']),
+  extendedStay: z
+    .strictObject({
+      minimumNights: safeCount.min(2).max(366),
+      rates: nightlyRateSchema.partial(),
+    })
+    .optional(),
   includedOccupancy: z.strictObject({
     adults: safeCount,
     children: safeCount,

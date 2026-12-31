@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 import {
   ageRangesSchema,
+  applyManualPrice,
   campingProfileUpdateSchema,
   currencyDecimals,
   pilotCamping,
@@ -14,6 +15,7 @@ import {
   extraTemplatePatchSchema,
   loginSchema,
   quoteRequestSchema,
+  roundMoneyMinor,
   ratesSchema,
   moneySettingsSchema,
   occupancySettingsSchema,
@@ -58,12 +60,24 @@ export function resetDemoStays() {
   paymentKeys = new Map()
   templates = freshTemplates()
 }
+function accommodationFor(stay: Stay, nights: number) {
+  const subtotal =
+    nights *
+    (stay.adults * stay.rates.adults +
+      stay.children * stay.rates.children +
+      stay.infants * stay.rates.infants)
+  const manualPrice = stay.accommodationPriceSnapshot?.manualPrice
+  return manualPrice
+    ? roundMoneyMinor(
+        applyManualPrice(subtotal, nights, manualPrice).totalMinor,
+        stay.currency,
+        stay.moneyDecimals,
+      )
+    : subtotal
+}
 function stayTotal(stay: Stay): number {
   if (stay.closure) return stay.closure.totalMinor
-  const accommodationMinor =
-    stay.adults * stay.rates.adults +
-    stay.children * stay.rates.children +
-    stay.infants * stay.rates.infants
+  const accommodationMinor = accommodationFor(stay, 1)
   const extrasMinor = stay.extras.reduce(
     (sum, extra) => sum + extra.unitPriceMinor * extra.quantity,
     0,
@@ -118,11 +132,7 @@ function nights(arrival: string, departure: string) {
 }
 function quote(stay: Stay, departureDate: string) {
   const n = nights(stay.arrivalDate, departureDate)
-  const accommodationMinor =
-    n *
-    (stay.adults * stay.rates.adults +
-      stay.children * stay.rates.children +
-      stay.infants * stay.rates.infants)
+  const accommodationMinor = accommodationFor(stay, n)
   const extrasMinor = stay.extras.reduce(
     (sum, extra) => sum + extra.unitPriceMinor * extra.quantity,
     0,
@@ -196,7 +206,7 @@ export const handlers = [
       result.data.arrivalDate > todayInTimezone(profile.timezone)
     )
       return jsonError(400)
-    const { payment, ...details } = result.data
+    const { payment, manualPrice, ...details } = result.data
     const stay: Stay = {
       ...details,
       id: `demo-stay-${Date.now()}`,
@@ -217,6 +227,24 @@ export const handlers = [
       },
       closure: null,
       createdAt: new Date().toISOString(),
+    }
+    if (manualPrice) {
+      const n = nights(
+        stay.arrivalDate,
+        stay.estimatedDeparture || todayInTimezone(profile.timezone),
+      )
+      stay.accommodationPriceSnapshot = {
+        basis: 'per_person',
+        rates: stay.rates,
+        ageRanges: stay.ageRanges,
+        currency: stay.currency,
+        moneyDecimals: stay.moneyDecimals,
+        totalMinor: applyManualPrice(accommodationFor(stay, n), n, manualPrice)
+          .totalMinor,
+        nights: n,
+        manualPrice,
+      }
+      stay.account = stayAccount(stay)
     }
     if (payment) {
       const today = todayInTimezone(profile.timezone)

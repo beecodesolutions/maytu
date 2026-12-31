@@ -97,6 +97,7 @@ function state(row: ReservationEntity): Record<string, unknown> {
 function hashCreate(value: CreateInput): string {
   const normalized = {
     ...value,
+    manualPrice: value.manualPrice ?? undefined,
     ...(value.kind !== 'vehicle_storage'
       ? {
           kind: undefined,
@@ -784,6 +785,7 @@ export class ReservationService {
     'acceptedTotalMinor',
     'agreedTotalMinor',
     'priceAdjustmentReason',
+    'manualPrice',
   ])
 
   private assertCheckedInEditShape(patch: ReservationPatch): void {
@@ -833,7 +835,8 @@ export class ReservationService {
     const current = reservationPriceSnapshotSchema.parse(row.priceSnapshot)
     const explicitOverride =
       patch.agreedTotalMinor !== undefined ||
-      patch.priceAdjustmentReason !== undefined
+      patch.priceAdjustmentReason !== undefined ||
+      patch.manualPrice !== undefined
     if (!explicitOverride)
       return baseFromSnapshot(
         current,
@@ -868,6 +871,7 @@ export class ReservationService {
       infants: row.infants,
       agreedTotalMinor: patch.agreedTotalMinor,
       priceAdjustmentReason: patch.priceAdjustmentReason,
+      manualPrice: patch.manualPrice,
     })
   }
 
@@ -1013,6 +1017,7 @@ export class ReservationService {
         patch.capacityOverrideReason ?? row.capacityOverrideReason ?? undefined,
       agreedTotalMinor: patch.agreedTotalMinor,
       priceAdjustmentReason: patch.priceAdjustmentReason,
+      manualPrice: patch.manualPrice,
       responsibleName: patch.responsibleName ?? row.responsibleName,
       email:
         patch.email !== undefined
@@ -1044,7 +1049,8 @@ export class ReservationService {
     const prior = sameType ? row.priceSnapshot : undefined
     const explicitOverride =
       input.agreedTotalMinor !== undefined ||
-      input.priceAdjustmentReason !== undefined
+      input.priceAdjustmentReason !== undefined ||
+      input.manualPrice !== undefined
     if (sameType && prior) {
       const frozen = baseFromSnapshot(
         prior,

@@ -51,11 +51,17 @@ export function nightlyPrice(
   beds: number,
 ) {
   const quantity = pricing.basis === 'per_bed' ? beds : 1
-  const unitNights = calendarNights(start, end).map((date) => {
+  const dates = calendarNights(start, end)
+  const extendedRates =
+    pricing.extendedStay && dates.length >= pricing.extendedStay.minimumNights
+      ? pricing.extendedStay.rates
+      : undefined
+  const unitNights = dates.map((date) => {
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
     const rate = {
       ...pricing,
       ...pricing.weekdays.find((d) => d.day === weekday)?.rates,
+      ...extendedRates,
     }
     const categoryCharges = { adults: 0, children: 0, infants: 0 }
     for (const category of ['adults', 'children', 'infants'] as const) {

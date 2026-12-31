@@ -40,6 +40,11 @@ import { BedDouble } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import CountrySelect from './checkIn/CountrySelect'
 import MoneyField from './components/MoneyField'
+import ManualPriceFields from './components/ManualPriceFields'
+import {
+  emptyManualPrice,
+  manualPriceFromDraft,
+} from './services/manualPricing'
 import ReservationReview from './ReservationReview'
 import FlowDialogTitle from './components/FlowDialogTitle'
 import PaymentStep, { PaymentStepConfirm } from './components/PaymentStep'
@@ -113,6 +118,8 @@ export default function ReservationCreateDialog({
   const [createReservation] = useReservationCreateMutation()
   const [step, setStep] = useState(0)
   const [agreedTotal, setAgreedTotal] = useState<number | ''>('')
+  const [priceDraft, setPriceDraft] = useState(emptyManualPrice)
+  const manualPrice = manualPriceFromDraft(priceDraft)
   const [adjustmentReason, setAdjustmentReason] = useState('')
   const [offers, setOffers] = useState<CreationQuote[] | null>(null)
   const [selected, setSelected] = useState<CreationQuote | null>(null)
@@ -218,6 +225,7 @@ export default function ReservationCreateDialog({
     setOffers(null)
     setSelected(null)
     setAgreedTotal('')
+    setPriceDraft(emptyManualPrice)
     setAdjustmentReason('')
     setValue('accommodationTypeId', '')
     setValue('unitId', '')
@@ -293,7 +301,7 @@ export default function ReservationCreateDialog({
 
   const quoteValues = async () => {
     const values = getValues()
-    if (!selected || !selectedType || locked) return
+    if (!selected || !selectedType || locked || manualPrice === null) return
     clearErrors('capacityOverrideReason')
     const revision = state.revision
     if ((values.capacityOverrideReason?.length ?? 0) > 500) {
@@ -305,6 +313,7 @@ export default function ReservationCreateDialog({
     }
     const input = {
       ...reservationQuoteInput(values, selectedType),
+      ...(manualPrice ? { manualPrice } : {}),
       ...(storage && agreedTotal !== ''
         ? {
             agreedTotalMinor: agreedTotal,
@@ -353,6 +362,7 @@ export default function ReservationCreateDialog({
       reset(reservationDefaults(profile.timezone))
       setRequestedKind(null)
       setAgreedTotal('')
+      setPriceDraft(emptyManualPrice)
       setAdjustmentReason('')
       setStep(0)
       setOffers(null)
@@ -693,6 +703,7 @@ export default function ReservationCreateDialog({
                                 setValue('unitId', offer.input.unitId ?? '')
                                 if (offer !== selected) {
                                   setAgreedTotal('')
+                                  setPriceDraft(emptyManualPrice)
                                   setAdjustmentReason('')
                                   setValue('capacityOverrideReason', '')
                                   clearErrors('capacityOverrideReason')
@@ -833,7 +844,19 @@ export default function ReservationCreateDialog({
                         ageRanges={profile.ageRanges}
                         today={todayInTimezone(profile.timezone)}
                       />
-                      {storage && (
+                      {agreedTotal === '' && (
+                        <ManualPriceFields
+                          draft={priceDraft}
+                          onChange={(draft) => {
+                            setPriceDraft(draft)
+                            changed()
+                          }}
+                          currency={selected.priceSnapshot.currency}
+                          moneyDecimals={selected.priceSnapshot.moneyDecimals}
+                          storage={storage}
+                        />
+                      )}
+                      {storage && manualPrice === undefined && (
                         <Stack {...uiProps.responsiveRow}>
                           <MoneyField
                             label={t('vehicleStorage.agreedTotal')}
@@ -1080,8 +1103,8 @@ export default function ReservationCreateDialog({
                   (step === 0 && !nights) ||
                   (step === 1 && !selected) ||
                   (step === 2 &&
-                    agreedTotal !== '' &&
-                    !adjustmentReason.trim()) ||
+                    (manualPrice === null ||
+                      (agreedTotal !== '' && !adjustmentReason.trim()))) ||
                   saving ||
                   invalidNights ||
                   isSubmitting ||

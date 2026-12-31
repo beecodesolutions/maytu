@@ -1,4 +1,8 @@
-import { baseFromSnapshot } from '../reservations/reservation-pricing'
+import { isDeepStrictEqual } from 'node:util'
+import {
+  baseFromSnapshot,
+  snapshotWithoutInternalBase,
+} from '../reservations/reservation-pricing'
 import { BadRequestException, Injectable } from '@nestjs/common'
 import { DataSource, type EntityManager } from 'typeorm'
 import {
@@ -68,7 +72,7 @@ export class StayService {
         })
         const parsed = checkInSchemaForTimezone(camping.timezone).safeParse(raw)
         if (!parsed.success) throw zodBadRequest(parsed.error)
-        const { payment, ...details } = parsed.data
+        const { payment, manualPrice, ...details } = parsed.data
         if (payment) {
           const replay = await this.findIdempotentPayment(
             manager,
@@ -98,12 +102,18 @@ export class StayService {
               previous.hasVehicle === details.hasVehicle &&
               previous.vehicleDescription === details.vehicleDescription &&
               previous.licensePlate === details.licensePlate &&
-              previous.location === details.location
+              previous.location === details.location &&
+              isDeepStrictEqual(
+                previous.accommodationPriceSnapshot?.manualPrice,
+                manualPrice,
+              )
             if (!matchingDetails) throw this.idempotencyConflict()
             this.assertSamePayment(replay, previous.id, payment)
             return { id: previous.id }
           }
         }
+        const departure =
+          details.estimatedDeparture || todayInTimezone(camping.timezone)
         const stay = manager.create(StayEntity, {
           ...details,
           campingId: camping.id,
@@ -117,7 +127,27 @@ export class StayService {
           closedAt: null,
           closedById: null,
           closure: null,
-          accommodationPriceSnapshot: null,
+          accommodationPriceSnapshot: manualPrice
+            ? snapshotWithoutInternalBase(
+                baseFromSnapshot(
+                  {
+                    basis: 'per_person',
+                    currency: camping.currency,
+                    moneyDecimals: camping.moneyDecimals,
+                    rates: camping.rates,
+                    ageRanges: camping.ageRanges,
+                    nights: 1,
+                    totalMinor: 0,
+                    manualPrice,
+                  },
+                  details.arrivalDate,
+                  departure,
+                  details.adults,
+                  details.children,
+                  details.infants,
+                ),
+              )
+            : null,
         })
         this.calculate(
           { ...stay, extras: [], payments: [] } as StayEntity,
@@ -464,7 +494,7 @@ export class StayService {
       ? this.asBreakdown(stay.closure)
       : this.calculate(
           stay,
-          stay.accommodationPriceSnapshot
+          stay.reservationId && stay.accommodationPriceSnapshot
             ? this.acceptedDeparture(stay)
             : todayInTimezone(timezone),
         )
@@ -828,7 +858,7 @@ export class StayService {
     const snapshot = reservationPriceSnapshotSchema.parse(
       stay.accommodationPriceSnapshot,
     )
-    if (snapshot.pricing) {
+    if (snapshot.pricing || snapshot.manualPrice) {
       const end = new Date(`${stay.arrivalDate}T00:00:00Z`)
       end.setUTCDate(end.getUTCDate() + nights)
       return baseFromSnapshot(
