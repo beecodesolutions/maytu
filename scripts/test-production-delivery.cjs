@@ -95,7 +95,7 @@ test('admin URL requires production session pooler and verified TLS without leak
   )
 })
 
-test('prepare retains every existing parameter except canonical origin', (t) => {
+test('prepare retains every existing parameter except the configured origins', (t) => {
   const { dir, env } = fixture(t)
   assert.equal(
     run('bash', [join(dir, 'scripts/production-stack.sh'), 'prepare'], env)
@@ -107,7 +107,7 @@ test('prepare retains every existing parameter except canonical origin', (t) => 
   )
   assert.deepEqual(parameters[0], {
     ParameterKey: 'AllowedOrigin',
-    ParameterValue: 'https://www.maytu.app',
+    ParameterValue: 'https://www.maytu.app,https://app.maytu.app',
   })
   assert.deepEqual(
     parameters.slice(1).map((p) => [p.ParameterKey, p.UsePreviousValue]),
@@ -172,10 +172,10 @@ test('HTTP verification checks read-only session/CORS and rejects foreign mutati
         assert.ok(url.endsWith('/auth/logout'));
         return new Response(JSON.stringify({code:'ORIGIN_NOT_ALLOWED'}), {status:403});
       }
-      const headers = {'access-control-allow-origin':'https://www.maytu.app', 'access-control-allow-credentials':'true'};
+      const headers = {'access-control-allow-origin':options.headers.Origin, 'access-control-allow-credentials':'true'};
       return options.method === 'OPTIONS' ? new Response(null,{status:204,headers}) : new Response(JSON.stringify({code:'UNAUTHORIZED'}),{status:401,headers});
     };
-    process.on('exit', () => assert.equal(calls.length,3));
+    process.on('exit', () => assert.deepEqual(calls.map(c => c[2]), ['https://www.maytu.app','https://www.maytu.app','https://app.maytu.app','https://app.maytu.app','https://foreign.example']));
   `,
   )
   const result = run(process.execPath, [
@@ -183,6 +183,7 @@ test('HTTP verification checks read-only session/CORS and rejects foreign mutati
     preload,
     http,
     'https://abc123.execute-api.us-east-1.amazonaws.com/api',
+    'https://www.maytu.app,https://app.maytu.app',
   ])
   assert.equal(result.status, 0, result.stderr)
 })

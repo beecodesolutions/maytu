@@ -49,6 +49,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check static landing
+        run: pnpm --filter @maytu/marketing test
       - name: Check types
         run: pnpm typecheck
       - name: Lint

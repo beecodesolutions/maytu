@@ -3,8 +3,8 @@ Transform: AWS::Serverless-2016-10-31
 Description: Camping pilot API. PostgreSQL is external (Supabase). No deployment is performed by local scripts.
 Parameters:
   AllowedOrigin:
-    Type: String
-    Description: Exact HTTPS frontend origin, same site as API (no trailing slash)
+    Type: CommaDelimitedList
+    Description: Exact HTTPS frontend origins, with no trailing slash
     AllowedPattern: 'https://[^/]+(?:\:[0-9]+)?'
   DatabaseSecretArn:
     Type: String
@@ -23,7 +23,7 @@ Resources:
     Properties:
       StageName: '$default'
       CorsConfiguration:
-        AllowOrigins: [!Ref AllowedOrigin]
+        AllowOrigins: !Ref AllowedOrigin
         AllowCredentials: true
         AllowMethods: [GET, POST, PATCH, DELETE, OPTIONS]
         AllowHeaders: [Content-Type]
@@ -49,7 +49,7 @@ Resources:
         Variables:
           NODE_ENV: production
           REQUIRE_ORIGIN: 'true'
-          ALLOWED_ORIGIN: !Ref AllowedOrigin
+          ALLOWED_ORIGIN: !Join [",", !Ref AllowedOrigin]
           DATABASE_URL: !Sub '{{resolve:secretsmanager:${DatabaseSecretArn}:SecretString:DATABASE_URL}}'
           DATABASE_SSL: 'true'
           NODE_EXTRA_CA_CERTS: /var/task/certs/supabase-ca.crt

@@ -2,6 +2,7 @@ packages:
   - ui
   - api
   - contracts
+  - marketing
 onlyBuiltDependencies:
   - argon2
   - '@nestjs/core'

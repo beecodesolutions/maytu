@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 : "${STACK_NAME:?}" "${CF_EXECUTION_ROLE_ARN:?}"
 [[ "$STACK_NAME" == maytu-production && "${AWS_REGION:?}" == us-east-1 ]]
 [[ "$CF_EXECUTION_ROLE_ARN" == arn:aws:iam::048834125079:role/* ]]
+allowed_origins='https://www.maytu.app,https://app.maytu.app'
 mkdir -p .artifacts
 
 snapshot() {
@@ -17,7 +18,7 @@ case "${1:?prepare, deploy or verify}" in
     jq -e '.Stacks[0].StackStatus | IN("CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE")' .artifacts/stack.json > /dev/null
     jq -e '.Stacks[0].Parameters | any(.ParameterKey == "DatabaseSecretArn" and (.ParameterValue | startswith("arn:aws:secretsmanager:us-east-1:048834125079:secret:")))' .artifacts/stack.json > /dev/null
     # UsePreviousValue preserves all existing parameters, including future ones.
-    jq '[.Stacks[0].Parameters[] | if .ParameterKey == "AllowedOrigin" then {ParameterKey, ParameterValue: "https://www.maytu.app"} else {ParameterKey, UsePreviousValue: true} end]' .artifacts/stack.json > .artifacts/production-parameters.json
+    jq --arg origins "$allowed_origins" '[.Stacks[0].Parameters[] | if .ParameterKey == "AllowedOrigin" then {ParameterKey, ParameterValue: $origins} else {ParameterKey, UsePreviousValue: true} end]' .artifacts/stack.json > .artifacts/production-parameters.json
     jq -e 'any(.ParameterKey == "AllowedOrigin")' .artifacts/production-parameters.json > /dev/null
     ;;
   deploy)
@@ -47,9 +48,9 @@ case "${1:?prepare, deploy or verify}" in
   verify)
     snapshot
     jq -e '.Stacks[0].StackStatus | IN("CREATE_COMPLETE", "UPDATE_COMPLETE")' .artifacts/stack.json > /dev/null
-    jq -e '.Stacks[0].Parameters | any(.ParameterKey == "AllowedOrigin" and .ParameterValue == "https://www.maytu.app")' .artifacts/stack.json > /dev/null
+    jq -e --arg origins "$allowed_origins" '.Stacks[0].Parameters | any(.ParameterKey == "AllowedOrigin" and .ParameterValue == $origins)' .artifacts/stack.json > /dev/null
     api_url=$(jq -er '.Stacks[0].Outputs[] | select(.OutputKey == "ApiUrl") | .OutputValue' .artifacts/stack.json)
-    node scripts/check-production-http.cjs "$api_url"
+    node scripts/check-production-http.cjs "$api_url" "$allowed_origins"
     ;;
   *) exit 2 ;;
 esac
