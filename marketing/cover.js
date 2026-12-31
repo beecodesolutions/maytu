@@ -1,7 +1,6 @@
 const cover = document.querySelector('.cover')
 const stage = cover.querySelector('.landscape')
-const controls = cover.querySelector('.rotation')
-const toggle = controls.querySelector('[data-toggle]')
+const toggle = cover.querySelector('.photo-toggle')
 const place = cover.querySelector('figcaption span')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const slides = [
@@ -19,25 +18,23 @@ let revision = 0
 function schedule() {
   clearTimeout(timer)
   if (playing && visible && !document.hidden) {
-    timer = setTimeout(() => changePhoto(1), 7000)
+    timer = setTimeout(changePhoto, 7000)
   }
 }
 
 function setPlaying(value) {
   playing = value
   revision++
-  toggle.setAttribute(
-    'aria-label',
-    playing ? toggle.dataset.pause : toggle.dataset.play,
-  )
-  controls.classList.toggle('paused', !playing)
+  toggle.querySelector('span').textContent = playing
+    ? toggle.dataset.pause
+    : toggle.dataset.play
   place.setAttribute('aria-live', playing ? 'off' : 'polite')
   schedule()
 }
 
-async function changePhoto(step) {
+async function changePhoto() {
   const request = ++revision
-  const index = (current + step + slides.length) % slides.length
+  const index = (current + 1) % slides.length
   const next = document.importNode(slides[index], true)
   try {
     await next.decode()
@@ -62,12 +59,6 @@ async function changePhoto(step) {
 }
 
 toggle.addEventListener('click', () => setPlaying(!playing))
-for (const button of controls.querySelectorAll('[data-step]')) {
-  button.addEventListener('click', () => {
-    setPlaying(false)
-    changePhoto(Number(button.dataset.step))
-  })
-}
 motion.addEventListener('change', () => setPlaying(false))
 document.addEventListener('visibilitychange', schedule)
 new IntersectionObserver(([entry]) => {
@@ -75,4 +66,4 @@ new IntersectionObserver(([entry]) => {
   schedule()
 }).observe(cover)
 setPlaying(playing)
-controls.hidden = false
+toggle.hidden = false

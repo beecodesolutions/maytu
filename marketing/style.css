@@ -203,13 +203,14 @@ h1 svg {
 .cover {
   position: relative;
   margin: 0 0 0 5%;
+  border-radius: 48% 48% 8px 8px/38% 38% 8px 8px;
 }
 .landscape {
   position: relative;
   overflow: hidden;
   width: 100%;
   height: clamp(465px, 40vw, 580px);
-  border-radius: 48% 48% 8px 8px/38% 38% 8px 8px;
+  border-radius: inherit;
 }
 .hero-phone {
   position: absolute;
@@ -673,44 +674,30 @@ dialog::backdrop {
   height: 100%;
   object-fit: cover;
 }
-.rotation:not([hidden]) {
-  display: flex;
+.photo-toggle {
   position: absolute;
-  bottom: 12px;
-  right: 12px;
-  background: var(--pine);
-  color: var(--paper);
-  border-radius: 8px;
-}
-.rotation button {
+  inset: 0;
   border: 0;
   padding: 0;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
+  border-radius: inherit;
   background: transparent;
-  color: inherit;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.rotation button:hover {
-  background: var(--green);
+.photo-toggle span {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font:
+    600 1rem Sans,
+    sans-serif;
 }
-.rotation button:focus-visible {
-  outline-offset: -4px;
-}
-.rotation svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-.rotation .play,
-.rotation.paused .pause {
-  display: none;
-}
-.rotation.paused .play {
-  display: block;
+.photo-toggle:not(:focus-visible) span {
+  opacity: 0;
 }
 .credit {
   display: block;

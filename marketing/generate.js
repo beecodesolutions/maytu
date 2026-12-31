@@ -81,13 +81,7 @@ ${production ? '' : '<meta name="robots" content="noindex,nofollow">'}
 </div>
 <figure class="cover">
 <div class="landscape">${landscapes(c.cover)}</div>
-<div class="rotation" hidden>
-<button type="button" data-toggle data-play="${c.cover.play}" data-pause="${c.cover.pause}" aria-label="${c.cover.pause}">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path class="play" d="M6 4l14 8-14 8z"/></svg>
-</button>
-<button type="button" data-step="-1" aria-label="${c.cover.previous}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8 1.5-1.5L10 12l6.5-6.5z"/></svg></button>
-<button type="button" data-step="1" aria-label="${c.cover.next}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8-1.5-1.5L14 12 7.5 5.5z"/></svg></button>
-</div>
+<button class="photo-toggle" type="button" hidden data-play="${c.cover.play}" data-pause="${c.cover.pause}"><span>${c.cover.pause}</span></button>
 <img class="hero-phone" src="/assets/dashboard-mobile.webp" width="390" height="844" alt="${c.scenes[0][3]}">
 <figcaption><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg> <span>${c.cover.locations[0]}</span></figcaption>
 </figure>
