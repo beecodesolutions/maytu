@@ -57,8 +57,8 @@ export const es = {
       'Durante cuatro años viajé con mi familia en casa rodante desde Chile hasta México. En el camino conocimos cientos de campings, cada uno con su propia manera de recibirnos.',
     end: 'De ese viaje nació Maytu. Quise crear una herramienta que se adaptara a la forma de trabajar de cada camping y dejara más tiempo para recibir a los huéspedes. Como familia, siempre agradecimos que alguien se tomara un momento para hacernos sentir en casa.',
     author: 'Federico · Creador de Maytu',
-    alt: 'Casa rodante junto a un bosque',
-    caption: 'Foto ilustrativa',
+    alt: 'Casa rodante estacionada junto a un refugio de techo rojo entre montañas',
+    caption: 'Nuestra casa sobre ruedas',
   },
   contact: '¿Quieres dejar atrás el cuaderno?',
   explain:
@@ -124,11 +124,11 @@ export const en = {
     label: 'How Maytu began',
     title: 'Four years on the road. Hundreds of campgrounds. One idea.',
     start:
-      'For four years, my family and I traveled by camper van from Chile to Mexico. Along the way, we visited hundreds of campgrounds. Each had its own way of welcoming us.',
+      'For four years, my family and I traveled by motorhome from Chile to Mexico. Along the way, we visited hundreds of campgrounds. Each had its own way of welcoming us.',
     end: 'That journey inspired Maytu. I wanted to build a tool that fit the way each campground worked and gave hosts more time to welcome guests. As a family, we always appreciated it when someone took a moment to make us feel at home.',
     author: 'Federico · Creator of Maytu',
-    alt: 'Camper van parked by a forest',
-    caption: 'Illustrative photo',
+    alt: 'Motorhome parked beside a red-roofed shelter in the mountains',
+    caption: 'Our home on wheels',
   },
   contact: 'Ready to put down the notebook?',
   explain:

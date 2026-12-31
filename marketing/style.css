@@ -629,8 +629,8 @@ dialog::backdrop {
 }
 #origin .wrap {
   display: grid;
-  grid-template-columns: 53% 36%;
-  gap: 8%;
+  grid-template-columns: 48% 46%;
+  gap: 6%;
   align-items: center;
 }
 #origin h2 {
@@ -661,7 +661,7 @@ dialog::backdrop {
     gap: 2rem;
   }
   #origin figure {
-    width: min(90%, 350px);
+    width: min(96%, 550px);
     margin: auto;
   }
 }
