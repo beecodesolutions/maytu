@@ -34,8 +34,11 @@ for (const [lang, path, other] of [
       '<script defer src="/viewer.js">',
     ])
     assert.equal(html.match(/data-place=/g)?.length, 3)
-    assert.ok(html.includes('Minca, Colombia'))
-    assert.doesNotMatch(html, /Aconcagua/)
+    assert.ok(html.includes('Tayrona, Colombia'))
+    assert.ok(html.includes('La Ventana, M'))
+    assert.ok(html.includes('Salkantay, Per'))
+    assert.match(html, /David Shankbone.*CC BY-SA 3.0/)
+    assert.doesNotMatch(html, /Aconcagua|Ajusco|Minca/)
     for (const [, set] of html.matchAll(/srcset="([^"]+)"/g)) {
       for (const candidate of set.split(','))
         assert.ok(

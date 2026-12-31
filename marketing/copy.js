@@ -12,10 +12,10 @@ export const es = {
   demo: 'Solicita una demo',
   explore: 'Conoce Maytu',
   cover: {
-    locations: ['Minca, Colombia', 'Ajusco, México', 'Salkantay, Perú'],
+    locations: ['Tayrona, Colombia', 'La Ventana, México', 'Salkantay, Perú'],
     descriptions: [
-      'Cabaña abierta con vista a las montañas de Minca',
-      'Tienda de campaña entre los árboles del Ajusco',
+      'Carpas entre palmeras en el camping de Cabo San Juan, Tayrona',
+      'Casa rodante junto al mar en La Ventana',
       'Domos de montaña en la ruta del Salkantay',
     ],
     pause: 'Pausar fotos',
@@ -93,10 +93,10 @@ export const en = {
   demo: 'Request a demo',
   explore: 'Explore Maytu',
   cover: {
-    locations: ['Minca, Colombia', 'Ajusco, Mexico', 'Salkantay, Peru'],
+    locations: ['Tayrona, Colombia', 'La Ventana, Mexico', 'Salkantay, Peru'],
     descriptions: [
-      'Open cabin overlooking the mountains of Minca',
-      'Tent among the trees in Ajusco',
+      'Tents under palm trees at Cabo San Juan campground in Tayrona',
+      'Camper parked by the sea in La Ventana',
       'Mountain domes on the Salkantay trek',
     ],
     pause: 'Pause photos',

@@ -21,8 +21,8 @@ function capture(screen, device, alt, c) {
 
 function landscapes(cover) {
   return [
-    ['camp', 1280, 854],
-    ['ajusco', 1280, 1400],
+    ['tayrona', 960, 960],
+    ['ventana', 1280, 1267],
     ['salkantay', 960, 687],
   ]
     .map(([name, width, height], i) => {
@@ -57,7 +57,7 @@ ${production ? '' : '<meta name="robots" content="noindex,nofollow">'}
 <meta property="og:url" content="${canonical}">
 <meta property="og:title" content="${c.title}">
 <meta property="og:description" content="${c.description}">
-<meta property="og:image" content="${domain}/assets/camp-1280.webp">
+<meta property="og:image" content="${domain}/assets/tayrona-960.webp">
 <meta property="og:image:alt" content="${c.cover.descriptions[0]}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg">
@@ -130,7 +130,9 @@ ${capture(screens[i], 'mobile', alt, c)}
 </div></section>
 </main>
 <footer><div class="wrap"><img class="logo" src="/assets/horizontal-dark-outlined.svg" alt="Maytu" width="298" height="96">
-<p>${c.product} <a href="https://beecode.click/">BeeCode LLC</a></p><a href="mailto:${email}">${email}</a></div></footer>
+<p>${c.product} <a href="https://beecode.click/">BeeCode LLC</a></p><a href="mailto:${email}">${email}</a></div>
+<small class="credit"><a href="https://commons.wikimedia.org/wiki/File:117_Tayrona_Park_Colombia_Campsite.JPG">117 Tayrona Park Colombia Campsite</a> · David Shankbone · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · ${spanish ? 'Foto recortada' : 'Cropped photo'}</small>
+</footer>
 <dialog id="viewer" aria-label="${c.viewer}">
 <div class="toolbar">
 <button type="button" data-zoom aria-pressed="false">${c.zoom} 2×</button>
