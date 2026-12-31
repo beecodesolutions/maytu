@@ -498,6 +498,7 @@ figcaption {
   gap: 0.25rem;
 }
 
+#story p,
 .scene p {
   text-wrap: pretty;
 }

@@ -90,7 +90,10 @@ ${capture(screens[i], 'mobile', alt, c)}
 </div></section>
 <section id="story" class="wrap">
 <div class="photos"><img loading="lazy" width="960" height="720" src="/assets/cabin.webp" alt="${c.cabin}"><img loading="lazy" width="640" height="960" src="/assets/coffee.webp" alt="${c.coffee}"></div>
-<div><p class="label">${c.region}</p><h2>${c.places}</h2><p>${c.rates}</p></div>
+<div><p class="label">${c.region}</p><h2>${c.pricingTitle}</h2>
+<p>${c.pricingIntro}</p>
+<p>${c.pricingExample}</p>
+<p>${c.pricingBenefit}</p></div>
 </section>
 <section id="contact"><div class="wrap"><h2>${c.contact}</h2><p>${c.explain}</p>
 <a class="button" href="${mail}">${c.email} ${arrow}</a>

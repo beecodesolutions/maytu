@@ -3,12 +3,12 @@ export const es = {
   description:
     'Organiza reservas, disponibilidad, estadías y cobros de tu camping, hostal o cabañas en Latinoamérica. Conoce Maytu en una demo con nuestro equipo.',
   skip: 'Ir al contenido',
-  nav: ['Cómo funciona', 'Alojamientos', 'Contacto'],
+  nav: ['Cómo funciona', 'Tus tarifas', 'Contacto'],
   login: 'Iniciar sesión',
   descriptor: 'Gestión de campings y pequeños alojamientos',
   headline: ['Menos cuentas.', 'Más tiempo para', 'tus huéspedes.'],
   intro:
-    'Maytu reúne las reservas, las estadías y los cobros de tu alojamiento en una bitácora digital que puedes consultar desde el celular o la computadora.',
+    'Maytu calcula el precio de cada reserva con tus propias reglas. Organiza las estadías y los cobros desde tu celular o computadora.',
   demo: 'Solicita una demo',
   explore: 'Conoce Maytu',
   camp: 'Tiendas de campaña al atardecer en el Aconcagua',
@@ -40,18 +40,22 @@ export const es = {
     ],
   ],
   example: 'Capturas de Maytu con datos ficticios.',
-  places: 'De la parcela a la habitación compartida',
+  pricingTitle: 'Cada camping cobra a su manera',
   region: 'Para alojamientos independientes de Latinoamérica',
-  rates:
-    'En tu camping puedes cobrar por persona o por parcela. Si también tienes cabañas o habitaciones privadas, configura una tarifa por unidad. En un hostal, gestiona las camas disponibles en cada habitación compartida.',
+  pricingIntro:
+    'Maytu se adapta a la tuya. Puedes cobrar por persona en el camping, por cabaña o por cama en una habitación compartida.',
+  pricingExample:
+    '¿La parcela incluye a dos adultos y cobras aparte por cada niño? ¿Tienes otra tarifa los fines de semana o un precio especial para quienes se quedan una semana?',
+  pricingBenefit:
+    'Configura tus reglas una vez y el motor de tarifas de Maytu las aplica al cotizar. Así puedes decirle al huésped cuánto pagará sin hacer las cuentas a mano.',
   cabin: 'Cabaña de madera junto al agua en Colonia Suiza, Argentina',
   coffee: 'Una persona sirve café en tazas de camping',
-  contact: '¿Cómo organizas tu alojamiento?',
+  contact: '¿Cómo cobras en tu alojamiento?',
   explain:
-    'Cuéntanos dónde está y qué tipo de alojamiento tienes. Coordinaremos una demo contigo y, si decides usar Maytu, te acompañaremos en la configuración inicial.',
+    'Cuéntanos cómo calculas el precio de una reserva y te mostramos ese ejemplo en una demo. Si decides usar Maytu, te ayudamos a configurar tus tarifas.',
   email: 'Solicita una demo por correo',
   subject: 'Quiero conocer Maytu',
-  body: 'Hola, me gustaría coordinar una demo de Maytu.\r\nNombre: \r\nAlojamiento: \r\nPaís: ',
+  body: 'Hola, me gustaría coordinar una demo de Maytu.\r\nNombre: \r\nAlojamiento: \r\nPaís: \r\nAsí calculo mis tarifas (opcional): ',
   product: 'Maytu es un producto de',
 }
 export const en = {
@@ -59,12 +63,12 @@ export const en = {
   description:
     'Manage availability, reservations, stays and payment records for independent campgrounds, cabins and hostels in Latin America. Request a demo of Maytu.',
   skip: 'Skip to content',
-  nav: ['How it works', 'Property types', 'Contact'],
+  nav: ['How it works', 'Your rates', 'Contact'],
   login: 'Sign in',
   descriptor: 'Management software for campgrounds and small properties',
   headline: ['Less paperwork.', 'More time for', 'your guests.'],
   intro:
-    'Maytu keeps bookings, stays and payment records in one digital logbook you can check from your phone or computer.',
+    'Maytu calculates each booking using your own pricing rules. Manage stays and keep track of payments from your phone or computer.',
   demo: 'Request a demo',
   explore: 'Explore Maytu',
   camp: 'Tents at sunset on Aconcagua',
@@ -96,17 +100,21 @@ export const en = {
     ],
   ],
   example: 'Screenshots with fictional data. The app is in Spanish.',
-  places: 'From campsites to shared rooms',
+  pricingTitle: 'Your campground, your rates',
   region: 'For independent properties across Latin America',
-  rates:
-    'Charge by guest or campsite at your campground. Set a nightly rate per unit for cabins and private rooms. If you run a hostel, track available beds in each shared room.',
+  pricingIntro:
+    'With Maytu you can charge per guest at your campground, per cabin or per bed in a shared room.',
+  pricingExample:
+    'Does your campsite rate cover two adults, with a separate charge for each child? Do you charge more on weekends or offer a special rate for a weeklong stay?',
+  pricingBenefit:
+    'Set your rules once and Maytu applies them to each quote. You can tell guests what they’ll pay without doing the math by hand.',
   cabin: 'Wooden cabin by the water in Colonia Suiza, Argentina',
   coffee: 'Someone pouring fresh coffee into camping mugs',
-  contact: 'How do you run your property?',
+  contact: 'How do you set your rates?',
   explain:
-    'Tell us where you are and what kind of property you run. We’ll arrange a demo and help you get set up if you decide to use Maytu.',
+    'Tell us how you price a booking and we’ll walk through your example in a demo. If you choose Maytu, we’ll help you set up your rates.',
   email: 'Request a demo by email',
   subject: 'Maytu demo request',
-  body: 'Hello, I’d like to arrange a demo of Maytu.\r\nName: \r\nProperty: \r\nCountry: ',
+  body: 'Hello, I’d like to arrange a demo of Maytu.\r\nName: \r\nProperty: \r\nCountry: \r\nHow I set my rates (optional): ',
   product: 'Maytu is a product of',
 }
