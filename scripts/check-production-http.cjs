@@ -1,28 +1,32 @@
 const assert = require('node:assert/strict')
 const { setTimeout } = require('node:timers/promises')
 
-async function check(base) {
+async function check(base, origins) {
   assert.match(
     base,
     /^https:\/\/[a-z0-9]+\.execute-api\.us-east-1\.amazonaws\.com\/api$/,
   )
   const endpoint = `${base}/auth/session`
-  const origin = 'https://www.maytu.app'
-  const session = await fetch(endpoint, {
-    headers: { Origin: origin },
-    signal: AbortSignal.timeout(20000),
-  })
-  assert.equal(session.status, 401)
-  assert.equal(session.headers.get('access-control-allow-origin'), origin)
-  assert.equal(session.headers.get('access-control-allow-credentials'), 'true')
-  assert.equal((await session.json()).code, 'UNAUTHORIZED')
-  const preflight = await fetch(endpoint, {
-    method: 'OPTIONS',
-    headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
-    signal: AbortSignal.timeout(20000),
-  })
-  assert.equal(preflight.status, 204)
-  assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
+  for (const origin of origins) {
+    const session = await fetch(endpoint, {
+      headers: { Origin: origin },
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(session.status, 401)
+    assert.equal(session.headers.get('access-control-allow-origin'), origin)
+    assert.equal(
+      session.headers.get('access-control-allow-credentials'),
+      'true',
+    )
+    assert.equal((await session.json()).code, 'UNAUTHORIZED')
+    const preflight = await fetch(endpoint, {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(preflight.status, 204)
+    assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
+  }
   const foreign = await fetch(`${base}/auth/logout`, {
     method: 'POST',
     headers: { Origin: 'https://foreign.example' },
@@ -39,9 +43,10 @@ async function check(base) {
 async function main() {
   for (let attempt = 1; attempt <= 6; attempt++) {
     try {
-      await check(process.argv[2])
+      const origins = process.argv[3]?.split(',') ?? ['https://www.maytu.app']
+      await check(process.argv[2], origins)
       console.log(
-        'Published API: unauthenticated session, canonical CORS, preflight and foreign-origin rejection passed.',
+        'Published API: unauthenticated session, CORS for configured origins, preflight and foreign-origin rejection passed.',
       )
       return
     } catch {

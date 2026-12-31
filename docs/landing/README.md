@@ -1,6 +1,10 @@
 # Decisión de arquitectura y entrega de Maytu · #122
 
-Propuesta del 30 de diciembre de 2026. [Implementación y fuentes](../../marketing/README.md). No se ha ejecutado la migración.
+El 31 de diciembre de 2026 se publicó la [landing en Cloudflare Pages](https://maytu.app/) y se habilitó la [aplicación en Vercel](https://app.maytu.app/). Cloudflare administra el DNS y Porkbun sigue siendo el registrador. Durante la transición, www.maytu.app sigue sirviendo la aplicación para conservar las sesiones existentes. Lambda y API Gateway permiten ambos orígenes exactos. [Implementación y fuentes](../../marketing/README.md).
+
+Para publicar la landing, genera el artefacto con `node generate.js --production --cutover` desde marketing y despliega dist al proyecto maytu en la rama de producción main de Cloudflare Pages. El artefacto redirige las antiguas rutas de gestión al nuevo host y conserva los filtros. La raíz comercial también reconoce los fragmentos de navegación heredados.
+
+Si el dominio comercial falla, desasocia maytu.app de Pages y restaura el registro A del apex hacia 216.198.79.1 en modo Solo DNS. Vercel conserva la redirección a www y la aplicación sigue disponible en www y app. Mantén ambos orígenes en la API mientras dure la transición.
 
 ## Sitio y contenido
 

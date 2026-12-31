@@ -1,13 +1,23 @@
-import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { es, en } from './copy.js'
 
 const domain = 'https://maytu.app'
 const email = 'info@beecode.click'
 const screens = ['dashboard', 'reservations', 'stay-detail']
 const production = process.argv.includes('--production')
-const login = process.argv.includes('--cutover')
-  ? 'https://app.maytu.app/'
-  : 'https://www.maytu.app/'
+const app = 'https://app.maytu.app'
+const cutover = process.argv.includes('--cutover')
+const login = cutover ? app + '/' : 'https://www.maytu.app/'
+const legacyPaths = [
+  '/hoy',
+  '/estadias',
+  '/reservas',
+  '/mas',
+  '/configuracion',
+  '/configuracion/alojamientos',
+  '/configuracion/general',
+  '/configuracion/extras',
+]
 const arrow = '<span aria-hidden="true">→</span>'
 
 function capture(screen, device, alt, c) {
@@ -134,6 +144,7 @@ ${capture(screens[i], 'mobile', alt, c)}
 </div>
 <div class="frame" tabindex="0" role="group" aria-label="${c.viewer}"><img alt=""></div>
 </dialog>
+${cutover && spanish ? '<script defer src="/legacy-routes.js"></script>' : ''}
 <script defer src="/cover.js"></script>
 <script defer src="/viewer.js"></script>
 </body></html>`
@@ -155,6 +166,36 @@ for (const path of [
 copyFileSync('style.css', 'dist/style.css')
 copyFileSync('cover.js', 'dist/cover.js')
 copyFileSync('viewer.js', 'dist/viewer.js')
+writeFileSync(
+  'dist/404.html',
+  '<!doctype html><html lang="es"><meta charset="utf-8"><title>Página no encontrada | Maytu</title><h1>Página no encontrada</h1><p><a href="/">Volver al inicio</a></p></html>\n',
+)
+if (cutover) {
+  writeFileSync(
+    'dist/_redirects',
+    legacyPaths.map((path) => `${path} ${app}${path} 302`).join('\n') + '\n',
+  )
+  writeFileSync(
+    'dist/legacy-routes.js',
+    `const paths = ${JSON.stringify(legacyPaths)}
+const [path, query] = location.hash.slice(1).split(/\\?(.*)/s)
+const normalized = path.replace(/\\/$/, '')
+if (paths.includes(normalized)) {
+  const params = new URLSearchParams(location.search)
+  for (const [key, value] of new URLSearchParams(query)) {
+    if (!params.has(key)) params.set(key, value)
+  }
+  const url = new URL(normalized, ${JSON.stringify(app)})
+  url.search = params.toString()
+  location.replace(url)
+}
+`,
+  )
+} else {
+  for (const path of ['dist/_redirects', 'dist/legacy-routes.js']) {
+    rmSync(path, { force: true })
+  }
+}
 writeFileSync('dist/index.html', page('es', es))
 writeFileSync('dist/en/index.html', page('en', en))
 writeFileSync(

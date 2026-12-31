@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 
 const read = (path) => readFileSync('dist/' + path, 'utf8')
 test('static site keeps preview and cutover separate', () => {
@@ -15,9 +16,39 @@ test('static site keeps preview and cutover separate', () => {
       assert.doesNotMatch(read(file), /noindex/)
       assert.match(read(file), /href="https:\/\/app\.maytu\.app\/"/)
     }
+    assert.match(
+      read('_redirects'),
+      /^\/reservas https:\/\/app\.maytu\.app\/reservas 302$/m,
+    )
+    assert.doesNotMatch(read('_redirects'), /\/api|\*/)
+    assert.match(read('index.html'), /src="\/legacy-routes\.js"/)
+    const legacyScript = read('legacy-routes.js')
+    const resolveLegacy = (hash, search) => {
+      let target
+      runInNewContext(legacyScript, {
+        URL,
+        URLSearchParams,
+        location: {
+          hash,
+          search,
+          replace: (url) => {
+            target = url.href
+          },
+        },
+      })
+      return target
+    }
+    assert.equal(
+      resolveLegacy('#/reservas?tipo=camping', '?fecha=2026-12-31'),
+      'https://app.maytu.app/reservas?fecha=2026-12-31&tipo=camping',
+    )
+    assert.equal(resolveLegacy('#contact', ''), undefined)
+    assert.equal(resolveLegacy('#//example.invalid/reservas', ''), undefined)
   } finally {
     execFileSync(process.execPath, ['generate.js'])
   }
+  assert.equal(existsSync('dist/_redirects'), false)
+  assert.equal(existsSync('dist/legacy-routes.js'), false)
 })
 for (const [lang, path, other] of [
   ['es', '/', '/en/'],
