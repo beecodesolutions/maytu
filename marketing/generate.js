@@ -1,0 +1,116 @@
+import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { es, en } from './copy.js'
+
+const domain = 'https://maytu.app'
+const email = 'info@beecode.click'
+const screens = ['dashboard', 'reservations', 'stay-detail']
+const production = process.argv.includes('--production')
+const login = process.argv.includes('--cutover')
+  ? 'https://app.maytu.app/'
+  : 'https://www.maytu.app/'
+const arrow = '<span aria-hidden="true">→</span>'
+
+function page(lang, c) {
+  const spanish = lang === 'es'
+  const canonical = domain + (spanish ? '/' : '/en/')
+  const mail =
+    'mailto:' +
+    email +
+    '?subject=' +
+    encodeURIComponent(c.subject) +
+    '&amp;body=' +
+    encodeURIComponent(c.body)
+  return `<!doctype html>
+<html lang="${lang}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${c.title}</title>
+<meta name="description" content="${c.description}">
+${production ? '' : '<meta name="robots" content="noindex,nofollow">'}
+<link rel="canonical" href="${canonical}">
+<link rel="alternate" hreflang="es" href="${domain}/">
+<link rel="alternate" hreflang="en" href="${domain}/en/">
+<link rel="alternate" hreflang="x-default" href="${domain}/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${canonical}">
+<meta property="og:title" content="${c.title}">
+<meta property="og:description" content="${c.description}">
+<meta property="og:image" content="${domain}/assets/camp-1280.webp">
+<meta property="og:image:alt" content="${c.camp}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.svg">
+<link rel="preload" href="/assets/serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head><body>
+<a class="skip" href="#main">${c.skip}</a>
+<header class="wrap">
+<img class="logo" src="/assets/horizontal-light-outlined.svg" alt="Maytu" width="298" height="96">
+<nav>${['functions', 'story', 'contact'].map((id, i) => `<a href="#${id}">${c.nav[i]}</a>`).join('')}</nav>
+<a class="language" href="${spanish ? '/en/' : '/'}" lang="${spanish ? 'en' : 'es'}" aria-label="${spanish ? 'EN — English' : 'ES — Español'}"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>${spanish ? 'EN' : 'ES'}</a>
+<a class="login" href="${login}">${c.login} <span aria-hidden="true">↗</span></a>
+</header>
+<main id="main">
+<section class="hero wrap">
+<div>
+<p class="label">${c.descriptor}</p>
+<h1>${c.headline[0]}<br>${c.headline[1]}<br><span>${c.headline[2]}<svg aria-hidden="true" viewBox="0 0 360 14" preserveAspectRatio="none"><path fill="currentColor" d="M0 12Q145 -8 355 7Q366 11 349 11Q165 4 0 14Z"/></svg></span></h1>
+<p class="intro">${c.intro}</p>
+<div class="actions"><a class="button" href="#contact">${c.demo} ${arrow}</a><a class="more" href="#functions">${c.explore} <span aria-hidden="true">↓</span></a></div>
+</div>
+<figure class="cover">
+<img class="camp" src="/assets/camp-1280.webp" srcset="/assets/camp-640.webp 640w, /assets/camp-1280.webp 1280w" sizes="(max-width: 820px) 90vw, 45vw" width="1280" height="853" fetchpriority="high" alt="${c.camp}">
+<img class="mobile" src="/assets/dashboard-mobile.webp" width="390" height="844" alt="${c.scenes[0][3]}">
+<figcaption><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg> Aconcagua, Argentina</figcaption>
+</figure>
+</section>
+<section id="functions"><div class="wrap">
+<h2>${c.heading}</h2>
+<fieldset><legend class="hidden">${c.choose}</legend>
+${c.scenes.map(([name], i) => `<input class="hidden" type="radio" name="scene" id="s${i}" ${i === 0 ? 'checked' : ''}><label for="s${i}">${name}</label>`).join('')}
+${c.scenes
+  .map(
+    ([, title, body, alt], i) => `<div class="scene">
+<div><h3>${title}</h3><p>${body}</p><small>${c.example}</small></div>
+<a href="/assets/${screens[i]}-desktop.webp"><img loading="lazy" width="1440" height="1000" alt="${alt}" src="/assets/${screens[i]}-desktop.webp">${c.enlarge} <span aria-hidden="true">↗</span></a>
+</div>`,
+  )
+  .join('')}
+</fieldset>
+</div></section>
+<section id="story" class="wrap">
+<div class="photos"><img loading="lazy" width="960" height="720" src="/assets/cabin.webp" alt="${c.cabin}"><img loading="lazy" width="800" height="533" src="/assets/lodge.webp" alt="${c.lodge}"></div>
+<div><p class="label">${c.region}</p><h2>${c.places}</h2><p>${c.rates}</p></div>
+</section>
+<section id="contact"><div class="wrap"><h2>${c.contact}</h2><p>${c.explain}</p>
+<a class="button" href="${mail}">${c.email} ${arrow}</a>
+</div></section>
+</main>
+<footer><div class="wrap"><img class="logo" src="/assets/horizontal-dark-outlined.svg" alt="Maytu" width="298" height="96">
+<p>${c.product} <a href="https://beecode.click/">BeeCode LLC</a></p><a href="mailto:${email}">${email}</a></div></footer>
+</body></html>`
+}
+
+mkdirSync('dist/en', { recursive: true })
+cpSync('assets', 'dist/assets', { recursive: true })
+for (const family of ['serif', 'sans'])
+  copyFileSync(
+    `../ui/public/fonts/source-${family}-LICENSE.md`,
+    `dist/assets/${family}-LICENSE.md`,
+  )
+for (const path of [
+  'avatar/favicon.svg',
+  'logo/horizontal-light-outlined.svg',
+  'logo/horizontal-dark-outlined.svg',
+])
+  copyFileSync('../brand/assets/' + path, 'dist/assets/' + path.split('/')[1])
+copyFileSync('style.css', 'dist/style.css')
+writeFileSync('dist/index.html', page('es', es))
+writeFileSync('dist/en/index.html', page('en', en))
+writeFileSync(
+  'dist/robots.txt',
+  'User-agent: *\nAllow: /\n' +
+    (production ? 'Sitemap: ' + domain + '/sitemap.xml\n' : ''),
+)
+writeFileSync(
+  'dist/sitemap.xml',
+  `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${domain}/</loc></url><url><loc>${domain}/en/</loc></url></urlset>`,
+)

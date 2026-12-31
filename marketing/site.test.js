@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+
+const read = (path) => readFileSync('dist/' + path, 'utf8')
+test('static site keeps preview and cutover separate', () => {
+  try {
+    execFileSync(process.execPath, ['generate.js', '--production', '--cutover'])
+    assert.match(
+      read('robots.txt'),
+      /Sitemap: https:\/\/maytu\.app\/sitemap.xml/,
+    )
+    for (const file of ['index.html', 'en/index.html']) {
+      assert.doesNotMatch(read(file), /noindex/)
+      assert.match(read(file), /href="https:\/\/app\.maytu\.app\/"/)
+    }
+  } finally {
+    execFileSync(process.execPath, ['generate.js'])
+  }
+})
+for (const [lang, path, other] of [
+  ['es', '/', '/en/'],
+  ['en', '/en/', '/'],
+]) {
+  test(lang + ' preview, navigation and demo', () => {
+    const html = read(path.slice(1) + 'index.html')
+    assert.ok(html.includes('<html lang="' + lang + '">'))
+    assert.equal(html.match(/<h1>/g)?.length, 1)
+    assert.match(html, /noindex/)
+    assert.doesNotMatch(html, /<script|<form|\/api\//)
+    assert.ok(
+      html.includes('rel="canonical" href="https://maytu.app' + path + '"'),
+    )
+    assert.ok(
+      read('sitemap.xml').includes('<loc>https://maytu.app' + path + '</loc>'),
+    )
+    for (const [code, url] of [
+      ['en', '/en/'],
+      ['es', '/'],
+      ['x-default', '/'],
+    ]) {
+      assert.ok(
+        html.includes(
+          'hreflang="' + code + '" href="https://maytu.app' + url + '"',
+        ),
+      )
+    }
+    assert.ok(html.includes('class="language" href="' + other + '"'))
+    assert.match(html, /class="login" href="https:\/\/www\.maytu\.app\/"/)
+    assert.match(html, /class="button" href="#contact"/)
+    assert.match(
+      html,
+      /class="button" href="mailto:info@beecode\.click\?subject=.+&amp;body=.+"/,
+    )
+    for (const [, link] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+      if (link.startsWith('#'))
+        assert.ok(html.includes('id="' + link.slice(1) + '"'), link)
+      if (link.startsWith('/')) assert.ok(existsSync('dist' + link), link)
+    }
+    for (const [, file] of read('style.css').matchAll(/url\(([^)]+)\)/g))
+      assert.ok(existsSync('dist' + file), file)
+  })
+}
