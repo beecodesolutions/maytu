@@ -274,6 +274,9 @@ function TypePricingEditor({
       ...pricing,
       discounts: pricing.discounts.map((d, i) => (i === index ? rule : d)),
     })
+  const extendedStay = pricing.extendedStay
+  const extendedCategoryField =
+    pricing.basis === 'per_unit' ? 'extraPersonRates' : 'rates'
   return (
     <SectionCard title={type ? type.name : t('pricing.addType')}>
       <Stack {...uiProps.stackForm}>
@@ -457,6 +460,93 @@ function TypePricingEditor({
               setPricing({ ...pricing, petNightlyPriceMinor: value }),
             )}
         </Box>
+        <Stack {...uiProps.stackForm}>
+          <FormControlLabel
+            label={t('pricing.extendedStay')}
+            control={
+              <Checkbox
+                checked={!!extendedStay}
+                onChange={(_, enabled) =>
+                  setPricing({
+                    ...pricing,
+                    extendedStay: enabled
+                      ? { minimumNights: 4, rates: {} }
+                      : undefined,
+                  })
+                }
+              />
+            }
+          />
+          {extendedStay && (
+            <Box sx={uiStyles.formGrid}>
+              <TextField
+                type="number"
+                label={t('pricing.extendedStayMinimum')}
+                value={extendedStay.minimumNights}
+                helperText={t('pricing.extendedStayHelp')}
+                slotProps={{ htmlInput: { min: 2, max: 366, step: 1 } }}
+                onChange={(event) =>
+                  setPricing({
+                    ...pricing,
+                    extendedStay: {
+                      ...extendedStay,
+                      minimumNights: Number(event.target.value),
+                    },
+                  })
+                }
+              />
+              {pricing.basis !== 'per_person' &&
+                money(
+                  t(storage ? 'vehicleStorage.perNight' : 'pricing.base'),
+                  extendedStay.rates.baseNightlyPriceMinor ??
+                    pricing.baseNightlyPriceMinor,
+                  (value) =>
+                    setPricing({
+                      ...pricing,
+                      extendedStay: {
+                        ...extendedStay,
+                        rates: {
+                          ...extendedStay.rates,
+                          baseNightlyPriceMinor: value,
+                        },
+                      },
+                    }),
+                )}
+              {!storage &&
+                pricing.basis !== 'per_bed' &&
+                categories.map((category) => (
+                  <Box key={category}>
+                    {money(
+                      pricing.basis === 'per_unit'
+                        ? t('pricing.extendedStayExtra', {
+                            category: t(`checkIn.${category}`),
+                          })
+                        : t('pricing.nightlyCategoryRate', {
+                            category: t(`checkIn.${category}`),
+                          }),
+                      (extendedStay.rates[extendedCategoryField] ??
+                        pricing[extendedCategoryField])[category],
+                      (value) =>
+                        setPricing({
+                          ...pricing,
+                          extendedStay: {
+                            ...extendedStay,
+                            rates: {
+                              ...extendedStay.rates,
+                              [extendedCategoryField]: {
+                                ...(extendedStay.rates[extendedCategoryField] ??
+                                  pricing[extendedCategoryField]),
+                                [category]: value,
+                              },
+                            },
+                          },
+                        }),
+                    )}
+                  </Box>
+                ))}
+            </Box>
+          )}
+        </Stack>
         <Box>
           <Accordion disableGutters>
             <AccordionSummary

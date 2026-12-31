@@ -1,6 +1,7 @@
 import { accommodationPricingSchema } from './accommodation-pricing'
 import { z } from 'zod'
 import { moneyDecimalsSchema } from './money'
+import { manualPriceSchema } from './manual-pricing'
 import {
   ageRangesSchema,
   moneySchema,
@@ -45,6 +46,9 @@ const priceSnapshotCommon = {
   /** Signed to support either a surcharge or a negotiated discount. */
   adjustmentMinor: safeSignedAmountSchema.optional(),
   adjustmentReason: z.string().max(500).optional(),
+  manualPrice: manualPriceSchema.optional(),
+  manualRateAdjustmentMinor: safeSignedAmountSchema.optional(),
+  manualDiscountMinor: moneySchema.optional(),
 }
 
 const priceSnapshotCommonSchema = z.strictObject(priceSnapshotCommon)

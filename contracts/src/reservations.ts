@@ -1,5 +1,6 @@
 import { paymentInputSchema } from './payment-input'
 import { accommodationPricingSettingsSchema } from './accommodation-pricing'
+import { manualPriceSchema } from './manual-pricing'
 import { z } from 'zod'
 import {
   countries,
@@ -75,6 +76,7 @@ const reservationPhoneSchema = z
 const reservationNationalitySchema = z.union([z.literal(''), z.enum(countries)])
 
 const reservationPriceOverrideFields = {
+  manualPrice: manualPriceSchema.nullable().optional(),
   capacityOverrideReason: nonBlankText(500).optional(),
   /** A negotiated total in the camping currency, in minor units. */
   agreedTotalMinor: moneySchema.optional(),
@@ -84,10 +86,12 @@ const reservationPriceOverrideFields = {
 const priceOverrideIsComplete = (value: {
   agreedTotalMinor?: number
   priceAdjustmentReason?: string
+  manualPrice?: unknown
 }) =>
   (value.agreedTotalMinor === undefined &&
     value.priceAdjustmentReason === undefined) ||
-  (value.agreedTotalMinor !== undefined &&
+  (value.manualPrice === undefined &&
+    value.agreedTotalMinor !== undefined &&
     value.priceAdjustmentReason !== undefined)
 
 const priceOverrideMessage =

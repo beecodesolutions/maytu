@@ -57,7 +57,8 @@ function assertPricingPrecision(
   check(pricing.petNightlyPriceMinor)
   for (const rates of [pricing.rates, pricing.extraPersonRates])
     for (const amount of Object.values(rates)) check(amount)
-  for (const override of pricing.weekdays) {
+  for (const override of [...pricing.weekdays, pricing.extendedStay]) {
+    if (!override) continue
     if (override.rates.baseNightlyPriceMinor !== undefined)
       check(override.rates.baseNightlyPriceMinor)
     if (override.rates.petNightlyPriceMinor !== undefined)

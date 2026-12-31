@@ -89,6 +89,7 @@ async function createStay() {
 before(async () => {
   db = createDataSource()
   await db.initialize()
+  await db.query('CREATE SCHEMA IF NOT EXISTS camping_private')
   await db.runMigrations()
   for (const campingId of [id, foreignId])
     await db.getRepository(CampingEntity).save({
@@ -124,6 +125,139 @@ before(async () => {
 after(async () => {
   if (app) await app.close()
   if (db?.isInitialized) await db.destroy()
+})
+test('direct check-in keeps the agreed nightly price, discount and separate extras through re-quoting', async () => {
+  const arrival = new Date(Date.parse(today) - 2 * 86400000)
+    .toISOString()
+    .slice(0, 10)
+  const checkIn = await request('/stays', {
+    responsibleName: 'Agreed group price',
+    document: '',
+    nationality: '',
+    phone: '',
+    arrivalDate: arrival,
+    estimatedDeparture: arrival,
+    adults: 6,
+    children: 0,
+    infants: 0,
+    hasVehicle: false,
+    vehicleDescription: '',
+    licensePlate: '',
+    location: '',
+    manualPrice: {
+      groupNightlyMinor: 120000,
+      discount: { type: 'fixed', value: 20000 },
+      reason: 'Tarifa acordada',
+    },
+  })
+  assert.equal(checkIn.status, 201, JSON.stringify(checkIn.value))
+  const path = '/stays/' + checkIn.value.id
+  const stay = await request(path)
+  assert.equal(stay.status, 200, JSON.stringify(stay.value))
+  assert.equal(stay.value.account.totalMinor, 220000)
+  assert.equal(stay.value.accommodationPriceSnapshot.totalMinor, 100000)
+  assert.equal(
+    stay.value.accommodationPriceSnapshot.manualPrice.reason,
+    'Tarifa acordada',
+  )
+  const extra = await request(path + '/extras', {
+    category: 'Servicios',
+    description: 'Lavandería',
+    quantity: 2,
+    unitPriceMinor: 1000,
+  })
+  assert.equal(extra.status, 201, JSON.stringify(extra.value))
+  const quote = await request(path + '/quote', { departureDate: today })
+  assert.equal(quote.status, 201, JSON.stringify(quote.value))
+  assert.equal(quote.value.accommodationMinor, 220000)
+  assert.equal(quote.value.extrasMinor, 2000)
+  assert.equal(quote.value.totalMinor, 222000)
+})
+test('Motorhome applies the long-stay rate and keeps a manual discount on the reservation', async () => {
+  const zero = { adults: 0, children: 0, infants: 0 }
+  const type = await request('/accommodations/types', {
+    name: 'Motorhome',
+    inventoryMode: 'unlimited',
+    maxOccupancy: null,
+    baseNightlyPriceMinor: 30000,
+    enabled: true,
+    pricing: {
+      basis: 'per_unit',
+      rates: zero,
+      includedOccupancy: { ...zero, adults: 2 },
+      extraPersonRates: { ...zero, adults: 15000 },
+      petNightlyPriceMinor: 0,
+      weekdays: [],
+      discounts: [],
+      extendedStay: {
+        minimumNights: 4,
+        rates: {
+          baseNightlyPriceMinor: 25000,
+          extraPersonRates: { ...zero, adults: 10000 },
+        },
+      },
+    },
+  })
+  assert.equal(type.status, 201, JSON.stringify(type.value))
+  const input = {
+    accommodationTypeId: type.value.id,
+    checkInDate: today,
+    checkOutDate: new Date(Date.parse(today) + 4 * 86400000)
+      .toISOString()
+      .slice(0, 10),
+    adults: 3,
+    children: 1,
+    infants: 0,
+  }
+  const regular = await request('/reservations/quote', input)
+  assert.equal(regular.status, 201, JSON.stringify(regular.value))
+  assert.equal(regular.value.priceSnapshot.totalMinor, 140000)
+  const manualPrice = {
+    discount: { type: 'percent', value: 1000 },
+    reason: 'Descuento autorizado',
+  }
+  const created = await request('/reservations', {
+    ...input,
+    responsibleName: 'Motorhome group',
+    manualPrice,
+    acceptedTotalMinor: 126000,
+    idempotencyKey: randomUUID(),
+  })
+  assert.equal(created.status, 201, JSON.stringify(created.value))
+  assert.equal(created.value.priceSnapshot.manualDiscountMinor, 14000)
+  const edit = await request('/reservations/' + created.value.id + '/quote', {
+    version: created.value.version,
+    manualPrice: null,
+  })
+  assert.equal(edit.status, 201, JSON.stringify(edit.value))
+  assert.equal(edit.value.priceSnapshot.totalMinor, 140000)
+})
+test('the storage quote uses the same manual subtotal discount', async () => {
+  const type = await request('/accommodations/types', {
+    kind: 'vehicle_storage',
+    name: 'Guarda sin espacios',
+    inventoryMode: 'unlimited',
+    maxOccupancy: null,
+    baseNightlyPriceMinor: 30000,
+    enabled: true,
+  })
+  assert.equal(type.status, 201, JSON.stringify(type.value))
+  const result = await request('/reservations/quote', {
+    kind: 'vehicle_storage',
+    accommodationTypeId: type.value.id,
+    checkInDate: today,
+    checkOutDate: tomorrow,
+    adults: 0,
+    children: 0,
+    infants: 0,
+    manualPrice: {
+      discount: { type: 'fixed', value: 5000 },
+      reason: 'Descuento autorizado',
+    },
+  })
+  assert.equal(result.status, 201, JSON.stringify(result.value))
+  assert.equal(result.value.priceSnapshot.totalMinor, 25000)
+  assert.equal(result.value.priceSnapshot.manualDiscountMinor, 5000)
 })
 test('default zero decimals rounds a new stay exactly once and exposes its adjustment', async () => {
   assert.equal((await request('/camping')).value.moneyDecimals, 0)

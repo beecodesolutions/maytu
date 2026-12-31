@@ -5,6 +5,8 @@ import {
   reservationPriceSnapshotSchema,
   roundMoneyMinor,
   hasMoneyPrecision,
+  applyManualPrice,
+  type ManualPrice,
   type MoneyDecimals,
   type AgeRanges,
   type Rates,
@@ -42,6 +44,7 @@ export type PricingInput = {
   infants: number
   agreedTotalMinor?: number
   priceAdjustmentReason?: string
+  manualPrice?: ManualPrice | null
 }
 
 export type PriceSnapshot = ReservationPriceSnapshot & {
@@ -68,6 +71,41 @@ function multiplyMoney(left: number, right: number): number {
   if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right))
     throw conflict('Importe inválido', 'MONEY_OVERFLOW')
   return safeInteger(left * right, 'total')
+}
+
+function manualPricing(
+  serviceMinor: number,
+  nights: number,
+  {
+    manualPrice,
+    currency,
+    moneyDecimals,
+  }: Pick<PricingInput, 'manualPrice' | 'currency' | 'moneyDecimals'>,
+) {
+  if (!manualPrice) return undefined
+  const { groupNightlyMinor, discount } = manualPrice
+  for (const amount of [
+    groupNightlyMinor,
+    discount?.type === 'fixed' ? discount.value : undefined,
+  ])
+    if (
+      amount !== undefined &&
+      !hasMoneyPrecision(amount, currency, moneyDecimals)
+    )
+      throw conflict('El ajuste no admite centavos', 'MONEY_PRECISION_INVALID')
+  try {
+    const adjusted = applyManualPrice(serviceMinor, nights, manualPrice)
+    return {
+      totalMinor: adjusted.totalMinor,
+      manualPrice,
+      manualRateAdjustmentMinor: adjusted.rateAdjustmentMinor,
+      manualDiscountMinor: adjusted.discountMinor,
+    }
+  } catch (error) {
+    if (error instanceof RangeError)
+      throw conflict('Importe fuera de rango', 'MONEY_OVERFLOW')
+    throw error
+  }
 }
 
 export function priceSnapshotFor(input: PricingInput): PriceSnapshot {
@@ -137,6 +175,12 @@ export function priceSnapshotFor(input: PricingInput): PriceSnapshot {
     )
     adjustmentReason = input.priceAdjustmentReason.trim()
   }
+  const manual = manualPricing(
+    baseTotalMinor - breakdown.petMinor,
+    nights,
+    input,
+  )
+  if (manual) totalMinor = addMoney(manual.totalMinor, breakdown.petMinor)
 
   const roundedTotal = roundMoneyMinor(
     totalMinor,
@@ -185,6 +229,11 @@ export function priceSnapshotFor(input: PricingInput): PriceSnapshot {
     breakdown,
     pets: input.pets ?? 0,
     infantsConsumeCapacity: input.infantsConsumeCapacity ?? false,
+    ...(manual && {
+      manualPrice: manual.manualPrice,
+      manualRateAdjustmentMinor: manual.manualRateAdjustmentMinor,
+      manualDiscountMinor: manual.manualDiscountMinor,
+    }),
   })
   return { ...validated, baseTotalMinor } as PriceSnapshot
 }
@@ -211,6 +260,7 @@ export function priceAffectsReservation(
     'capacityOverrideReason',
     'agreedTotalMinor',
     'priceAdjustmentReason',
+    'manualPrice',
   ].some((key) => key in value)
 }
 
@@ -243,6 +293,7 @@ export function baseFromSnapshot(
       children,
       infants,
       pets,
+      manualPrice: snapshot.manualPrice,
       ...(snapshot.adjustmentMinor === undefined
         ? {}
         : {
@@ -283,10 +334,12 @@ export function baseFromSnapshot(
           return multiplyMoney(nightly, nights)
         })()
   const adjustmentMinor = snapshot.adjustmentMinor
+  const manual = manualPricing(baseTotalMinor, nights, snapshot)
   const unroundedTotal =
-    adjustmentMinor === undefined
+    manual?.totalMinor ??
+    (adjustmentMinor === undefined
       ? baseTotalMinor
-      : safeInteger(baseTotalMinor + adjustmentMinor, 'total')
+      : safeInteger(baseTotalMinor + adjustmentMinor, 'total'))
   const totalMinor = roundMoneyMinor(
     unroundedTotal,
     snapshot.currency,
@@ -296,6 +349,7 @@ export function baseFromSnapshot(
   const roundingMinor = totalMinor - unroundedTotal
   const validated = reservationPriceSnapshotSchema.parse({
     ...frozen,
+    ...manual,
     nights,
     totalMinor,
     ...(roundingMinor === 0 ? {} : { roundingMinor }),

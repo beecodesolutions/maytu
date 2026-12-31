@@ -78,6 +78,60 @@ test('weekday/weekend boundary uses each actual calendar night', () => {
   assert.equal(q.totalMinor, 3650)
   assert.equal(calendarNights('2026-03-07', '2026-03-10').length, 3)
 })
+test('extended stays replace the base and additional guest charge from the first night', () => {
+  const tariff = {
+    baseNightlyPriceMinor: 30000,
+    extraPersonRates: { adults: 15000, children: 0, infants: 0 },
+    extendedStay: {
+      minimumNights: 4,
+      rates: {
+        baseNightlyPriceMinor: 25000,
+        extraPersonRates: { adults: 10000, children: 0, infants: 0 },
+      },
+    },
+  }
+  const group = { ...guests, adults: 3, children: 1 }
+  assert.equal(
+    quote(tariff, group, '2030-01-01', '2030-01-04').totalMinor,
+    135000,
+  )
+  const long = quote(tariff, group, '2030-01-01', '2030-01-05')
+  assert.equal(long.totalMinor, 140000)
+  assert.deepEqual(
+    long.nights.map((night) => night.baseMinor),
+    [25000, 25000, 25000, 25000],
+  )
+})
+test('manual group price and discount are reapplied to new dates without discounting pets', () => {
+  const snapshot = priceSnapshotFor({
+    ...guests,
+    pets: 1,
+    inventoryMode: 'individual',
+    currency: 'COP',
+    checkInDate: '2030-01-01',
+    checkOutDate: '2030-01-04',
+    pricing: config(),
+    manualPrice: {
+      groupNightlyMinor: 1200,
+      discount: { type: 'percent', value: 1000 },
+      reason: 'Tarifa de grupo',
+    },
+  })
+  assert.equal(snapshot.totalMinor, 3540)
+  assert.equal(snapshot.manualDiscountMinor, 360)
+  assert.equal(snapshot.manualRateAdjustmentMinor, 1200)
+  const updated = baseFromSnapshot(
+    snapshot,
+    '2030-01-01',
+    '2030-01-05',
+    2,
+    0,
+    0,
+    1,
+  )
+  assert.equal(updated.totalMinor, 4720)
+  assert.equal(updated.manualDiscountMinor, 480)
+})
 test('fixed price blocks repeat and incomplete trailing nights remain full price', () =>
   assert.equal(
     quote(

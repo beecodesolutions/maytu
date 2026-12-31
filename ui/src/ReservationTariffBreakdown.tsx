@@ -251,6 +251,20 @@ export default function ReservationTariffBreakdown({
           }
         />
       )}
+      {!!price.manualRateAdjustmentMinor && (
+        <ChargeRow
+          label={t('pricing.manualRateAdjustment')}
+          amount={`${price.manualRateAdjustmentMinor < 0 ? '−' : '+'}${money(Math.abs(price.manualRateAdjustmentMinor))}`}
+          detail={price.manualPrice?.reason}
+        />
+      )}
+      {!!price.manualDiscountMinor && (
+        <ChargeRow
+          label={t('pricing.manualDiscount')}
+          amount={`−${money(price.manualDiscountMinor)}`}
+          detail={price.manualPrice?.reason}
+        />
+      )}
       {!!price.adjustmentMinor && (
         <ChargeRow
           label={t('pricing.adjustment')}
