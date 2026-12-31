@@ -30,8 +30,19 @@ for (const [lang, path, other] of [
     assert.match(html, /noindex/)
     assert.doesNotMatch(html, /<form|\/api\//)
     assert.deepEqual(html.match(/<script[^>]*>/g), [
+      '<script defer src="/cover.js">',
       '<script defer src="/viewer.js">',
     ])
+    assert.equal(html.match(/data-place=/g)?.length, 3)
+    assert.ok(html.includes('Minca, Colombia'))
+    assert.doesNotMatch(html, /Aconcagua/)
+    for (const [, set] of html.matchAll(/srcset="([^"]+)"/g)) {
+      for (const candidate of set.split(','))
+        assert.ok(
+          existsSync('dist' + candidate.trim().split(' ')[0]),
+          candidate,
+        )
+    }
     assert.ok(html.includes('<dialog id="viewer"'))
     assert.ok(
       html.includes(

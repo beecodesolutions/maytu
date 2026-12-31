@@ -204,11 +204,11 @@ h1 svg {
   position: relative;
   margin: 0 0 0 5%;
 }
-.camp {
+.landscape {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   height: clamp(465px, 40vw, 580px);
-  object-fit: cover;
-  object-position: 46% center;
   border-radius: 48% 48% 8px 8px/38% 38% 8px 8px;
 }
 .hero-phone {
@@ -395,7 +395,7 @@ footer .wrap {
   .cover {
     margin-left: 9%;
   }
-  .camp {
+  .landscape {
     height: auto;
     aspect-ratio: 1.08;
   }
@@ -664,4 +664,51 @@ dialog::backdrop {
     width: min(96%, 550px);
     margin: auto;
   }
+}
+
+.camp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rotation:not([hidden]) {
+  display: flex;
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: var(--pine);
+  color: var(--paper);
+  border-radius: 8px;
+}
+.rotation button {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: inherit;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.rotation button:hover {
+  background: var(--green);
+}
+.rotation button:focus-visible {
+  outline-offset: -4px;
+}
+.rotation svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.rotation .play,
+.rotation.paused .pause {
+  display: none;
+}
+.rotation.paused .play {
+  display: block;
 }

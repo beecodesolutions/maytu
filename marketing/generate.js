@@ -19,6 +19,20 @@ function capture(screen, device, alt, c) {
   </a>`
 }
 
+function landscapes(cover) {
+  return [
+    ['camp', 1280, 854],
+    ['ajusco', 1280, 1400],
+    ['salkantay', 960, 687],
+  ]
+    .map(([name, width, height], i) => {
+      const path = `/assets/${name}`
+      const image = `<img class="camp" src="${path}-${width}.webp" srcset="${path}-640.webp 640w, ${path}-${width}.webp ${width}w" sizes="(max-width: 820px) 90vw, 45vw" width="${width}" height="${height}" alt="${cover.descriptions[i]}" data-place="${cover.locations[i]}" ${i === 0 ? 'fetchpriority="high"' : ''}>`
+      return i === 0 ? image : `<template>${image}</template>`
+    })
+    .join('')
+}
+
 function page(lang, c) {
   const spanish = lang === 'es'
   const canonical = domain + (spanish ? '/' : '/en/')
@@ -44,7 +58,7 @@ ${production ? '' : '<meta name="robots" content="noindex,nofollow">'}
 <meta property="og:title" content="${c.title}">
 <meta property="og:description" content="${c.description}">
 <meta property="og:image" content="${domain}/assets/camp-1280.webp">
-<meta property="og:image:alt" content="${c.camp}">
+<meta property="og:image:alt" content="${c.cover.descriptions[0]}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg">
 <link rel="preload" href="/assets/serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -66,9 +80,16 @@ ${production ? '' : '<meta name="robots" content="noindex,nofollow">'}
 <div class="actions"><a class="button" href="#contact">${c.demo} ${arrow}</a><a class="more" href="#functions">${c.explore} <span aria-hidden="true">↓</span></a></div>
 </div>
 <figure class="cover">
-<img class="camp" src="/assets/camp-1280.webp" srcset="/assets/camp-640.webp 640w, /assets/camp-1280.webp 1280w" sizes="(max-width: 820px) 90vw, 45vw" width="1280" height="853" fetchpriority="high" alt="${c.camp}">
+<div class="landscape">${landscapes(c.cover)}</div>
+<div class="rotation" hidden>
+<button type="button" data-toggle data-play="${c.cover.play}" data-pause="${c.cover.pause}" aria-label="${c.cover.pause}">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path class="play" d="M6 4l14 8-14 8z"/></svg>
+</button>
+<button type="button" data-step="-1" aria-label="${c.cover.previous}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8 1.5-1.5L10 12l6.5-6.5z"/></svg></button>
+<button type="button" data-step="1" aria-label="${c.cover.next}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8-1.5-1.5L14 12 7.5 5.5z"/></svg></button>
+</div>
 <img class="hero-phone" src="/assets/dashboard-mobile.webp" width="390" height="844" alt="${c.scenes[0][3]}">
-<figcaption><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg> Aconcagua, Argentina</figcaption>
+<figcaption><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg> <span>${c.cover.locations[0]}</span></figcaption>
 </figure>
 </section>
 <section id="functions"><div class="wrap">
@@ -117,6 +138,7 @@ ${capture(screens[i], 'mobile', alt, c)}
 </div>
 <div class="frame" tabindex="0" role="group" aria-label="${c.viewer}"><img alt=""></div>
 </dialog>
+<script defer src="/cover.js"></script>
 <script defer src="/viewer.js"></script>
 </body></html>`
 }
@@ -135,6 +157,7 @@ for (const path of [
 ])
   copyFileSync('../brand/assets/' + path, 'dist/assets/' + path.split('/')[1])
 copyFileSync('style.css', 'dist/style.css')
+copyFileSync('cover.js', 'dist/cover.js')
 copyFileSync('viewer.js', 'dist/viewer.js')
 writeFileSync('dist/index.html', page('es', es))
 writeFileSync('dist/en/index.html', page('en', en))
