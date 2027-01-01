@@ -120,11 +120,16 @@ it('summarizes the selected storage space and vehicle plate without guest counts
 })
 
 it.each([
-  [4, '10% de descuento'],
-  [5, '10% de descuento por bloque'],
-])(
-  'shows the regular total and discounts for a %i-night offer',
-  (nights, discount) => {
+  { nights: 4, type: 'PERCENTAGE', label: '10% de descuento' },
+  { nights: 5, type: 'PERCENTAGE', label: '10% de descuento por bloque' },
+  {
+    nights: 7,
+    type: 'FIXED_PRICE',
+    label: 'Paquete de 6 noches aplicado · MXN 1.400 por reserva',
+  },
+] as const)(
+  'shows the regular total and $type benefit for a $nights-night offer',
+  ({ nights, type, label }) => {
     const html = renderToStaticMarkup(
       <ReservationOfferPrice
         offer={{
@@ -146,8 +151,11 @@ it.each([
               weekdays: [],
               discounts: [
                 {
-                  blockNights: 4,
-                  benefit: { type: 'PERCENTAGE', value: 1000 },
+                  blockNights: type === 'FIXED_PRICE' ? 6 : 4,
+                  benefit: {
+                    type,
+                    value: type === 'FIXED_PRICE' ? 140000 : 1000,
+                  },
                   repeat: false,
                 },
               ],
@@ -169,7 +177,8 @@ it.each([
     expect(html).toMatch(/MXN\s1\.260/)
     expect(html).toContain(`por ${nights} noches`)
     expect(html).toContain('Descuento por estadía larga')
-    expect(html).toContain(`>${discount}</span>`)
+    expect(html.replaceAll('\u00a0', ' ')).toContain(`>${label}</span>`)
+    if (type === 'FIXED_PRICE') expect(html).toContain('MuiChip-colorSecondary')
   },
 )
 

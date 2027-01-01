@@ -23,16 +23,34 @@ export default function ReservationOfferPrice({
   const ruleIndex = breakdown?.discountRuleIndex
   const blockDiscount = (breakdown?.discountMinor ?? 0) > 0
   const rule = ruleIndex == null ? undefined : pricing?.discounts[ruleIndex]
+  const benefitTone =
+    rule?.benefit.type === 'FIXED_PRICE' ? 'secondary' : 'success'
+  const money = (amount: number) => formatMoney(amount, currency, i18n.language)
   const benefitLabel = rule
     ? formatBlockDiscount(rule.benefit, price, t, i18n.language)
     : t('pricing.discount')
-  const blockLabel =
-    rule && nights > rule.blockNights
-      ? t('reservationCreate.discountPerBlock', { benefit: benefitLabel })
-      : benefitLabel
+  let blockLabel = benefitLabel
+  if (rule?.benefit.type === 'FIXED_PRICE') {
+    blockLabel = t('reservationCreate.packageApplied', {
+      count: rule.blockNights,
+      amount: money(rule.benefit.value),
+      basis: t(
+        price.basis === 'per_bed'
+          ? 'pricing.perBedLabel'
+          : 'pricing.perReservationLabel',
+      ),
+    })
+  } else if (
+    rule &&
+    rule.benefit.type !== 'ADULT_GROUP_RATE' &&
+    nights > rule.blockNights
+  ) {
+    blockLabel = t('reservationCreate.discountPerBlock', {
+      benefit: benefitLabel,
+    })
+  }
   const showRegularPrice =
     regularTotalMinor !== undefined && regularTotalMinor > totalMinor
-  const money = (amount: number) => formatMoney(amount, currency, i18n.language)
 
   return (
     <Box>
@@ -67,15 +85,15 @@ export default function ReservationOfferPrice({
             <Chip
               color="success"
               size="small"
-              sx={uiStyles.reservationOfferDiscountChip}
+              sx={uiStyles.reservationOfferBenefitChip('success')}
               label={t('reservationCreate.longStayDiscount')}
             />
           )}
           {blockDiscount && (
             <Chip
-              color="success"
+              color={benefitTone}
               size="small"
-              sx={uiStyles.reservationOfferDiscountChip}
+              sx={uiStyles.reservationOfferBenefitChip(benefitTone)}
               label={blockLabel}
             />
           )}

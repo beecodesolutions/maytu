@@ -173,6 +173,72 @@ test('direct check-in keeps the agreed nightly price, discount and separate extr
   assert.equal(quote.value.extrasMinor, 2000)
   assert.equal(quote.value.totalMinor, 222000)
 })
+test('tent group rate applies from six adults in search, quote, and confirmation', async () => {
+  const zero = { adults: 0, children: 0, infants: 0 }
+  const type = await request('/accommodations/types', {
+    name: 'Camping con carpa propia',
+    inventoryMode: 'unlimited',
+    maxOccupancy: null,
+    baseNightlyPriceMinor: 0,
+    enabled: true,
+    pricing: {
+      basis: 'per_person',
+      rates: { ...zero, adults: 30000 },
+      includedOccupancy: zero,
+      extraPersonRates: zero,
+      petNightlyPriceMinor: 0,
+      weekdays: [],
+      discounts: [
+        {
+          blockNights: 1,
+          repeat: true,
+          benefit: { type: 'ADULT_GROUP_RATE', minimumAdults: 6, value: 20000 },
+        },
+      ],
+    },
+  })
+  assert.equal(type.status, 201, JSON.stringify(type.value))
+  const dates = {
+    checkInDate: today,
+    checkOutDate: new Date(Date.parse(today) + 2 * 86400000)
+      .toISOString()
+      .slice(0, 10),
+  }
+  for (const [adults, rate] of [
+    [5, 30000],
+    [6, 20000],
+    [7, 20000],
+  ]) {
+    const search = await request('/reservations/search', {
+      ...dates,
+      adults,
+      children: 2,
+      infants: 0,
+    })
+    assert.equal(search.status, 201, JSON.stringify(search.value))
+    const offer = search.value.offers.find(
+      ({ input }) => input.accommodationTypeId === type.value.id,
+    )
+    assert.equal(offer.priceSnapshot.totalMinor, adults * rate * 2)
+    assert.equal(
+      offer.regularTotalMinor,
+      adults < 6 ? undefined : adults * 60000,
+    )
+    if (adults !== 6) continue
+    const quote = await request('/reservations/quote', offer.input)
+    assert.equal(quote.status, 201, JSON.stringify(quote.value))
+    assert.equal(quote.value.priceSnapshot.totalMinor, 240000)
+    const reservation = await request('/reservations', {
+      ...offer.input,
+      responsibleName: 'Grupo de prueba',
+      idempotencyKey: randomUUID(),
+      acceptedTotalMinor: 240000,
+    })
+    assert.equal(reservation.status, 201, JSON.stringify(reservation.value))
+    assert.equal(reservation.value.priceSnapshot.totalMinor, 240000)
+  }
+})
+
 test('Motorhome applies the long-stay rate and keeps a manual discount on the reservation', async () => {
   const zero = { adults: 0, children: 0, infants: 0 }
   const type = await request('/accommodations/types', {

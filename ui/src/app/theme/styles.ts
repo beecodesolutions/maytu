@@ -707,12 +707,20 @@ export const uiStyles = {
     gap: 0.5,
     mt: 0.5,
   } satisfies SxProps<Theme>,
-  reservationOfferDiscountChip: (theme: Theme) => ({
-    color: theme.palette.success.main,
-    bgcolor: alpha(theme.palette.success.main, 0.12),
-    height: 'auto',
-    '& .MuiChip-label': { whiteSpace: 'normal', py: 0.25 },
-  }),
+  reservationOfferBenefitChip:
+    (tone: 'success' | 'secondary'): SxProps<Theme> =>
+    (theme) => {
+      const palette = theme.palette[tone]
+      return {
+        color:
+          tone === 'secondary' && theme.palette.mode === 'light'
+            ? palette.dark
+            : palette.main,
+        bgcolor: alpha(palette.main, 0.12),
+        height: 'auto',
+        '& .MuiChip-label': { whiteSpace: 'normal', py: 0.25 },
+      }
+    },
   reservationCreateDialogPaper: {
     height: { xs: '100%', sm: '48rem' },
     overflow: 'hidden',

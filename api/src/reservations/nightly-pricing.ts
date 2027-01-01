@@ -23,10 +23,12 @@ export function calendarNights(start: string, end: string): string[] {
 }
 export function discountForBlock(
   nights: number[],
-  rule: AccommodationPricing['discounts'][number],
+  benefit: Exclude<
+    AccommodationPricing['discounts'][number]['benefit'],
+    { type: 'ADULT_GROUP_RATE' }
+  >,
 ): number {
   const total = nights.reduce((a, v) => a + BigInt(v), 0n)
-  const benefit = rule.benefit
   let discount: bigint
   switch (benefit.type) {
     case 'PERCENTAGE':
@@ -102,22 +104,36 @@ export function nightlyPrice(
   let discountMinor = 0
   let discountRuleIndex: number | null = null
   pricing.discounts.forEach((rule, index) => {
+    const { benefit } = rule
     let candidate = 0n
-    const blocks = rule.repeat
-      ? Math.floor(unitNights.length / rule.blockNights)
-      : Math.min(1, Math.floor(unitNights.length / rule.blockNights))
-    for (let block = 0; block < blocks; block++) {
-      const slice = unitNights.slice(
-        block * rule.blockNights,
-        (block + 1) * rule.blockNights,
+    if (benefit.type === 'ADULT_GROUP_RATE') {
+      if (
+        pricing.basis !== 'per_person' ||
+        guests.adults < benefit.minimumAdults
       )
-      candidate +=
-        BigInt(
-          discountForBlock(
-            slice.map((n) => n.baseMinor + n.humanMinor),
-            rule,
-          ),
-        ) * BigInt(quantity)
+        return
+      const groupAmount = BigInt(guests.adults) * BigInt(benefit.value)
+      for (const night of unitNights) {
+        const reduction = BigInt(night.categoryCharges.adults) - groupAmount
+        if (reduction > 0n) candidate += reduction
+      }
+    } else {
+      const blocks = rule.repeat
+        ? Math.floor(unitNights.length / rule.blockNights)
+        : Math.min(1, Math.floor(unitNights.length / rule.blockNights))
+      for (let block = 0; block < blocks; block++) {
+        const slice = unitNights.slice(
+          block * rule.blockNights,
+          (block + 1) * rule.blockNights,
+        )
+        candidate +=
+          BigInt(
+            discountForBlock(
+              slice.map((n) => n.baseMinor + n.humanMinor),
+              benefit,
+            ),
+          ) * BigInt(quantity)
+      }
     }
     const amount = safeMoney(candidate)
     if (amount > discountMinor) {
