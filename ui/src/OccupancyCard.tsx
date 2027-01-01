@@ -210,8 +210,16 @@ export function OccupancyMetricsView({
     filter === 'camping' || filter === 'vehicle_storage'
       ? []
       : [
-          { ...summary.individualUnits, label: t('home.privateUnits') },
-          { ...summary.sharedBeds, label: t('home.sharedBeds') },
+          {
+            ...summary.individualUnits,
+            label: t('home.privateUnits'),
+            shortLabel: t('home.privateUnitsShort'),
+          },
+          {
+            ...summary.sharedBeds,
+            label: t('home.sharedBeds'),
+            shortLabel: t('home.sharedBedsShort'),
+          },
         ].filter((metric) => metric.total > 0)
   return filter === 'vehicle_storage' ? (
     <Metric
@@ -234,6 +242,7 @@ export function OccupancyMetricsView({
               occupied={metric.occupied}
               total={metric.total}
               label={metric.label}
+              shortLabel={metric.shortLabel}
             />
           ))}
         </Box>
@@ -260,10 +269,12 @@ function UnitMetric({
   occupied,
   total,
   label,
+  shortLabel,
 }: {
   occupied: number
   total: number
   label: string
+  shortLabel: string
 }) {
   return (
     <Box sx={uiStyles.shrinkable}>
@@ -273,13 +284,19 @@ function UnitMetric({
         sx={uiStyles.unitMetricTypography}
       >
         {occupied}
-        <Box component="span" sx={uiStyles.unitMetricBox2}>
-          /
+        <Box component="span" sx={uiStyles.unitMetricDenominator}>
+          /{total}
         </Box>
-        {total}
       </Typography>
       <Stack {...uiProps.rowSmall} sx={uiStyles.wrapRow}>
-        <Typography color="text.secondary">{label}</Typography>
+        <Typography color="text.secondary">
+          <Box component="span" sx={uiStyles.mobileOnlyInline}>
+            {shortLabel}
+          </Box>
+          <Box component="span" sx={uiStyles.desktopInline}>
+            {label}
+          </Box>
+        </Typography>
       </Stack>
     </Box>
   )
