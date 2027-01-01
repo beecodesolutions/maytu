@@ -285,7 +285,7 @@ function UnitMetric({
       >
         {occupied}
         <Box component="span" sx={uiStyles.unitMetricDenominator}>
-          /{total}
+          /{'\u2009'}{total}
         </Box>
       </Typography>
       <Stack {...uiProps.rowSmall} sx={uiStyles.wrapRow}>
