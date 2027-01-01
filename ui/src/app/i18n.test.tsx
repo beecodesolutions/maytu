@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest'
 import { ThemeProvider } from '@mui/material'
 import { lightTheme } from './theme'
 import { renderToStaticMarkup } from 'react-dom/server'
-import OccupancyCard from '../OccupancyCard'
+import OccupancyCard, { OccupancyMetricsView } from '../OccupancyCard'
 import HomeHeader from '../HomeHeader'
 import i18n, { i18nReady } from './i18n'
 
@@ -47,4 +47,37 @@ it('conserva nombre del usuario y traduce saludo y acción', () => {
   expect(markup).toContain('Buenos días, Lucía')
   expect(markup).toContain('Registrar ingreso')
   expect(markup).toContain('Camping La Izuelina')
+})
+
+it('muestra solo los indicadores aplicables al inventario y filtro', () => {
+  const zero = { groups: 0, people: 0, vehicles: 0 }
+  const empty = { occupied: 0, total: 0, unoccupied: 0 }
+  const summary = {
+    total: zero,
+    camping: zero,
+    individual: zero,
+    vehicle_storage: zero,
+    individualUnits: { occupied: 2, total: 4, unoccupied: 2 },
+    sharedBeds: { occupied: 0, total: 10, unoccupied: 10 },
+  }
+  const render = (
+    value: typeof summary,
+    filter: 'total' | 'camping' | 'individual' = 'total',
+  ) =>
+    renderToStaticMarkup(
+      <ThemeProvider theme={lightTheme}>
+        <OccupancyMetricsView summary={value} filter={filter} />
+      </ThemeProvider>,
+    )
+  const mixed = render(summary)
+  expect(mixed).toContain('Unidades privadas')
+  expect(mixed).toContain('Camas compartidas')
+  const shared = render({ ...summary, individualUnits: empty }, 'individual')
+  expect(shared).toContain('Camas compartidas')
+  expect(shared).not.toContain('Unidades privadas')
+  expect(shared).not.toContain('No hay habitaciones')
+  const camping = render({ ...summary, individualUnits: empty, sharedBeds: empty })
+  expect(camping).not.toContain('Unidades privadas')
+  expect(camping).not.toContain('Camas compartidas')
+  expect(render(summary, 'camping')).not.toContain('Camas compartidas')
 })
