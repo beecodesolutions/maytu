@@ -5,10 +5,11 @@ import {
   capacitySuitability,
   humanOccupancy,
   reservationOccupantsAreValid,
+  roundMoneyMinor,
 } from '@camping/contracts'
 import { availableBeds, assignBeds } from '../accommodations/bed-inventory'
 import { createHash } from 'node:crypto'
-import { Injectable } from '@nestjs/common'
+import { ConflictException, Injectable } from '@nestjs/common'
 import { DataSource, In, type EntityManager } from 'typeorm'
 import {
   reservationSearchSchema,
@@ -236,9 +237,7 @@ export class ReservationService {
             accommodationName: type.name,
             capacityMatch: 'EXACT',
             sparePlaces: 0,
-            priceSnapshot: snapshotWithoutInternalBase(
-              this.calculateSnapshot(quoteInput, type, camping, undefined),
-            ),
+            ...this.searchOfferPrice(quoteInput, type, camping),
           })
           continue
         }
@@ -300,9 +299,7 @@ export class ReservationService {
                   },
                 }
               : {}),
-            priceSnapshot: snapshotWithoutInternalBase(
-              this.calculateSnapshot(unitInput, type, camping, undefined),
-            ),
+            ...this.searchOfferPrice(unitInput, type, camping),
           })
         }
       }
@@ -1039,11 +1036,76 @@ export class ReservationService {
     }
   }
 
+  private searchOfferPrice(
+    input: QuoteInput,
+    type: AccommodationTypeEntity,
+    camping: CampingEntity,
+  ): Pick<
+    ReservationSearchResponse['offers'][number],
+    'priceSnapshot' | 'regularTotalMinor' | 'longStayDiscountApplied'
+  > {
+    const snapshot = this.calculateSnapshot(input, type, camping, undefined)
+    const priceSnapshot = snapshotWithoutInternalBase(snapshot)
+    const blockDiscount = snapshot.breakdown?.discountMinor ?? 0
+    const pricing = type.pricing
+    const extendedStay = pricing?.extendedStay
+    const usesExtendedStay =
+      extendedStay && snapshot.nights >= extendedStay.minimumNights
+    if (!blockDiscount && !usesExtendedStay) return { priceSnapshot }
+
+    const beforeBlockDiscount = snapshot.baseTotalMinor + blockDiscount
+    if (!Number.isSafeInteger(beforeBlockDiscount)) return { priceSnapshot }
+
+    try {
+      const totalBeforeBlockDiscount = roundMoneyMinor(
+        beforeBlockDiscount,
+        snapshot.currency,
+        snapshot.moneyDecimals,
+      )
+      if (pricing && usesExtendedStay) {
+        const { extendedStay: _extendedStay, ...regularPricing } = pricing
+        const regularTotalMinor = this.calculateSnapshot(
+          input,
+          type,
+          camping,
+          undefined,
+          { ...regularPricing, discounts: [] },
+        ).totalMinor
+        if (regularTotalMinor > totalBeforeBlockDiscount)
+          return {
+            priceSnapshot,
+            regularTotalMinor,
+            longStayDiscountApplied: true,
+          }
+      }
+      return {
+        priceSnapshot,
+        ...(totalBeforeBlockDiscount > snapshot.totalMinor && {
+          regularTotalMinor: totalBeforeBlockDiscount,
+        }),
+      }
+    } catch (error) {
+      const response =
+        error instanceof ConflictException ? error.getResponse() : undefined
+      // A comparison can exceed the monetary range while the quoted price fits.
+      if (
+        (response &&
+          typeof response === 'object' &&
+          'code' in response &&
+          response.code === 'MONEY_OVERFLOW') ||
+        (error instanceof Error && error.message === 'Monetary overflow')
+      )
+        return { priceSnapshot }
+      throw error
+    }
+  }
+
   private calculateSnapshot(
     input: QuoteInput,
     type: AccommodationTypeEntity,
     camping: CampingEntity,
     row: ReservationEntity | undefined,
+    pricing = type.pricing,
   ): PriceSnapshot {
     const sameType = row && row.accommodationTypeId === type.id
     const prior = sameType ? row.priceSnapshot : undefined
@@ -1081,8 +1143,8 @@ export class ReservationService {
     const result = priceSnapshotFor({
       ...input,
       inventoryMode: type.inventoryMode,
-      pricing: type.pricing
-        ? { ...type.pricing, baseNightlyPriceMinor: type.baseNightlyPriceMinor }
+      pricing: pricing
+        ? { ...pricing, baseNightlyPriceMinor: type.baseNightlyPriceMinor }
         : undefined,
       infantsConsumeCapacity: camping.infantsConsumeCapacity,
       currency: camping.currency,

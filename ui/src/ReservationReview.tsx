@@ -1,4 +1,5 @@
 import type { AgeRanges } from '@camping/contracts'
+import type { ReactNode } from 'react'
 import ReservationDateSummary from './components/ReservationDateSummary'
 import { GuestCountSummary } from './components/GuestCountFields'
 import ReservationTariffBreakdown from './ReservationTariffBreakdown'
@@ -11,22 +12,25 @@ import { formatMoney } from './services/money'
 
 type Props = {
   quote: CreationQuote
-  accommodationTitle?: string
   showResponsibleName?: boolean
   today: string
   ageRanges?: AgeRanges
+  showBookingSummary?: boolean
+  beforeTotal?: ReactNode
 }
 
 export default function ReservationReview({
   quote,
-  accommodationTitle = quote.accommodationName,
   showResponsibleName = true,
   today,
   ageRanges,
+  showBookingSummary = true,
+  beforeTotal,
 }: Props) {
   const { t, i18n } = useTranslation()
   const price = quote.priceSnapshot
   const guests = reservationGuestGroups(quote.input)
+  const lodging = quote.input.kind !== 'vehicle_storage'
   const money = (amount: number) =>
     formatMoney(amount, price.currency, i18n.language)
   return (
@@ -34,28 +38,34 @@ export default function ReservationReview({
       {...uiProps.stackSection}
       aria-label={t('reservationCreate.summary')}
     >
-      <Box>
-        <Typography variant="h3">{accommodationTitle}</Typography>
-        {showResponsibleName && quote.responsibleName && (
-          <Typography variant="body1" sx={uiStyles.smallTopGap}>
-            {quote.responsibleName}
-          </Typography>
-        )}
-      </Box>
-      <ReservationDateSummary
-        startDate={quote.input.checkInDate}
-        endDate={quote.input.checkOutDate}
-        today={today}
-      />
-      {quote.input.kind !== 'vehicle_storage' && (
-        <GuestCountSummary
-          counts={quote.input}
-          ageRanges={price.basis === 'per_person' ? price.ageRanges : ageRanges}
-        />
+      {showBookingSummary && (
+        <>
+          <Box>
+            <Typography variant="h3">{quote.accommodationName}</Typography>
+            {showResponsibleName && quote.responsibleName && (
+              <Typography variant="body1" sx={uiStyles.smallTopGap}>
+                {quote.responsibleName}
+              </Typography>
+            )}
+          </Box>
+          <ReservationDateSummary
+            startDate={quote.input.checkInDate}
+            endDate={quote.input.checkOutDate}
+            today={today}
+          />
+          {lodging && (
+            <GuestCountSummary
+              counts={quote.input}
+              ageRanges={
+                price.basis === 'per_person' ? price.ageRanges : ageRanges
+              }
+            />
+          )}
+          <Divider />
+        </>
       )}
-      <Divider />
       <Stack {...uiProps.stackSmall}>
-        <Typography component="h4" variant="h6">
+        <Typography component={showBookingSummary ? 'h4' : 'h3'} variant="h6">
           {t('pricing.tariffBreakdown')}
         </Typography>
         {price.breakdown ? (
@@ -105,6 +115,7 @@ export default function ReservationReview({
             })}
           </Typography>
         )}
+        {beforeTotal}
       </Stack>
       <Box sx={uiStyles.reservationReviewBox2}>
         <Typography color="text.secondary">

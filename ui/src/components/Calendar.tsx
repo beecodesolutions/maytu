@@ -28,6 +28,7 @@ type CommonProps = {
 }
 type RangeProps = CommonProps & {
   mode: 'range'
+  numberOfMonths?: 1 | 2
   month?: string
   onMonthChange?: (month: string) => void
   startDate: string
@@ -175,12 +176,16 @@ export default function Calendar(props: RangeProps | SingleProps) {
         sx={
           props.days
             ? uiStyles.availabilityDateCalendar
-            : uiStyles.dateRangeCalendar
+            : props.numberOfMonths === 2
+              ? uiStyles.reservationTwoMonthCalendar
+              : uiStyles.dateRangeCalendar
         }
       >
         <DayPicker
           {...common}
           mode="range"
+          numberOfMonths={props.numberOfMonths}
+          showOutsideDays={props.numberOfMonths !== 2}
           defaultMonth={dateFromIso(props.startDate || props.today)}
           month={props.month ? dateFromIso(`${props.month}-01`) : undefined}
           onMonthChange={

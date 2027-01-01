@@ -10,11 +10,12 @@ import {
 import { addDays } from '../services/calendar'
 
 const countries = getCountries()
+export const reservationGuestLimit = 2_147_483_647
 const count = z
   .number({ error: 'validation.count' })
   .int('validation.count')
   .min(0, 'validation.count')
-  .max(2_147_483_647, 'validation.count')
+  .max(reservationGuestLimit, 'validation.count')
 const fields = z.object({
   accommodationTypeId: z.string().min(1, 'reservationCreate.selectType'),
   unitId: z.string(),

@@ -1677,6 +1677,8 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
   const [moneyDecimals, setMoneyDecimals] = useState(profile.moneyDecimals)
   const [updateMoneySettings, moneyState] = useUpdateMoneySettingsMutation()
   const [updateOccupancy, occupancyState] = useUpdateOccupancySettingsMutation()
+  const separateInfantCount = profile.separateInfantCount ?? true
+  const showPetCount = profile.showPetCount ?? true
   const [updateAges, ageState] = useUpdateOccupancySettingsMutation()
   const [expectedAgeRanges, setExpectedAgeRanges] = useState<
     CampingProfile['ageRanges'] | null
@@ -1801,17 +1803,46 @@ function SettingsPanel({ profile }: { profile: CampingProfile }) {
             <FormControlLabel
               control={
                 <Switch
-                  checked={profile.infantsConsumeCapacity ?? false}
-                  disabled={occupancyState.isLoading}
+                  checked={separateInfantCount}
+                  disabled={occupancyState.isLoading || agesChanged}
                   onChange={(_, checked) => {
-                    void updateOccupancy({ infantsConsumeCapacity: checked })
+                    void updateOccupancy({ separateInfantCount: checked })
                   }}
                 />
               }
-              label={t('settings.infantsCapacity')}
+              label={t('settings.separateInfantCount')}
             />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={showPetCount}
+                  disabled={occupancyState.isLoading}
+                  onChange={(_, checked) => {
+                    void updateOccupancy({ showPetCount: checked })
+                  }}
+                />
+              }
+              label={t('settings.showPetCount')}
+            />
+            {separateInfantCount && (
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={profile.infantsConsumeCapacity ?? false}
+                    disabled={occupancyState.isLoading}
+                    onChange={(_, checked) => {
+                      void updateOccupancy({ infantsConsumeCapacity: checked })
+                    }}
+                  />
+                }
+                label={t('settings.infantsCapacity')}
+              />
+            )}
             <Box sx={uiStyles.formGrid}>
-              {(['infants', 'children'] as const).map((category) => (
+              {(separateInfantCount
+                ? (['infants', 'children'] as const)
+                : (['children'] as const)
+              ).map((category) => (
                 <TextField
                   key={category}
                   type="number"

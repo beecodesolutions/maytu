@@ -100,6 +100,12 @@ const sectionCardLayout = {
 } satisfies SxProps<Theme>
 
 const dashboardCardGap = 2
+const reservationGuestCountGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 8rem), 8rem))',
+  gap: 1.5,
+} satisfies SxProps<Theme>
+
 export const uiStyles = {
   checkoutBalance: (theme: Theme) => ({
     backgroundColor: theme.palette.action.hover,
@@ -218,6 +224,7 @@ export const uiStyles = {
     '& > *': { minWidth: 0 },
   } satisfies SxProps<Theme>,
   dateRangeCalendar,
+  reservationTwoMonthCalendar: (theme: Theme) => dateRangeCalendar(theme, 2),
   availabilityToolbar: {
     display: 'grid',
     gridTemplateColumns: {
@@ -660,6 +667,7 @@ export const uiStyles = {
     border: 1,
     borderColor: 'divider',
     borderRadius: 2,
+    bgcolor: 'background.paper',
     '&:hover': { bgcolor: 'action.hover' },
     '&:has(.Mui-checked)': {
       bgcolor: 'action.selected',
@@ -677,26 +685,47 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   reservationOfferDetails: {
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) auto',
-    alignItems: 'baseline',
-    columnGap: 1,
     flex: 1,
     minWidth: 0,
     py: 0.5,
     overflowWrap: 'anywhere',
   } satisfies SxProps<Theme>,
   reservationOfferDescription: {
-    gridColumn: '1 / -1',
     display: 'grid',
     gap: 0.25,
   } satisfies SxProps<Theme>,
+  reservationOfferPrice: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: 0.75,
+    fontVariantNumeric: 'tabular-nums',
+  } satisfies SxProps<Theme>,
+  reservationOfferDiscounts: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 0.5,
+    mt: 0.5,
+  } satisfies SxProps<Theme>,
+  reservationOfferDiscountChip: (theme: Theme) => ({
+    color: theme.palette.success.main,
+    bgcolor: alpha(theme.palette.success.main, 0.12),
+    height: 'auto',
+    '& .MuiChip-label': { whiteSpace: 'normal', py: 0.25 },
+  }),
   reservationCreateDialogPaper: {
     height: { xs: '100%', sm: '48rem' },
     overflow: 'hidden',
   } satisfies SxProps<Theme>,
-  reservationCreateDialogDialogContent: {
+  reservationCreateDialogDialogContent: (
+    showWorkflowBackground: boolean,
+  ): SxProps<Theme> => ({
     outline: 'none',
-  } satisfies SxProps<Theme>,
+    ...(showWorkflowBackground && {
+      bgcolor: 'background.default',
+      px: { xs: 2, sm: 3 },
+    }),
+  }),
   reservationCreateDialogTypography: {
     fontWeight: 700,
   } satisfies SxProps<Theme>,
@@ -715,12 +744,6 @@ export const uiStyles = {
     border: 0,
     bgcolor: 'transparent',
     '& .MuiMobileStepper-dots': { flexShrink: 0 },
-  } satisfies SxProps<Theme>,
-  dateRangeSummary: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 10rem)) 4.5rem',
-    alignItems: 'start',
-    gap: 1.5,
   } satisfies SxProps<Theme>,
   dateRangeDateField: (hasDisplayDate: boolean): SxProps<Theme> => ({
     minWidth: 0,
@@ -746,18 +769,136 @@ export const uiStyles = {
       },
     }),
   }),
-  dateRangeNightsField: {
-    '& .MuiOutlinedInput-input': {
-      px: 1,
+  capacitySearchOption: {
+    m: 0,
+    '& .MuiCheckbox-root': { marginInlineStart: -1 },
+  } satisfies SxProps<Theme>,
+  reservationGuestCountGrid,
+  reservationAccordion: (quiet: boolean): SxProps<Theme> => ({
+    border: quiet ? 1 : 0,
+    borderColor: 'divider',
+    borderRadius: quiet ? 1 : 2,
+    '&:first-of-type, &:last-of-type': { borderRadius: quiet ? 1 : 2 },
+    '&::before': { display: 'none' },
+  }),
+  reservationAccordionHeader: (quiet: boolean): SxProps<Theme> => ({
+    minHeight: quiet ? 48 : 56,
+    px: { xs: 1.5, sm: 2 },
+    borderRadius: quiet ? 1 : 2,
+    '& .MuiAccordionSummary-content': {
+      alignItems: 'center',
+      gap: 1,
+      minWidth: 0,
+    },
+    '&.Mui-focusVisible': { bgcolor: 'action.focus' },
+    '&:not([aria-disabled="true"]):hover': { bgcolor: 'action.hover' },
+    '&[aria-disabled="true"]': { cursor: 'default' },
+    '& .MuiAccordionSummary-expandIconWrapper': {
+      color: quiet ? 'text.secondary' : 'primary.main',
+    },
+  }),
+  reservationAccordionSummary: {
+    flex: 1,
+    textAlign: 'end',
+    marginInlineEnd: 0.5,
+  } satisfies SxProps<Theme>,
+  reservationAccordionContent: {
+    px: { xs: 1.5, sm: 2 },
+    pb: 2,
+  } satisfies SxProps<Theme>,
+  manualPriceFieldsRow: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(8rem, 1fr) minmax(0, 3fr)',
+    alignItems: 'start',
+    gap: 1,
+  } satisfies SxProps<Theme>,
+  manualPriceToolbar: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: { xs: 'wrap', md: 'nowrap' },
+    gap: 1.5,
+    '& > .MuiButton-root': { alignSelf: 'flex-start' },
+  } satisfies SxProps<Theme>,
+  manualPriceActions: {
+    display: 'flex',
+    flexWrap: { xs: 'wrap', md: 'nowrap' },
+    gap: 1,
+  } satisfies SxProps<Theme>,
+  manualPriceOptionTitle: {
+    lineHeight: 1.25,
+  } satisfies SxProps<Theme>,
+  reservationGuestStepperRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 0.5,
+    py: 1,
+  } satisfies SxProps<Theme>,
+  reservationGuestStepperList: {
+    '& > :not(:last-child)': {
+      borderBottom: 1,
+      borderColor: 'divider',
     },
   } satisfies SxProps<Theme>,
-  capacitySearchOption: {
-    '& .MuiCheckbox-root': { marginInlineStart: -1.5 },
+  reservationGuestStepperControls: {
+    alignItems: 'center',
+    '& .MuiIconButton-root': {
+      border: '1px solid',
+      borderColor: 'divider',
+    },
   } satisfies SxProps<Theme>,
-  reservationGuestCountGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 8rem), 8rem))',
-    gap: 1.5,
+  reservationGuestStepperInput: {
+    width: '3rem',
+    '& .MuiInputBase-input': {
+      typography: 'subtitle1',
+      textAlign: 'center',
+      appearance: 'textfield',
+      '&::-webkit-inner-spin-button, &::-webkit-outer-spin-button': {
+        appearance: 'none',
+      },
+    },
+  } satisfies SxProps<Theme>,
+  reservationInlineSummary: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 0.75,
+  } satisfies SxProps<Theme>,
+  reservationHeaderSummary: {
+    flexShrink: 0,
+    bgcolor: 'background.default',
+    px: { xs: 2, sm: 3 },
+    py: 1.5,
+    maxHeight: 'min(28dvh, 10rem)',
+    overflowY: 'auto',
+  } satisfies SxProps<Theme>,
+  reservationDecisionChip: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 0.75,
+    px: 1.25,
+    py: 0.5,
+    minHeight: 34,
+    maxWidth: '100%',
+    overflowWrap: 'anywhere',
+    borderRadius: 5,
+    bgcolor: 'background.paper',
+  } satisfies SxProps<Theme>,
+  reservationGuestCountSummary: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 0.75,
+    minHeight: 34,
+    px: 1.25,
+    py: 0.5,
+    borderRadius: 5,
+    bgcolor: 'action.selected',
+  } satisfies SxProps<Theme>,
+  reservationInlineGuestIcon: {
+    fontSize: { xs: 16, sm: 20 },
   } satisfies SxProps<Theme>,
   reservationCreateDialogDialogActions: {
     flexShrink: 0,
@@ -765,6 +906,15 @@ export const uiStyles = {
     py: 2,
     gap: 1,
     justifyContent: 'space-between',
+  } satisfies SxProps<Theme>,
+  initialPaymentFields: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 1,
+    '& > .MuiFormControl-root': {
+      flex: 1,
+      minWidth: 0,
+    },
   } satisfies SxProps<Theme>,
   campingIllustrationBox: (isHome: boolean): SxProps<Theme> => ({
     width: isHome ? { xs: 80, sm: 112, md: 144 } : { xs: 72, sm: 100 },

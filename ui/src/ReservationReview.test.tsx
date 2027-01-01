@@ -55,6 +55,25 @@ it('shows nonzero guest counts, readable dates and one formatted total with no e
   expect(markup).not.toContain('MXN 9.000 MXN')
 })
 
+it('lets the quote flow show pricing without repeating the header decisions', () => {
+  const markup = renderToStaticMarkup(
+    <ReservationReview
+      quote={{ ...quote, input: { ...quote.input, pets: 2 } }}
+      today="2026-10-30"
+      showBookingSummary={false}
+      beforeTotal={<span>Ajustes y descuentos</span>}
+    />,
+  ).replace(/<style[^>]*>.*?<\/style>/gs, '')
+
+  expect(markup).toContain('Desglose de tarifa')
+  expect(markup).toMatch(
+    /Desglose de tarifa.*Ajustes y descuentos.*Total de la reserva/s,
+  )
+  expect(markup).not.toContain('Habitación privada')
+  expect(markup).not.toContain('30 oct → 9 nov')
+  expect(markup).not.toContain('Mascotas')
+})
+
 it('also omits empty groups from person pricing and retains an advisory capacity warning', () => {
   const personQuote = {
     ...quote,
@@ -112,9 +131,9 @@ it('renders authoritative nightly breakdown, pets and block discounts', () => {
     'Personas adicionales',
     'Descuento por bloques',
     'Mascotas',
-    '30 de octubre',
   ])
     expect(markup).toContain(text)
+  expect(markup).not.toContain('Detalle por noche')
 })
 
 const unitBreakdownQuote = {
@@ -207,6 +226,7 @@ it('explains included guests, additional guests, pets, discount and agreed adjus
   expect(html).not.toContain('1 bebé adicional')
   expect(html).not.toContain('3 adultos adicionales')
   expect(html).not.toContain('Personas adicionales')
+  expect(html).not.toContain('Detalle por noche')
   expect(html).toContain('2.180')
 })
 
@@ -236,6 +256,7 @@ it('shows actual nightly variation instead of a misleading constant-rate formula
     <ReservationReview quote={varied} today="2026-10-30" />,
   )
   expect(html).toContain('Tarifa variable según la noche')
+  expect(html).toContain('Detalle por noche')
   expect(html).not.toContain('MXN 800 por noche × 2 noches')
   expect(html).toContain('antes del descuento por bloques')
 })

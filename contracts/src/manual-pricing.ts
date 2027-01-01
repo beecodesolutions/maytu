@@ -13,7 +13,7 @@ export const manualPriceSchema = z
         }),
       ])
       .optional(),
-    reason: z.string().trim().min(1).max(500),
+    reason: z.string().trim().min(1).max(500).optional(),
   })
   .refine(
     (value) =>

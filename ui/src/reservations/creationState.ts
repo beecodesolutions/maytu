@@ -1,12 +1,9 @@
 import type {
   ReservationCreate,
-  ReservationQuote,
-  ReservationQuoteCreate,
+  ReservationSearchResponse,
 } from '@camping/contracts'
 
-export type CreationQuote = ReservationQuote & {
-  input: ReservationQuoteCreate
-  accommodationName: string
+export type CreationQuote = ReservationSearchResponse['offers'][number] & {
   responsibleName: string
 }
 export type CreationState = {

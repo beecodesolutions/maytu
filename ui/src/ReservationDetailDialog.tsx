@@ -1,5 +1,6 @@
 import { vehicleLabel } from './services/vehicleStorage'
-import ModalHeader from './components/ModalHeader'
+import FlowDialogTitle from './components/FlowDialogTitle'
+import ReservationHeaderSummary from './components/ReservationHeaderSummary'
 import {
   Alert,
   Box,
@@ -123,6 +124,23 @@ export default function ReservationDetailDialog({
     (item) => item.id === reservation?.accommodationTypeId,
   )
   const unit = units.data?.find((item) => item.id === reservation?.unitId)
+  const typeName =
+    type?.name ?? t(storage ? 'vehicleStorage.title' : 'home.accommodation')
+  const showUnitName =
+    unit &&
+    (units.data?.filter((item) => item.enabled && item.typeId === unit.typeId)
+      .length ?? 0) > 1 &&
+    unit.name !== typeName
+  const accommodationName = showUnitName
+    ? `${typeName} · ${unit.name}`
+    : typeName
+  const accommodationKind = storage
+    ? 'vehicle_storage'
+    : type?.inventoryMode === 'shared'
+      ? 'shared'
+      : unitId
+        ? 'individual'
+        : 'camping'
   const money = (amountMinor: number, currencyCode: string) =>
     formatMoney(amountMinor, currencyCode, i18n.language)
   return (
@@ -134,9 +152,31 @@ export default function ReservationDetailDialog({
       onClose={onClose}
       aria-labelledby="reservation-detail-title"
     >
-      <ModalHeader id="reservation-detail-title" onClose={onClose}>
-        {t('reservationCreate.detailTitle')}
-      </ModalHeader>
+      <FlowDialogTitle
+        id="reservation-detail-title"
+        onClose={onClose}
+        title={t('reservationCreate.detailTitle')}
+        summary={
+          reservation && (
+            <ReservationHeaderSummary
+              startDate={reservation.checkInDate}
+              endDate={reservation.checkOutDate}
+              today={today}
+              guestCounts={storage ? undefined : reservation}
+              accommodation={{
+                name: accommodationName,
+                kind: accommodationKind,
+              }}
+              responsibleName={reservation.responsibleName}
+              vehiclePlate={
+                reservation.kind === 'vehicle_storage'
+                  ? reservation.licensePlate?.trim()
+                  : undefined
+              }
+            />
+          )
+        }
+      />
       <DialogContent dividers>
         {saved && !checkedInName && (
           <Alert severity="success">Cambios guardados.</Alert>
@@ -183,17 +223,11 @@ export default function ReservationDetailDialog({
             </Typography>
             <ReservationReview
               today={today}
-              showResponsibleName={false}
+              showBookingSummary={false}
               quote={{
                 priceSnapshot: reservation.priceSnapshot,
                 responsibleName: reservation.responsibleName,
-                accommodationName: [
-                  type?.name ??
-                    t(storage ? 'vehicleStorage.title' : 'home.accommodation'),
-                  unit?.name,
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
+                accommodationName,
                 input: {
                   kind: reservation.kind,
                   accommodationTypeId: reservation.accommodationTypeId,

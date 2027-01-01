@@ -1,4 +1,5 @@
 import { VehicleStorage1760000010000 } from './migrations/1760000010000-VehicleStorage'
+import { GuestCountSettings1760000012000 } from './migrations/1760000012000-GuestCountSettings'
 import { AccommodationTypeRates1760000009000 } from './migrations/1760000009000-AccommodationTypeRates'
 import { ConfirmReservationsOnCreate1760000008000 } from './migrations/1760000008000-ConfirmReservationsOnCreate'
 import { AccommodationBedEntity } from './entities/accommodation-bed.entity'
@@ -87,6 +88,7 @@ export function createDataSource() {
       ConfirmReservationsOnCreate1760000008000,
       AccommodationTypeRates1760000009000,
       VehicleStorage1760000010000,
+      GuestCountSettings1760000012000,
     ],
     synchronize: false,
     migrationsRun: false,

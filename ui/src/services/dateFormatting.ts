@@ -24,12 +24,23 @@ export function formatCalendarDateRange(
   endDate: string,
   today: string,
   locale: string,
+  { short = false }: { short?: boolean } = {},
 ): string {
   const year = today.slice(0, 4)
-  const options =
+  const withinCurrentYear =
     startDate.slice(0, 4) === year && endDate.slice(0, 4) === year
-      ? { today }
-      : undefined
+  if (short) {
+    const formatter = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'numeric',
+      year: withinCurrentYear ? undefined : '2-digit',
+      timeZone: 'UTC',
+    })
+    const start = formatter.format(new Date(`${startDate}T12:00:00Z`))
+    const end = formatter.format(new Date(`${endDate}T12:00:00Z`))
+    return `${start} → ${end}`
+  }
+  const options = withinCurrentYear ? { today } : undefined
   const start = formatCalendarDate(startDate, locale, options)
   const end = formatCalendarDate(endDate, locale, options)
   return `${start} → ${end}`

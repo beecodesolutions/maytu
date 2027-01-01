@@ -49,6 +49,7 @@ const nightlyRateSchema = z.strictObject({
 })
 export const accommodationPricingSchema = nightlyRateSchema.extend({
   basis: z.enum(['per_unit', 'per_person', 'per_bed']),
+  freeChildBeds: z.boolean().optional(),
   extendedStay: z
     .strictObject({
       minimumNights: safeCount.min(2).max(366),
@@ -87,6 +88,14 @@ export function humanOccupancy(
     (infantsConsumeCapacity ? guests.infants : 0)
   )
 }
+
+export function billableBedCount(
+  beds: number,
+  children: number,
+  freeChildBeds?: boolean,
+): number {
+  return freeChildBeds ? Math.max(0, beds - children) : beds
+}
 export function capacitySuitability(
   guests: Pick<GuestComposition, 'adults' | 'children' | 'infants'>,
   capacity: number,
@@ -122,12 +131,16 @@ export const accommodationBedSchema = accommodationBedInputSchema.extend({
 export const occupancySettingsSchema = z
   .strictObject({
     infantsConsumeCapacity: z.boolean().optional(),
+    separateInfantCount: z.boolean().optional(),
+    showPetCount: z.boolean().optional(),
     ageRanges: ageRangesSchema.optional(),
     expectedAgeRanges: ageRangesSchema.optional(),
   })
   .refine(
     (settings) =>
       settings.infantsConsumeCapacity !== undefined ||
+      settings.separateInfantCount !== undefined ||
+      settings.showPetCount !== undefined ||
       settings.ageRanges !== undefined,
     'Indica al menos un ajuste de ocupación.',
   )

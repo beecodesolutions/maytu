@@ -79,6 +79,8 @@ export class CampingService {
       timezone: camping.timezone,
       moneyDecimals: camping.moneyDecimals,
       infantsConsumeCapacity: camping.infantsConsumeCapacity,
+      separateInfantCount: camping.separateInfantCount,
+      showPetCount: camping.showPetCount,
       ageRanges: ageRangesSchema.parse(camping.ageRanges),
       rates: ratesSchema.parse(camping.rates),
       activeGroups: Number(row?.groups ?? 0),
@@ -217,12 +219,14 @@ export class CampingService {
             'Los rangos de edad cambiaron. Revisa los valores actuales.',
             'STALE_AGE_RANGES',
           )
-        if (
-          !agesChanged &&
-          (settings.infantsConsumeCapacity === undefined ||
-            settings.infantsConsumeCapacity === camping.infantsConsumeCapacity)
-        )
-          return
+        const beforeState = {
+          infantsConsumeCapacity: camping.infantsConsumeCapacity,
+          separateInfantCount: camping.separateInfantCount,
+          showPetCount: camping.showPetCount,
+          ageRanges: camping.ageRanges,
+        }
+        const afterState = { ...beforeState, ...settings }
+        if (isDeepStrictEqual(beforeState, afterState)) return
         await manager.update(CampingEntity, camping.id, {
           ...settings,
           updatedAt: new Date(),
@@ -235,16 +239,8 @@ export class CampingService {
             action: 'camping.occupancy_settings_updated',
             entityType: 'Camping',
             entityId: camping.id,
-            beforeState: {
-              infantsConsumeCapacity: camping.infantsConsumeCapacity,
-              ageRanges: camping.ageRanges,
-            },
-            afterState: {
-              infantsConsumeCapacity:
-                settings.infantsConsumeCapacity ??
-                camping.infantsConsumeCapacity,
-              ageRanges: settings.ageRanges ?? camping.ageRanges,
-            },
+            beforeState,
+            afterState,
           }),
         )
       },

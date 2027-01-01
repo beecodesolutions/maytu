@@ -45,6 +45,42 @@ it('keeps an incomplete range visible while asking for its end', () => {
   expect(markup).not.toContain('Invalid Date')
 })
 
+it('shows both months when the visible date range crosses into the next month', () => {
+  const markup = renderToStaticMarkup(
+    <ThemeProvider theme={lightTheme}>
+      <DateRangeCalendar
+        startDate="2026-10-31"
+        endDate="2026-11-02"
+        today="2026-10-31"
+        numberOfMonths={2}
+        onChange={() => {}}
+      />
+    </ThemeProvider>,
+  )
+  expect(markup.match(/class="rdp-month"/g)).toHaveLength(2)
+  expect(markup).toContain('octubre 2026')
+  expect(markup).toContain('noviembre 2026')
+  expect(markup).toContain('grid-template-columns:repeat(2, minmax(0, 1fr))')
+})
+
+it('offers the calendar without the date fields and still announces the selected nights', () => {
+  const markup = renderToStaticMarkup(
+    <ThemeProvider theme={lightTheme}>
+      <DateRangeCalendar
+        editable
+        calendarOnly
+        startDate="2026-10-31"
+        endDate="2026-11-02"
+        today="2026-10-31"
+        onChange={() => {}}
+      />
+    </ThemeProvider>,
+  )
+  expect(markup).not.toContain('type="date"')
+  expect(markup).toContain('Seleccionar rango de fechas')
+  expect(markup).toContain('aria-live="polite">31 oct → 2 nov · 2 noches')
+})
+
 it('disables days before the supplied camping date while allowing today', () => {
   const markup = renderToStaticMarkup(
     <ThemeProvider theme={lightTheme}>
