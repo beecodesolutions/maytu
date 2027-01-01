@@ -1202,14 +1202,13 @@ export const uiStyles = {
   } satisfies SxProps<Theme>,
   unitMetricTypography: {
     display: 'flex',
-    alignItems: 'center',
-
+    alignItems: 'baseline',
     color: 'primary.main',
   } satisfies SxProps<Theme>,
-  unitMetricBox2: {
-    typography: 'metricSeparator',
-    mx: '0.12em',
-    lineHeight: 1,
+  unitMetricDenominator: {
+    typography: 'metricSecondary',
+    color: 'text.secondary',
+    ml: '0.12em',
   } satisfies SxProps<Theme>,
   wrapRow: { flexWrap: 'wrap' } satisfies SxProps<Theme>,
   metricTypography: (primary: boolean): SxProps<Theme> => ({
