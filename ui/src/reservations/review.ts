@@ -32,6 +32,10 @@ export function formatBlockDiscount(
       })
     case 'FREE_NIGHTS':
       return t('pricing.freeNights', { count: benefit.value })
+    case 'ADULT_GROUP_RATE':
+      return t('pricing.groupAdultNightlyPrice', {
+        amount: formatMoney(benefit.value, price.currency, locale),
+      })
   }
 }
 

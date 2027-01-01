@@ -703,69 +703,97 @@ function TypePricingEditor({
               <Stack {...uiProps.stackForm}>
                 {pricing.discounts.map((rule, index) => (
                   <Stack key={index} {...uiProps.stackSmall}>
-                    <TextField
-                      type="number"
-                      label={t('pricing.blockNights')}
-                      value={rule.blockNights}
-                      onChange={(e) =>
-                        setDiscount(index, {
-                          ...rule,
-                          blockNights: Number(e.target.value),
-                        })
-                      }
-                    />
-                    <FormControlLabel
-                      label={t('pricing.repeat')}
-                      control={
-                        <Checkbox
-                          checked={rule.repeat}
-                          onChange={(_e, v) =>
-                            setDiscount(index, { ...rule, repeat: v })
-                          }
-                        />
-                      }
-                    />
-                    <TextField
-                      select
-                      label={t('pricing.benefit')}
-                      value={rule.benefit.type}
-                      onChange={(e) => {
-                        const type = e.target.value
-                        if (
-                          type === 'PERCENTAGE' ||
-                          type === 'FIXED_AMOUNT' ||
-                          type === 'FIXED_PRICE' ||
-                          type === 'FREE_NIGHTS'
-                        )
+                    {rule.benefit.type === 'ADULT_GROUP_RATE' ? (
+                      <TextField
+                        type="number"
+                        label={t('pricing.groupMinimumAdults')}
+                        value={rule.benefit.minimumAdults}
+                        onChange={(e) => {
                           setDiscount(index, {
                             ...rule,
                             benefit: {
-                              type,
-                              value: type === 'FREE_NIGHTS' ? 1 : 0,
+                              type: 'ADULT_GROUP_RATE',
+                              value: rule.benefit.value,
+                              minimumAdults: Number(e.target.value),
                             },
                           })
-                      }}
-                    >
-                      {(
-                        [
-                          'PERCENTAGE',
-                          'FIXED_AMOUNT',
-                          'FIXED_PRICE',
-                          'FREE_NIGHTS',
-                        ] as const
-                      ).map((type) => (
-                        <MenuItem key={type} value={type}>
-                          {t(`pricing.${type}`)}
-                        </MenuItem>
-                      ))}
-                    </TextField>
+                        }}
+                      />
+                    ) : (
+                      <>
+                        <TextField
+                          type="number"
+                          label={t('pricing.blockNights')}
+                          value={rule.blockNights}
+                          onChange={(e) =>
+                            setDiscount(index, {
+                              ...rule,
+                              blockNights: Number(e.target.value),
+                            })
+                          }
+                        />
+                        <FormControlLabel
+                          label={t('pricing.repeat')}
+                          control={
+                            <Checkbox
+                              checked={rule.repeat}
+                              onChange={(_e, v) =>
+                                setDiscount(index, { ...rule, repeat: v })
+                              }
+                            />
+                          }
+                        />
+                        <TextField
+                          select
+                          label={t('pricing.benefit')}
+                          value={rule.benefit.type}
+                          onChange={(e) => {
+                            const type = e.target.value
+                            if (
+                              type === 'PERCENTAGE' ||
+                              type === 'FIXED_AMOUNT' ||
+                              type === 'FIXED_PRICE' ||
+                              type === 'FREE_NIGHTS'
+                            )
+                              setDiscount(index, {
+                                ...rule,
+                                benefit: {
+                                  type,
+                                  value: type === 'FREE_NIGHTS' ? 1 : 0,
+                                },
+                              })
+                          }}
+                        >
+                          {(
+                            [
+                              'PERCENTAGE',
+                              'FIXED_AMOUNT',
+                              'FIXED_PRICE',
+                              'FREE_NIGHTS',
+                            ] as const
+                          ).map((type) => (
+                            <MenuItem key={type} value={type}>
+                              {t(`pricing.${type}`)}
+                            </MenuItem>
+                          ))}
+                        </TextField>
+                      </>
+                    )}
                     {rule.benefit.type === 'FIXED_AMOUNT' ||
-                    rule.benefit.type === 'FIXED_PRICE' ? (
-                      money(t('pricing.value'), rule.benefit.value, (v) =>
-                        setDiscount(index, {
-                          ...rule,
-                          benefit: { ...rule.benefit, value: v },
-                        }),
+                    rule.benefit.type === 'FIXED_PRICE' ||
+                    rule.benefit.type === 'ADULT_GROUP_RATE' ? (
+                      money(
+                        t(
+                          rule.benefit.type === 'ADULT_GROUP_RATE'
+                            ? 'pricing.adultNightlyPrice'
+                            : 'pricing.value',
+                        ),
+                        rule.benefit.value,
+                        (v) =>
+                          setDiscount(index, {
+                            ...rule,
+                            benefit: { ...rule.benefit, value: v },
+                          }),
                       )
                     ) : (
                       <TextField
@@ -823,6 +851,29 @@ function TypePricingEditor({
                 >
                   {t('pricing.addDiscount')}
                 </Button>
+                {pricing.basis === 'per_person' && (
+                  <Button
+                    onClick={() =>
+                      setPricing({
+                        ...pricing,
+                        discounts: [
+                          ...pricing.discounts,
+                          {
+                            blockNights: 1,
+                            repeat: true,
+                            benefit: {
+                              type: 'ADULT_GROUP_RATE',
+                              minimumAdults: 2,
+                              value: pricing.rates.adults,
+                            },
+                          },
+                        ],
+                      })
+                    }
+                  >
+                    {t('pricing.addGroupRate')}
+                  </Button>
+                )}
               </Stack>
             </AccordionDetails>
           </Accordion>

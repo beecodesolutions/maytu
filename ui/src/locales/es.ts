@@ -29,6 +29,11 @@ const es = {
     freeNights_one: '{{count}} noche gratis',
     freeNights_other: '{{count}} noches gratis',
     discountDescription: 'Bloques de {{nights}} noches · {{benefit}}',
+    groupMinimumAdults: 'Mínimo de adultos',
+    adultNightlyPrice: 'Importe por adulto por noche',
+    addGroupRate: 'Agregar tarifa de grupo',
+    groupDiscount: 'Tarifa de grupo',
+    groupAdultNightlyPrice: '{{amount}} por adulto por noche',
     nightlyBeforeDiscount:
       'Los importes por noche se muestran antes del descuento por bloques.',
 
@@ -97,7 +102,7 @@ const es = {
     weekdays: 'Precios por día de semana',
     addDay: 'Agregar día',
     day: 'Día',
-    discounts: 'Descuentos por bloques',
+    discounts: 'Descuentos automáticos',
     addDiscount: 'Agregar descuento',
     blockNights: 'Noches por bloque',
     repeat: 'Repetir bloques completos',
@@ -306,6 +311,10 @@ const es = {
     priceDuration_other: 'por {{count}} noches',
     longStayDiscount: 'Descuento por estadía larga',
     discountPerBlock: '{{benefit}} por bloque',
+    packageApplied_one:
+      'Paquete de {{count}} noche aplicado · {{amount}} {{basis}}',
+    packageApplied_other:
+      'Paquete de {{count}} noches aplicado · {{amount}} {{basis}}',
     searchError:
       'No se pudo completar la búsqueda. Revisa las fechas y huéspedes e intenta nuevamente.',
 

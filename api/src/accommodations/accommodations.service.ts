@@ -69,7 +69,8 @@ function assertPricingPrecision(
   for (const rule of pricing.discounts)
     if (
       rule.benefit.type === 'FIXED_AMOUNT' ||
-      rule.benefit.type === 'FIXED_PRICE'
+      rule.benefit.type === 'FIXED_PRICE' ||
+      rule.benefit.type === 'ADULT_GROUP_RATE'
     )
       check(rule.benefit.value)
 }

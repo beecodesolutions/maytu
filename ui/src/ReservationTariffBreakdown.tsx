@@ -216,19 +216,30 @@ export default function ReservationTariffBreakdown({
         })}
       {breakdown.discountMinor > 0 && (
         <ChargeRow
-          label={t('pricing.discount')}
+          label={
+            discountRule?.benefit.type === 'ADULT_GROUP_RATE'
+              ? t('pricing.groupDiscount')
+              : t('pricing.discount')
+          }
           amount={`−${money(breakdown.discountMinor)}`}
           detail={
             discountRule
-              ? t('pricing.discountDescription', {
-                  nights: discountRule.blockNights,
-                  benefit: formatBlockDiscount(
+              ? discountRule.benefit.type === 'ADULT_GROUP_RATE'
+                ? formatBlockDiscount(
                     discountRule.benefit,
                     price,
                     t,
                     i18n.language,
-                  ),
-                })
+                  )
+                : t('pricing.discountDescription', {
+                    nights: discountRule.blockNights,
+                    benefit: formatBlockDiscount(
+                      discountRule.benefit,
+                      price,
+                      t,
+                      i18n.language,
+                    ),
+                  })
               : undefined
           }
         />

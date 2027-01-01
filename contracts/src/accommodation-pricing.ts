@@ -27,6 +27,11 @@ export const blockDiscountSchema = z
       z.strictObject({ type: z.literal('FIXED_AMOUNT'), value: moneySchema }),
       z.strictObject({ type: z.literal('FIXED_PRICE'), value: moneySchema }),
       z.strictObject({
+        type: z.literal('ADULT_GROUP_RATE'),
+        minimumAdults: safeCount.min(1),
+        value: moneySchema,
+      }),
+      z.strictObject({
         type: z.literal('FREE_NIGHTS'),
         value: safeCount.min(1),
       }),
@@ -37,6 +42,15 @@ export const blockDiscountSchema = z
     {
       path: ['benefit', 'value'],
       message: 'Free nights cannot exceed block nights',
+    },
+  )
+  .refine(
+    (v) =>
+      v.benefit.type !== 'ADULT_GROUP_RATE' ||
+      (v.blockNights === 1 && v.repeat),
+    {
+      path: ['blockNights'],
+      message: 'La tarifa de grupo se aplica a cada noche de la estadía.',
     },
   )
 export type BlockDiscount = z.infer<typeof blockDiscountSchema>
