@@ -214,8 +214,8 @@ const es = {
     individualOccupancyTitle: 'Habitaciones y cabañas',
     individualOccupancyLoading: 'Calculando ocupación física…',
     individualOccupancyError: 'No pudimos cargar la ocupación de unidades.',
-    individualOccupancyEmpty:
-      'No hay habitaciones ni cabañas habilitadas para mostrar.',
+    privateUnits: 'Unidades privadas',
+    sharedBeds: 'Camas compartidas',
     individualOccupancyOccupiedLabel_one: 'hab. ocupada',
     individualOccupancyOccupiedLabel_other: 'hab. ocupadas',
     individualOccupancyUnoccupied_one: '{{count}} sin ocupar',
