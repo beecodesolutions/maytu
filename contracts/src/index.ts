@@ -103,6 +103,8 @@ export const campingProfileSchema = z.object({
   timezone: z.string(),
   moneyDecimals: moneyDecimalsSchema.default(0),
   infantsConsumeCapacity: z.boolean().optional(),
+  separateInfantCount: z.boolean().optional(),
+  showPetCount: z.boolean().optional(),
   ageRanges: ageRangesSchema,
   rates: ratesSchema,
   activeGroups: safeCount,

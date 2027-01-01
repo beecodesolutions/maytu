@@ -403,6 +403,19 @@ function TypePricingEditor({
                 setPricing({ ...pricing, baseNightlyPriceMinor: value }),
             )}
         </Box>
+        {pricing.basis === 'per_bed' && (
+          <FormControlLabel
+            label={t('pricing.freeChildBeds')}
+            control={
+              <Switch
+                checked={pricing.freeChildBeds ?? false}
+                onChange={(_, checked) =>
+                  setPricing({ ...pricing, freeChildBeds: checked })
+                }
+              />
+            }
+          />
+        )}
         {!storage &&
           pricing.basis === 'per_unit' &&
           categories.map((category) => (

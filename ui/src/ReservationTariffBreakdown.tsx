@@ -1,19 +1,15 @@
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Box,
-  Stack,
-  Typography,
-} from '@mui/material'
-import { ChevronDown } from 'lucide-react'
+import { Box, Stack, Typography } from '@mui/material'
+import ReservationAccordion from './components/ReservationAccordion'
 import { useTranslation } from 'react-i18next'
-import type {
-  BlockDiscount,
-  ReservationPriceSnapshot,
+import {
+  billableBedCount,
+  type ReservationPriceSnapshot,
 } from '@camping/contracts'
 import type { CreationQuote } from './reservations/creationState'
-import { reservationGuestGroups } from './reservations/review'
+import {
+  formatBlockDiscount,
+  reservationGuestGroups,
+} from './reservations/review'
 import { formatCalendarDate } from './services/dateFormatting'
 import { addDays } from './services/calendar'
 import { formatMoney } from './services/money'
@@ -23,6 +19,14 @@ type Breakdown = NonNullable<ReservationPriceSnapshot['breakdown']>
 
 type Night = Breakdown['nights'][number]
 
+function sameNightlyCharges(first: Night, second: Night) {
+  return (
+    first.baseMinor === second.baseMinor &&
+    first.humanMinor === second.humanMinor &&
+    first.petMinor === second.petMinor
+  )
+}
+
 function groupNightlyRates(nights: Night[]) {
   const groups: { night: Night; endDate: string; count: number }[] = []
   for (const night of nights.toSorted((a, b) => a.date.localeCompare(b.date))) {
@@ -30,9 +34,7 @@ function groupNightlyRates(nights: Night[]) {
     if (
       previous &&
       night.date === addDays(previous.endDate, 1) &&
-      night.baseMinor === previous.night.baseMinor &&
-      night.humanMinor === previous.night.humanMinor &&
-      night.petMinor === previous.night.petMinor
+      sameNightlyCharges(night, previous.night)
     ) {
       previous.endDate = night.date
       previous.count++
@@ -84,9 +86,22 @@ export default function ReservationTariffBreakdown({
     formatMoney(amount, price.currency, i18n.language)
   const displayDate = (date: string) =>
     formatCalendarDate(date, i18n.language, { style: 'long', today })
-  const nightlyGroups = groupNightlyRates(breakdown.nights)
+  const firstNight = breakdown.nights[0]
+  const showNightlyDetail =
+    firstNight &&
+    breakdown.nights.some((night) => !sameNightlyCharges(night, firstNight))
   const guests = reservationGuestGroups(quote.input)
   const pets = quote.input.pets ?? price.pets ?? 0
+  const freeChildBeds =
+    price.basis === 'per_bed' && price.pricing?.freeChildBeds
+  const billableBeds =
+    price.basis === 'per_bed' && quote.requestedBeds !== undefined
+      ? billableBedCount(
+          quote.requestedBeds,
+          quote.input.children,
+          freeChildBeds,
+        )
+      : 1
   const dailyDetail = (amounts: number[], quantity = 1): string => {
     if (amounts.length !== price.nights) return t('pricing.actualNightRates')
     if (!amounts.every((value) => value === amounts[0]))
@@ -107,29 +122,6 @@ export default function ReservationTariffBreakdown({
     breakdown.discountRuleIndex === null
       ? undefined
       : price.pricing?.discounts[breakdown.discountRuleIndex]
-  const benefitText = (benefit: BlockDiscount['benefit']): string => {
-    switch (benefit.type) {
-      case 'PERCENTAGE':
-        return t('pricing.percentOff', {
-          percent: new Intl.NumberFormat(i18n.language).format(
-            benefit.value / 100,
-          ),
-        })
-      case 'FIXED_AMOUNT':
-        return t('pricing.fixedReduction', { amount: money(benefit.value) })
-      case 'FIXED_PRICE':
-        return t('pricing.blockPrice', {
-          amount: money(benefit.value),
-          basis: t(
-            price.basis === 'per_bed'
-              ? 'pricing.perBedLabel'
-              : 'pricing.perReservationLabel',
-          ),
-        })
-      case 'FREE_NIGHTS':
-        return t('pricing.freeNights', { count: benefit.value })
-    }
-  }
   const includedOccupancy =
     price.basis === 'per_unit' && !storage
       ? price.pricing?.includedOccupancy
@@ -156,6 +148,9 @@ export default function ReservationTariffBreakdown({
         {price.basis === 'per_bed' && quote.requestedBeds !== undefined
           ? ` · ${t('pricing.reservedBeds', { count: quote.requestedBeds })}`
           : ''}
+        {freeChildBeds && quote.input.children > 0
+          ? ` · ${t('pricing.freeChildBeds')}`
+          : ''}
         {included && ` · ${t('pricing.includedGuests', { guests: included })}`}
       </Typography>
       {price.basis !== 'per_person' && (
@@ -166,7 +161,7 @@ export default function ReservationTariffBreakdown({
           amount={money(breakdown.accommodationMinor)}
           detail={dailyDetail(
             breakdown.nights.map((n) => n.baseMinor),
-            price.basis === 'per_bed' ? (quote.requestedBeds ?? 1) : 1,
+            billableBeds,
           )}
         />
       )}
@@ -227,7 +222,12 @@ export default function ReservationTariffBreakdown({
             discountRule
               ? t('pricing.discountDescription', {
                   nights: discountRule.blockNights,
-                  benefit: benefitText(discountRule.benefit),
+                  benefit: formatBlockDiscount(
+                    discountRule.benefit,
+                    price,
+                    t,
+                    i18n.language,
+                  ),
                 })
               : undefined
           }
@@ -272,55 +272,54 @@ export default function ReservationTariffBreakdown({
           detail={price.adjustmentReason}
         />
       )}
-      <Accordion>
-        <AccordionSummary expandIcon={<ChevronDown aria-hidden="true" />}>
-          {t('pricing.nightlyDetail')}
-        </AccordionSummary>
-        <AccordionDetails>
+      {showNightlyDetail && (
+        <ReservationAccordion title={t('pricing.nightlyDetail')} quiet>
           <Stack {...uiProps.stackForm}>
-            {nightlyGroups.map(({ night, endDate, count }) => (
-              <Stack key={night.date} {...uiProps.stackSmall}>
-                <Typography variant="body2" sx={uiStyles.semiboldText}>
-                  {count === 1
-                    ? displayDate(night.date)
-                    : t('pricing.nightlyDateRange', {
-                        start: displayDate(night.date),
-                        end: displayDate(endDate),
-                        count,
-                      })}
-                </Typography>
-                {price.basis !== 'per_person' && (
-                  <ChargeRow
-                    label={t(
-                      storage
-                        ? 'vehicleStorage.priceLabel'
-                        : 'pricing.baseAccommodation',
-                    )}
-                    amount={money(night.baseMinor)}
-                  />
-                )}
-                {(night.humanMinor > 0 || price.basis === 'per_person') && (
-                  <ChargeRow
-                    label={t('pricing.humanCharges')}
-                    amount={money(night.humanMinor)}
-                  />
-                )}
-                {pets > 0 && (
-                  <ChargeRow
-                    label={t('pricing.pets')}
-                    amount={money(night.petMinor)}
-                  />
-                )}
-              </Stack>
-            ))}
+            {groupNightlyRates(breakdown.nights).map(
+              ({ night, endDate, count }) => (
+                <Stack key={night.date} {...uiProps.stackSmall}>
+                  <Typography variant="body2" sx={uiStyles.semiboldText}>
+                    {count === 1
+                      ? displayDate(night.date)
+                      : t('pricing.nightlyDateRange', {
+                          start: displayDate(night.date),
+                          end: displayDate(endDate),
+                          count,
+                        })}
+                  </Typography>
+                  {price.basis !== 'per_person' && (
+                    <ChargeRow
+                      label={t(
+                        storage
+                          ? 'vehicleStorage.priceLabel'
+                          : 'pricing.baseAccommodation',
+                      )}
+                      amount={money(night.baseMinor)}
+                    />
+                  )}
+                  {(night.humanMinor > 0 || price.basis === 'per_person') && (
+                    <ChargeRow
+                      label={t('pricing.humanCharges')}
+                      amount={money(night.humanMinor)}
+                    />
+                  )}
+                  {pets > 0 && (
+                    <ChargeRow
+                      label={t('pricing.pets')}
+                      amount={money(night.petMinor)}
+                    />
+                  )}
+                </Stack>
+              ),
+            )}
             {breakdown.discountMinor > 0 && (
               <Typography variant="caption" color="textSecondary">
                 {t('pricing.nightlyBeforeDiscount')}
               </Typography>
             )}
           </Stack>
-        </AccordionDetails>
-      </Accordion>
+        </ReservationAccordion>
+      )}
     </Stack>
   )
 }

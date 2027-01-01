@@ -224,9 +224,13 @@ test('restricted runtime supports pricing settings, allocation, edits and cancel
     currency: regionalBefore.currency,
     expected: regionalAfter,
   })
-  await campingService.updateOccupancySettings(context, {
+  const guestSettings = await campingService.updateOccupancySettings(context, {
     infantsConsumeCapacity: false,
+    separateInfantCount: false,
+    showPetCount: false,
   })
+  assert.equal(guestSettings.separateInfantCount, false)
+  assert.equal(guestSettings.showPetCount, false)
   const previousAges = context.camping.ageRanges
   const campingType = await types.createType(context, {
     name: 'Runtime camping',
@@ -282,6 +286,8 @@ test('restricted runtime supports pricing settings, allocation, edits and cancel
   })
   assert.deepEqual(profile.ageRanges, ageRanges)
   assert.equal(profile.infantsConsumeCapacity, false)
+  assert.equal(profile.separateInfantCount, false)
+  assert.equal(profile.showPetCount, false)
   await assert.rejects(
     campingService.updateOccupancySettings(context, {
       ageRanges: previousAges,

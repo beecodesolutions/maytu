@@ -49,6 +49,12 @@ export class CampingEntity {
   @Column({ name: 'infants_consume_capacity', type: 'boolean', default: false })
   infantsConsumeCapacity!: boolean
 
+  @Column({ name: 'separate_infant_count', type: 'boolean', default: true })
+  separateInfantCount!: boolean
+
+  @Column({ name: 'show_pet_count', type: 'boolean', default: true })
+  showPetCount!: boolean
+
   @Column({ type: 'jsonb' })
   rates!: Rates
 

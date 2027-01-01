@@ -2,7 +2,7 @@ import '@daypicker/react/style.css'
 import { alpha, type Theme } from '@mui/material/styles'
 
 /** DayPicker uses the same palette, typography and interaction states in both modes. */
-export const dateRangeCalendar = (theme: Theme) => ({
+export const dateRangeCalendar = (theme: Theme, numberOfMonths: 1 | 2 = 1) => ({
   '& .rdp-root': {
     ...theme.typography.body2,
     '--rdp-accent-color': theme.palette.primary.main,
@@ -30,6 +30,15 @@ export const dateRangeCalendar = (theme: Theme) => ({
     width: '100%',
   },
   '& .rdp-months, & .rdp-month': { width: '100%', maxWidth: 'none' },
+  ...(numberOfMonths === 2 && {
+    '& .rdp-months': {
+      width: '100%',
+      maxWidth: 'none',
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gap: theme.spacing(3),
+    },
+  }),
   '& .rdp-month_grid': { width: '100%', tableLayout: 'fixed' },
   '& .rdp-day_button, & .rdp-button_previous, & .rdp-button_next': {
     position: 'relative',

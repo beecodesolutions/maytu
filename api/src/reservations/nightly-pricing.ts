@@ -1,4 +1,8 @@
-import type { AccommodationPricing, GuestComposition } from '@camping/contracts'
+import {
+  billableBedCount,
+  type AccommodationPricing,
+  type GuestComposition,
+} from '@camping/contracts'
 
 export function safeMoney(value: bigint): number {
   if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER))
@@ -50,7 +54,10 @@ export function nightlyPrice(
   end: string,
   beds: number,
 ) {
-  const quantity = pricing.basis === 'per_bed' ? beds : 1
+  const quantity =
+    pricing.basis === 'per_bed'
+      ? billableBedCount(beds, guests.children, pricing.freeChildBeds)
+      : 1
   const dates = calendarNights(start, end)
   const extendedRates =
     pricing.extendedStay && dates.length >= pricing.extendedStay.minimumNights

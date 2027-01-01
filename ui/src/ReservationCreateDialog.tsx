@@ -1,8 +1,9 @@
 import { CapacitySearchOption } from './CapacitySearchOption'
 import ReservationOfferCapacity from './ReservationOfferCapacity'
+import ReservationOfferPrice from './ReservationOfferPrice'
 import GuestCountFields from './components/GuestCountFields'
 import { uiProps, uiStyles } from './app/theme'
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +28,8 @@ import { AccommodationIdentityIcon } from './AccommodationIdentity'
 import {
   reservationSearchSchema,
   reservationCreateSchema,
+  defaultTypePricing,
+  type AccommodationType,
   type ReservationResponse,
   type CampingProfile,
   type ReservationCreate,
@@ -34,13 +37,16 @@ import {
   todayInTimezone,
 } from '@camping/contracts'
 import DateRangeCalendar from './components/DateRangeCalendar'
-import ReservationDateSummary from './components/ReservationDateSummary'
+import ReservationHeaderSummary from './components/ReservationHeaderSummary'
+import ReservationAccordion from './components/ReservationAccordion'
 import OverlandVehicleIcon from './assets/OverlandVehicleIcon'
-import { BedDouble } from 'lucide-react'
+import { BedDouble, CalendarDays, UsersRound } from 'lucide-react'
 import LucideIcon from './components/LucideIcon'
 import CountrySelect from './checkIn/CountrySelect'
 import MoneyField from './components/MoneyField'
-import ManualPriceFields from './components/ManualPriceFields'
+import ManualPriceFields, {
+  ManualPriceOption,
+} from './components/ManualPriceFields'
 import {
   emptyManualPrice,
   manualPriceFromDraft,
@@ -49,7 +55,7 @@ import ReservationReview from './ReservationReview'
 import FlowDialogTitle from './components/FlowDialogTitle'
 import PaymentStep, { PaymentStepConfirm } from './components/PaymentStep'
 import { usePaymentDraft } from './components/useOptionalPayment'
-import { departureForNights, reservationNights } from './reservations/dates'
+import { reservationNights } from './reservations/dates'
 import {
   useReservationSearchMutation,
   useAccommodationTypesQuery,
@@ -58,6 +64,7 @@ import {
   useReservationQuoteCreateMutation,
 } from './services/api'
 import { formatMoney } from './services/money'
+import { formatCalendarDateRange } from './services/dateFormatting'
 import { createUuid } from './services/uuid'
 import {
   creationReducer,
@@ -69,6 +76,7 @@ import {
   reservationContact,
   reservationDefaults,
   reservationFormSchema,
+  reservationGuestLimit,
   reservationQuoteInput,
   reservationValidationFields,
   type ReservationFormValues,
@@ -82,6 +90,22 @@ type Props = {
   onSuccess: (reservation: ReservationResponse) => void
 }
 
+function childrenStayFree(
+  type: AccommodationType,
+  rates: CampingProfile['rates'],
+) {
+  const pricing = type.pricing ?? defaultTypePricing(type.inventoryMode, rates)
+  if (pricing.basis === 'per_bed') return pricing.freeChildBeds === true
+  const rateField =
+    pricing.basis === 'per_person' ? 'rates' : 'extraPersonRates'
+  return (
+    pricing[rateField].children === 0 &&
+    [...pricing.weekdays, pricing.extendedStay].every(
+      (override) => !override?.rates[rateField]?.children,
+    )
+  )
+}
+
 // Kept mounted by the workspace so Back/reopening preserves uncertain attempts.
 export default function ReservationCreateDialog({
   open,
@@ -93,6 +117,7 @@ export default function ReservationCreateDialog({
   const { t, i18n } = useTranslation()
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
+  const wideScreen = useMediaQuery(theme.breakpoints.up('md'))
   const typesQuery = useAccommodationTypesQuery(undefined, { skip: !open })
   const unitsQuery = useAccommodationUnitsQuery(undefined, { skip: !open })
   const types = typesQuery.data ?? []
@@ -115,12 +140,26 @@ export default function ReservationCreateDialog({
   )
   const [state, dispatch] = useReducer(creationReducer, initialCreationState)
   const [requestQuote, quoteRequest] = useReservationQuoteCreateMutation()
+  const [requestPricePreview] = useReservationQuoteCreateMutation()
+  const [pricePreview, setPricePreview] = useState<{
+    offer: CreationQuote
+    revision: number
+    quote: CreationQuote | null
+  }>()
   const [createReservation] = useReservationCreateMutation()
   const [step, setStep] = useState(0)
-  const [agreedTotal, setAgreedTotal] = useState<number | ''>('')
+  const [searchPanel, setSearchPanel] = useState<'dates' | 'guests'>('dates')
+  const guestPanelHeader = useRef<HTMLButtonElement>(null)
+  const [agreedTotal, setAgreedTotal] = useState<number | '' | null>(null)
   const [priceDraft, setPriceDraft] = useState(emptyManualPrice)
-  const manualPrice = manualPriceFromDraft(priceDraft)
+  const [pricePanelOpen, setPricePanelOpen] = useState(false)
+  const manualPrice = useMemo(
+    () => manualPriceFromDraft(priceDraft),
+    [priceDraft],
+  )
   const [adjustmentReason, setAdjustmentReason] = useState('')
+  const agreedTotalInvalid =
+    agreedTotal !== null && (agreedTotal === '' || !adjustmentReason.trim())
   const [offers, setOffers] = useState<CreationQuote[] | null>(null)
   const [selected, setSelected] = useState<CreationQuote | null>(null)
   const [includeInsufficientCapacity, setIncludeInsufficientCapacity] =
@@ -153,11 +192,24 @@ export default function ReservationCreateDialog({
   const typeId = useWatch({ control, name: 'accommodationTypeId' })
   const checkInDate = useWatch({ control, name: 'checkInDate' })
   const checkOutDate = useWatch({ control, name: 'checkOutDate' })
-  const [nightsDraft, setNightsDraft] = useState<string | null>(null)
+  const capacityOverrideReason = useWatch({
+    control,
+    name: 'capacityOverrideReason',
+  })
+  const [adults, children, infants, pets] = useWatch({
+    control,
+    name: ['adults', 'children', 'infants', 'pets'],
+  })
+  const guestCounts = { adults, children, infants, pets }
+  const guestTotal = [
+    adults,
+    children,
+    profile.separateInfantCount === false ? 0 : infants,
+  ].reduce((total, count) => total + (Number.isFinite(count) ? count : 0), 0)
+  const today = todayInTimezone(profile.timezone)
   const nights = reservationNights(checkInDate, checkOutDate)
-  const invalidNights =
-    nightsDraft !== null &&
-    departureForNights(checkInDate, nightsDraft) === null
+  const dateSelectionValid = !!nights && checkInDate >= today
+  const continuingToGuests = step === 0 && !storage && searchPanel === 'dates'
   const selectedType = types.find((type) => type.id === typeId)
   const accommodationTitle =
     selectedType &&
@@ -205,6 +257,61 @@ export default function ReservationCreateDialog({
   const choosingService =
     canChooseService && !requestedKind && !locked && !loading && !inventoryError
   const quote = state.quote
+  const previewManualPrice =
+    open &&
+    step === 2 &&
+    !locked &&
+    !quote &&
+    agreedTotal === null &&
+    !!manualPrice
+  const displayedPreview =
+    previewManualPrice && pricePreview?.offer === selected
+      ? pricePreview
+      : undefined
+  const currentPreview =
+    displayedPreview?.revision === state.revision ? displayedPreview : undefined
+  const revision = state.revision
+  useEffect(() => {
+    if (!previewManualPrice || !selected || !manualPrice) return
+    let stale = false
+    let cancel: (() => void) | undefined
+    const timer = window.setTimeout(() => {
+      const input = {
+        ...selected.input,
+        manualPrice,
+        capacityOverrideReason: capacityOverrideReason?.trim() || undefined,
+      }
+      const request = requestPricePreview(input)
+      cancel = () => request.abort()
+      void request.unwrap().then(
+        (result) => {
+          if (!stale)
+            setPricePreview({
+              offer: selected,
+              revision,
+              quote: { ...selected, ...result, input },
+            })
+        },
+        () => {
+          if (!stale)
+            setPricePreview({ offer: selected, revision, quote: null })
+        },
+      )
+    }, 250)
+    return () => {
+      stale = true
+      window.clearTimeout(timer)
+      cancel?.()
+    }
+  }, [
+    previewManualPrice,
+    selected,
+    manualPrice,
+    capacityOverrideReason,
+    requestPricePreview,
+    revision,
+  ])
+  const summaryInput = quote?.input ?? selected?.input ?? offers?.[0]?.input
   const balance = quote?.priceSnapshot.totalMinor ?? 0
   const paymentInput = payment.input(balance, todayInTimezone(profile.timezone))
   const canConfirm =
@@ -224,8 +331,9 @@ export default function ReservationCreateDialog({
     searchRevision.current += 1
     setOffers(null)
     setSelected(null)
-    setAgreedTotal('')
+    setAgreedTotal(null)
     setPriceDraft(emptyManualPrice)
+    setPricePanelOpen(false)
     setAdjustmentReason('')
     setValue('accommodationTypeId', '')
     setValue('unitId', '')
@@ -246,8 +354,9 @@ export default function ReservationCreateDialog({
       checkOutDate: values.checkOutDate,
       adults: storage ? 0 : values.adults,
       children: storage ? 0 : values.children,
-      infants: storage ? 0 : values.infants,
-      pets: storage ? 0 : (values.pets ?? 0),
+      infants:
+        storage || profile.separateInfantCount === false ? 0 : values.infants,
+      pets: storage || profile.showPetCount === false ? 0 : (values.pets ?? 0),
       includeInsufficientCapacity: !storage && includeInsufficientCapacity,
     })
     if (
@@ -281,27 +390,23 @@ export default function ReservationCreateDialog({
     }
   }
   const datesChanged = (arrival: string, departure: string) => {
-    setNightsDraft(null)
     setValue('checkInDate', arrival, { shouldDirty: true })
     setValue('checkOutDate', departure, { shouldDirty: true })
     searchChanged()
-  }
-  const nightsChanged = (value: string) => {
-    searchChanged()
-    const departure = departureForNights(checkInDate, value)
-    setNightsDraft(departure ? null : value)
-    if (departure)
-      setValue('checkOutDate', departure, {
-        shouldDirty: true,
-        shouldValidate: true,
-      })
   }
   const errorText = (message?: string) =>
     message ? t(message, { defaultValue: t('validation.invalid') }) : undefined
 
   const quoteValues = async () => {
     const values = getValues()
-    if (!selected || !selectedType || locked || manualPrice === null) return
+    if (
+      !selected ||
+      !selectedType ||
+      locked ||
+      manualPrice === null ||
+      agreedTotalInvalid
+    )
+      return
     clearErrors('capacityOverrideReason')
     const revision = state.revision
     if ((values.capacityOverrideReason?.length ?? 0) > 500) {
@@ -312,9 +417,16 @@ export default function ReservationCreateDialog({
       return
     }
     const input = {
-      ...reservationQuoteInput(values, selectedType),
+      ...reservationQuoteInput(
+        {
+          ...values,
+          infants: selected.input.infants,
+          pets: selected.input.pets,
+        },
+        selectedType,
+      ),
       ...(manualPrice ? { manualPrice } : {}),
-      ...(storage && agreedTotal !== ''
+      ...(storage && typeof agreedTotal === 'number'
         ? {
             agreedTotalMinor: agreedTotal,
             priceAdjustmentReason: adjustmentReason.trim(),
@@ -332,9 +444,10 @@ export default function ReservationCreateDialog({
         accommodationName: selected.accommodationName,
       }
       dispatch({ type: 'quote-success', revision, quote: refreshedQuote })
+      const shownPrice = (currentPreview?.quote ?? selected).priceSnapshot
       if (
-        result.priceSnapshot.totalMinor === selected.priceSnapshot.totalMinor &&
-        result.priceSnapshot.currency === selected.priceSnapshot.currency
+        result.priceSnapshot.totalMinor === shownPrice.totalMinor &&
+        result.priceSnapshot.currency === shownPrice.currency
       ) {
         setStep(3)
       }
@@ -360,9 +473,11 @@ export default function ReservationCreateDialog({
       const result = await createReservation(attempt).unwrap()
       dispatch({ type: 'reset' })
       reset(reservationDefaults(profile.timezone))
+      setSearchPanel('dates')
       setRequestedKind(null)
-      setAgreedTotal('')
+      setAgreedTotal(null)
       setPriceDraft(emptyManualPrice)
+      setPricePanelOpen(false)
       setAdjustmentReason('')
       setStep(0)
       setOffers(null)
@@ -414,12 +529,27 @@ export default function ReservationCreateDialog({
     void unitsQuery.refetch()
   }
 
+  const datesPanel = (
+    <DateRangeCalendar
+      editable
+      calendarOnly
+      numberOfMonths={wideScreen ? 2 : 1}
+      vehicleStorage={storage}
+      startDate={checkInDate}
+      endDate={checkOutDate}
+      today={today}
+      minDate={today}
+      disabled={locked || loading || inventoryError || noInventory || searching}
+      onChange={datesChanged}
+    />
+  )
+
   return (
     <Dialog
       open={open}
       onClose={saving ? undefined : onClose}
       fullWidth
-      maxWidth="sm"
+      maxWidth={wideScreen ? 'md' : 'sm'}
       fullScreen={fullScreen}
       slotProps={{ paper: { sx: uiStyles.reservationCreateDialogPaper } }}
       aria-labelledby="reservation-create-title"
@@ -444,6 +574,38 @@ export default function ReservationCreateDialog({
           t('paymentStep.title'),
         ]}
         step={canChooseService ? (choosingService ? 0 : step + 1) : step}
+        summary={
+          !choosingService &&
+          step > 0 &&
+          summaryInput && (
+            <ReservationHeaderSummary
+              startDate={summaryInput.checkInDate}
+              endDate={summaryInput.checkOutDate}
+              today={today}
+              guestCounts={storage ? undefined : summaryInput}
+              accommodation={
+                selected
+                  ? {
+                      name: accommodationTitle ?? selected.accommodationName,
+                      kind: storage
+                        ? 'vehicle_storage'
+                        : selected.input.unitId
+                          ? 'individual'
+                          : 'camping',
+                    }
+                  : undefined
+              }
+              responsibleName={
+                step === 4 ? getValues('responsibleName').trim() : undefined
+              }
+              vehiclePlate={
+                storage && step === 4
+                  ? getValues('licensePlate')?.trim()
+                  : undefined
+              }
+            />
+          )
+        }
       />
       <Box
         component="form"
@@ -455,12 +617,20 @@ export default function ReservationCreateDialog({
             saving ||
             searching ||
             quoteRequest.isLoading ||
-            isSubmitting ||
-            invalidNights
+            isSubmitting
           )
             return
-          if (step === 0) void search()
-          else if (step === 1 && selected) setStep(2)
+          if (step === 0) {
+            if (!dateSelectionValid) {
+              if (!storage) setSearchPanel('dates')
+              return
+            }
+            if (continuingToGuests) {
+              setSearchPanel('guests')
+              contentRef.current?.scrollTo({ top: 0 })
+              guestPanelHeader.current?.focus({ preventScroll: true })
+            } else void search()
+          } else if (step === 1 && selected) setStep(2)
           else if (step === 2) {
             if (quote) setStep(3)
             else void quoteValues()
@@ -477,7 +647,7 @@ export default function ReservationCreateDialog({
           dividers
           ref={contentRef}
           tabIndex={-1}
-          sx={uiStyles.reservationCreateDialogDialogContent}
+          sx={uiStyles.reservationCreateDialogDialogContent(true)}
         >
           {choosingService ? (
             <Box sx={uiStyles.reservationServiceChoices}>
@@ -549,11 +719,6 @@ export default function ReservationCreateDialog({
               )}
               {step === 1 && offers && (
                 <Stack {...uiProps.stackForm}>
-                  <ReservationDateSummary
-                    startDate={checkInDate}
-                    endDate={checkOutDate}
-                    today={todayInTimezone(profile.timezone)}
-                  />
                   <Box sx={uiStyles.reservationOfferFilters}>
                     <TextField
                       select
@@ -664,17 +829,6 @@ export default function ReservationCreateDialog({
                                       typeName ??
                                       offer.accommodationName}
                                   </Typography>
-                                  <Typography
-                                    component="span"
-                                    variant="subtitle2"
-                                    sx={uiStyles.tariffBreakdownAmount}
-                                  >
-                                    {formatMoney(
-                                      offer.priceSnapshot.totalMinor,
-                                      offer.priceSnapshot.currency,
-                                      i18n.language,
-                                    )}
-                                  </Typography>
                                   <Box
                                     sx={uiStyles.reservationOfferDescription}
                                   >
@@ -692,6 +846,7 @@ export default function ReservationCreateDialog({
                                       <ReservationOfferCapacity offer={offer} />
                                     )}
                                   </Box>
+                                  <ReservationOfferPrice offer={offer} />
                                 </Box>
                               }
                               onChange={() => {
@@ -702,8 +857,9 @@ export default function ReservationCreateDialog({
                                 )
                                 setValue('unitId', offer.input.unitId ?? '')
                                 if (offer !== selected) {
-                                  setAgreedTotal('')
+                                  setAgreedTotal(null)
                                   setPriceDraft(emptyManualPrice)
+                                  setPricePanelOpen(false)
                                   setAdjustmentReason('')
                                   setValue('capacityOverrideReason', '')
                                   clearErrors('capacityOverrideReason')
@@ -759,70 +915,54 @@ export default function ReservationCreateDialog({
               >
                 <Stack {...uiProps.stackForm} useFlexGap>
                   <Box hidden={step !== 0}>
-                    <Stack {...uiProps.stackForm}>
-                      <DateRangeCalendar
-                        editable
-                        vehicleStorage={storage}
-                        startDate={checkInDate}
-                        endDate={checkOutDate}
-                        today={todayInTimezone(profile.timezone)}
-                        minDate={todayInTimezone(profile.timezone)}
-                        disabled={
-                          locked ||
-                          loading ||
-                          inventoryError ||
-                          noInventory ||
-                          searching
+                    <Stack {...uiProps.stackMedium}>
+                      <ReservationAccordion
+                        title={t('reservationCreate.searchDates')}
+                        icon={CalendarDays}
+                        expanded={storage || searchPanel === 'dates'}
+                        showExpandedSummary={storage}
+                        onOpen={() => setSearchPanel('dates')}
+                        summary={
+                          dateSelectionValid
+                            ? `${formatCalendarDateRange(checkInDate, checkOutDate, today, i18n.language, { short: true })} · ${t('reservationCreate.nights', { count: nights })}`
+                            : undefined
                         }
-                        onChange={datesChanged}
-                        summaryField={
-                          <TextField
-                            name="nights"
-                            label={t('reservationCreate.nightsField')}
-                            sx={uiStyles.dateRangeNightsField}
-                            id="reservation-nights"
-                            type="number"
-                            required
-                            fullWidth
-                            value={nightsDraft ?? nights}
-                            onChange={(event) =>
-                              nightsChanged(event.target.value)
-                            }
-                            disabled={locked || !checkInDate}
-                            error={invalidNights}
-                            slotProps={{
-                              inputLabel: { shrink: true },
-                              htmlInput: {
-                                'aria-describedby': invalidNights
-                                  ? 'reservation-nights-error'
-                                  : undefined,
-                                min: 1,
-                                max: 366,
-                                step: 1,
-                                inputMode: 'numeric',
-                              },
-                            }}
-                          />
-                        }
-                      />
-                      {invalidNights && (
-                        <Typography
-                          id="reservation-nights-error"
-                          role="alert"
-                          variant="caption"
-                          color="error"
-                        >
-                          {t('reservationCreate.invalidNights')}
-                        </Typography>
-                      )}
+                      >
+                        {datesPanel}
+                      </ReservationAccordion>
                       {!storage && (
-                        <>
-                          <Box sx={uiStyles.reservationGuestCountGrid}>
+                        <ReservationAccordion
+                          title={t('reservationCreate.searchGuests')}
+                          icon={UsersRound}
+                          expanded={searchPanel === 'guests'}
+                          onOpen={() => setSearchPanel('guests')}
+                          headerRef={guestPanelHeader}
+                          summary={t('reservationCreate.guestTotal', {
+                            count: guestTotal,
+                          })}
+                        >
+                          <Box sx={uiStyles.reservationGuestStepperList}>
                             <GuestCountFields
                               ageRanges={profile.ageRanges}
                               register={register}
                               errors={errors}
                               onChange={searchChanged}
+                              separateInfantCount={profile.separateInfantCount}
+                              showPetCount={profile.showPetCount}
+                              stepper={{
+                                counts: guestCounts,
+                                max: reservationGuestLimit,
+                                childrenFree:
+                                  matchingTypes.length > 0 &&
+                                  matchingTypes.every((type) =>
+                                    childrenStayFree(type, profile.rates),
+                                  ),
+                                onCountChange: (name, count) => {
+                                  setValue(name, count, { shouldDirty: true })
+                                  clearErrors(name)
+                                  searchChanged()
+                                },
+                              }}
                             />
                           </Box>
                           <CapacitySearchOption
@@ -832,56 +972,129 @@ export default function ReservationCreateDialog({
                               searchChanged()
                             }}
                           />
-                        </>
+                        </ReservationAccordion>
                       )}
                     </Stack>
                   </Box>
                   {step === 2 && selected && (
                     <Stack {...uiProps.stackForm}>
                       <ReservationReview
-                        quote={quote ?? selected}
-                        accommodationTitle={accommodationTitle}
-                        ageRanges={profile.ageRanges}
+                        quote={quote ?? displayedPreview?.quote ?? selected}
                         today={todayInTimezone(profile.timezone)}
+                        showBookingSummary={false}
+                        beforeTotal={
+                          <Stack {...uiProps.stackSmall}>
+                            <ReservationAccordion
+                              title={t('pricing.manualAdjustments')}
+                              quiet
+                              summary={
+                                manualPrice === null || agreedTotalInvalid
+                                  ? t('pricing.incompleteManualAdjustment')
+                                  : agreedTotal === null &&
+                                      priceDraft.nightly === null &&
+                                      !priceDraft.discountType
+                                    ? t('pricing.noManualDiscountsSummary')
+                                    : undefined
+                              }
+                              expanded={pricePanelOpen}
+                              onOpen={() => setPricePanelOpen(true)}
+                              onClose={() => setPricePanelOpen(false)}
+                            >
+                              {agreedTotal === null ? (
+                                <ManualPriceFields
+                                  draft={priceDraft}
+                                  onChange={(draft) => {
+                                    setPriceDraft(draft)
+                                    changed()
+                                  }}
+                                  currency={selected.priceSnapshot.currency}
+                                  moneyDecimals={
+                                    selected.priceSnapshot.moneyDecimals
+                                  }
+                                  additionalAction={
+                                    storage && (
+                                      <Button
+                                        type="button"
+                                        variant="outlined"
+                                        size="small"
+                                        onClick={() => {
+                                          setAgreedTotal('')
+                                          changed()
+                                        }}
+                                      >
+                                        {t('vehicleStorage.setAgreedTotal')}
+                                      </Button>
+                                    )
+                                  }
+                                />
+                              ) : (
+                                <ManualPriceOption
+                                  title={t('vehicleStorage.agreedTotalTitle')}
+                                  description={t(
+                                    'vehicleStorage.agreedTotalHelp',
+                                  )}
+                                  removeLabel={t(
+                                    'vehicleStorage.removeAgreedTotal',
+                                  )}
+                                  disabled={locked}
+                                  onRemove={() => {
+                                    setAgreedTotal(null)
+                                    setAdjustmentReason('')
+                                    changed()
+                                  }}
+                                >
+                                  <Box sx={uiStyles.manualPriceFieldsRow}>
+                                    <MoneyField
+                                      label={t('pricing.manualAmount')}
+                                      valueMinor={agreedTotal}
+                                      currency={selected.priceSnapshot.currency}
+                                      moneyDecimals={
+                                        selected.priceSnapshot.moneyDecimals
+                                      }
+                                      showCurrencyInInput
+                                      required
+                                      fullWidth
+                                      onChangeMinor={(value) => {
+                                        setAgreedTotal(value)
+                                        changed()
+                                      }}
+                                    />
+                                    <TextField
+                                      label={t(
+                                        'vehicleStorage.adjustmentReason',
+                                      )}
+                                      required
+                                      fullWidth
+                                      value={adjustmentReason}
+                                      onChange={(event) => {
+                                        setAdjustmentReason(event.target.value)
+                                        changed()
+                                      }}
+                                      slotProps={{
+                                        htmlInput: { maxLength: 500 },
+                                      }}
+                                    />
+                                  </Box>
+                                </ManualPriceOption>
+                              )}
+                            </ReservationAccordion>
+                            {previewManualPrice &&
+                              (!currentPreview || !currentPreview.quote) && (
+                                <Typography
+                                  role="status"
+                                  variant="body2"
+                                  color="text.secondary"
+                                >
+                                  {t(
+                                    currentPreview
+                                      ? 'pricing.pricePreviewError'
+                                      : 'pricing.updatingManualPrice',
+                                  )}
+                                </Typography>
+                              )}
+                          </Stack>
+                        }
                       />
-                      {agreedTotal === '' && (
-                        <ManualPriceFields
-                          draft={priceDraft}
-                          onChange={(draft) => {
-                            setPriceDraft(draft)
-                            changed()
-                          }}
-                          currency={selected.priceSnapshot.currency}
-                          moneyDecimals={selected.priceSnapshot.moneyDecimals}
-                          storage={storage}
-                        />
-                      )}
-                      {storage && manualPrice === undefined && (
-                        <Stack {...uiProps.responsiveRow}>
-                          <MoneyField
-                            label={t('vehicleStorage.agreedTotal')}
-                            valueMinor={agreedTotal}
-                            currency={selected.priceSnapshot.currency}
-                            moneyDecimals={selected.priceSnapshot.moneyDecimals}
-                            onChangeMinor={(value) => {
-                              setAgreedTotal(value)
-                              changed()
-                            }}
-                          />
-                          {agreedTotal !== '' && (
-                            <TextField
-                              label={t('vehicleStorage.adjustmentReason')}
-                              required
-                              value={adjustmentReason}
-                              onChange={(event) => {
-                                setAdjustmentReason(event.target.value)
-                                changed()
-                              }}
-                              slotProps={{ htmlInput: { maxLength: 500 } }}
-                            />
-                          )}
-                        </Stack>
-                      )}
                       {selected.capacityMatch === 'INSUFFICIENT' && (
                         <TextField
                           fullWidth
@@ -901,14 +1114,6 @@ export default function ReservationCreateDialog({
                   )}
                   <Box hidden={step !== 3}>
                     <Stack {...uiProps.stackForm}>
-                      <Typography>
-                        {accommodationTitle ?? quote?.accommodationName}
-                      </Typography>
-                      <ReservationDateSummary
-                        startDate={checkInDate}
-                        endDate={checkOutDate}
-                        today={todayInTimezone(profile.timezone)}
-                      />
                       <TextField
                         label={t('checkIn.responsibleName')}
                         required
@@ -1055,6 +1260,7 @@ export default function ReservationCreateDialog({
                 onClick={() => {
                   if (step === 0) {
                     setRequestedKind(null)
+                    setSearchPanel('dates')
                     searchChanged()
                     return
                   }
@@ -1100,13 +1306,11 @@ export default function ReservationCreateDialog({
                 variant="contained"
                 disabled={
                   searching ||
-                  (step === 0 && !nights) ||
+                  (step === 0 && !dateSelectionValid) ||
                   (step === 1 && !selected) ||
                   (step === 2 &&
-                    (manualPrice === null ||
-                      (agreedTotal !== '' && !adjustmentReason.trim()))) ||
+                    (manualPrice === null || agreedTotalInvalid)) ||
                   saving ||
-                  invalidNights ||
                   isSubmitting ||
                   quoteRequest.isLoading ||
                   (!locked && (loading || inventoryError || noInventory))
@@ -1119,7 +1323,7 @@ export default function ReservationCreateDialog({
                     : quoteRequest.isLoading
                       ? t('checkIn.quoting')
                       : t(
-                          step === 0
+                          step === 0 && !continuingToGuests
                             ? 'reservationCreate.search'
                             : step === 2
                               ? 'reservationCreate.enterDetails'

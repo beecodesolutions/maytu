@@ -648,3 +648,32 @@ test('shared availability returns per-night bed inventory without multiplying ro
     assert.equal(night.blockedBeds, 0)
   }
 })
+
+test('children with free beds still reserve inventory in a shared room', async () => {
+  const setting = await api(
+    `/api/accommodations/types/${sharedType}`,
+    { pricing: { ...pricing, freeChildBeds: true } },
+    'PATCH',
+  )
+  assert.equal(setting.response.status, 200, JSON.stringify(setting.value))
+  const result = await api('/api/reservations/search', {
+    checkInDate: '2041-01-01',
+    checkOutDate: '2041-01-03',
+    adults: 1,
+    children: 1,
+    infants: 0,
+  })
+  const offer = result.value.offers.find(
+    (item) => item.input.unitId === sharedUnit,
+  )
+  assert.equal(offer.requestedBeds, 2)
+  assert.equal(offer.priceSnapshot.totalMinor, 500)
+  const booking = await api('/api/reservations', {
+    ...offer.input,
+    responsibleName: 'Guest with a child',
+    idempotencyKey: randomUUID(),
+    acceptedTotalMinor: 500,
+  })
+  assert.equal(booking.response.status, 201, JSON.stringify(booking.value))
+  assert.equal(booking.value.allocatedBeds.length, 2)
+})

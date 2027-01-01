@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { Box, Stack, TextField, Typography } from '@mui/material'
 import Calendar, { type CalendarDayStatus } from './Calendar'
 import { useTranslation } from 'react-i18next'
@@ -14,9 +14,10 @@ type Props = {
   today: string
   minDate?: string
   month?: string
+  numberOfMonths?: 1 | 2
   onMonthChange?: (month: string) => void
   days?: Record<string, CalendarDayStatus>
-  summaryField?: ReactNode
+  calendarOnly?: boolean
   vehicleStorage?: boolean
   editable?: boolean
   disabled?: boolean
@@ -29,9 +30,10 @@ export default function DateRangeCalendar({
   today,
   minDate,
   month,
+  numberOfMonths,
   onMonthChange,
   days,
-  summaryField,
+  calendarOnly = false,
   vehicleStorage = false,
   editable = false,
   disabled = false,
@@ -59,69 +61,64 @@ export default function DateRangeCalendar({
   }
   return (
     <Stack {...uiProps.stackStandard}>
-      <Box
-        sx={
-          summaryField
-            ? uiStyles.dateRangeSummary
-            : uiStyles.reservationReviewBox
-        }
-      >
-        {(['start', 'end'] as const).map((name) => {
-          const isStart = name === 'start'
-          const label = vehicleStorage
-            ? t(
-                isStart
-                  ? 'vehicleStorage.expectedDelivery'
-                  : 'vehicleStorage.expectedPickup',
-              )
-            : t(`dateRange.${name}`)
-          const value = isStart ? startDate : endDate
-          const id = `${fieldId}-${name}`
-          const displayDate = (isStart ? validStart : validEnd)
-            ? formatCalendarDate(value, i18n.language, {
-                style: editable ? 'compact' : 'long',
-                today,
-              })
-            : undefined
-          return editable ? (
-            <TextField
-              key={name}
-              id={id}
-              label={label}
-              type="date"
-              required
-              fullWidth
-              disabled={disabled}
-              error={isStart ? pastStart : invalidEnd}
-              value={value}
-              onChange={(event) => editDate(name, event.target.value)}
-              sx={uiStyles.dateRangeDateField(Boolean(displayDate))}
-              slotProps={{
-                inputLabel: { shrink: true },
-                input: {
-                  ...{ 'data-display-date': displayDate },
-                  'aria-describedby':
-                    !isStart && invalidEnd ? `${fieldId}-error` : undefined,
-                },
-                htmlInput: {
-                  min: isStart ? minDate : firstDeparture,
-                  max: '9999-12-31',
-                },
-              }}
-            />
-          ) : (
-            <Box key={name} aria-live="polite">
-              <Typography variant="subtitle2" color="primary.main">
-                {label}
-              </Typography>
-              <Typography>
-                {displayDate ?? t('dateRange.selectDate')}
-              </Typography>
-            </Box>
-          )
-        })}
-        {summaryField}
-      </Box>
+      {!calendarOnly && (
+        <Box sx={uiStyles.reservationReviewBox}>
+          {(['start', 'end'] as const).map((name) => {
+            const isStart = name === 'start'
+            const label = vehicleStorage
+              ? t(
+                  isStart
+                    ? 'vehicleStorage.expectedDelivery'
+                    : 'vehicleStorage.expectedPickup',
+                )
+              : t(`dateRange.${name}`)
+            const value = isStart ? startDate : endDate
+            const id = `${fieldId}-${name}`
+            const displayDate = (isStart ? validStart : validEnd)
+              ? formatCalendarDate(value, i18n.language, {
+                  style: editable ? 'compact' : 'long',
+                  today,
+                })
+              : undefined
+            return editable ? (
+              <TextField
+                key={name}
+                id={id}
+                label={label}
+                type="date"
+                required
+                fullWidth
+                disabled={disabled}
+                error={isStart ? pastStart : invalidEnd}
+                value={value}
+                onChange={(event) => editDate(name, event.target.value)}
+                sx={uiStyles.dateRangeDateField(Boolean(displayDate))}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  input: {
+                    ...{ 'data-display-date': displayDate },
+                    'aria-describedby':
+                      !isStart && invalidEnd ? `${fieldId}-error` : undefined,
+                  },
+                  htmlInput: {
+                    min: isStart ? minDate : firstDeparture,
+                    max: '9999-12-31',
+                  },
+                }}
+              />
+            ) : (
+              <Box key={name} aria-live="polite">
+                <Typography variant="subtitle2" color="primary.main">
+                  {label}
+                </Typography>
+                <Typography>
+                  {displayDate ?? t('dateRange.selectDate')}
+                </Typography>
+              </Box>
+            )
+          })}
+        </Box>
+      )}
       {editable && invalidEnd && (
         <Typography
           id={`${fieldId}-error`}
@@ -137,15 +134,18 @@ export default function DateRangeCalendar({
         </Typography>
       )}
       {editable && (
-        <ReservationDateSummary
-          startDate={pastStart ? '' : startDate}
-          endDate={endDate}
-          today={today}
-          announce
-        />
+        <Box sx={calendarOnly ? uiStyles.visuallyHidden : undefined}>
+          <ReservationDateSummary
+            startDate={pastStart ? '' : startDate}
+            endDate={endDate}
+            today={today}
+            announce
+          />
+        </Box>
       )}
       <Calendar
         mode="range"
+        numberOfMonths={numberOfMonths}
         startDate={validStart && !pastStart ? startDate : ''}
         endDate={validEnd && !invalidEnd ? endDate : ''}
         today={today}

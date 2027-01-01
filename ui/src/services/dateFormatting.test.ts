@@ -46,3 +46,11 @@ it('uses readable dates and omits only the current camping year', () => {
     }),
   ).toBe('30 de octubre de 2025')
 })
+
+it('keeps the year change visible in the short reservation range', () => {
+  expect(
+    formatCalendarDateRange('2026-12-31', '2027-01-03', '2026-12-31', 'es-CO', {
+      short: true,
+    }),
+  ).toBe('31/12/26 → 3/1/27')
+})

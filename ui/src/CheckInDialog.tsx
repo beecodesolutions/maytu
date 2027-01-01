@@ -219,7 +219,7 @@ export default function CheckInDialog({
           dividers
           ref={contentRef}
           tabIndex={-1}
-          sx={uiStyles.reservationCreateDialogDialogContent}
+          sx={uiStyles.reservationCreateDialogDialogContent(false)}
         >
           <Stack {...uiProps.stackForm}>
             {isError && (
@@ -286,6 +286,8 @@ export default function CheckInDialog({
                     <Box sx={uiStyles.guestCountGrid}>
                       <GuestCountFields
                         ageRanges={ageRanges}
+                        separateInfantCount={profile.separateInfantCount}
+                        showPetCount={profile.showPetCount}
                         register={register}
                         errors={errors}
                       />

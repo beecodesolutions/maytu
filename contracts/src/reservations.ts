@@ -529,6 +529,8 @@ export type ReservationQuote = z.infer<typeof reservationQuoteSchema>
 export const reservationOfferSchema = reservationQuoteSchema.extend({
   input: reservationQuoteCreateSchema,
   accommodationName: nonBlankText(403),
+  regularTotalMinor: moneySchema.optional(),
+  longStayDiscountApplied: z.literal(true).optional(),
 })
 export const reservationSearchResponseSchema = z.strictObject({
   offers: z.array(reservationOfferSchema),

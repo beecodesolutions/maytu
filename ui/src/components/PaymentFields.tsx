@@ -1,4 +1,4 @@
-import { MenuItem, Stack, TextField } from '@mui/material'
+import { Box, MenuItem, Stack, TextField } from '@mui/material'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { paymentMethodSchema, type MoneyDecimals } from '@camping/contracts'
@@ -28,32 +28,21 @@ export default function PaymentFields({
   const { t } = useTranslation()
   const exceedsBalance =
     typeof payment.amount === 'number' && payment.amount > balance
-  const amountField = (
-    <MoneyField
-      label={t('stay.paymentAmount')}
-      currency={currency}
-      showCurrencyInInput
-      moneyDecimals={moneyDecimals}
-      valueMinor={payment.amount ?? (balance > 0 ? balance : '')}
-      onChangeMinor={payment.setAmount}
-      error={exceedsBalance}
-      helperText={exceedsBalance ? t('stay.paymentTooLarge') : undefined}
-      disabled={busy}
-      fullWidth
-    />
-  )
-  return (
-    <Stack {...uiProps.responsiveRowSmall}>
-      {amountActions ? (
-        <Stack {...uiProps.stackSmall} sx={uiStyles.flexContent}>
-          {amountField}
-          {amountActions}
-        </Stack>
-      ) : (
-        amountField
-      )}
+  const fields = (
+    <>
+      <MoneyField
+        label={t('stay.paymentAmount')}
+        currency={currency}
+        showCurrencyInInput
+        moneyDecimals={moneyDecimals}
+        valueMinor={payment.amount ?? (balance > 0 ? balance : '')}
+        onChangeMinor={payment.setAmount}
+        error={exceedsBalance}
+        helperText={exceedsBalance ? t('stay.paymentTooLarge') : undefined}
+        disabled={busy}
+        fullWidth
+      />
       <TextField
-        sx={amountActions ? uiStyles.flexContent : undefined}
         select
         label={t('stay.paymentMethod')}
         value={payment.method}
@@ -70,6 +59,14 @@ export default function PaymentFields({
         </MenuItem>
         <MenuItem value="card">{t('stay.paymentMethods.card')}</MenuItem>
       </TextField>
+    </>
+  )
+  return amountActions ? (
+    <Stack {...uiProps.stackSmall}>
+      <Box sx={uiStyles.initialPaymentFields}>{fields}</Box>
+      {amountActions}
     </Stack>
+  ) : (
+    <Stack {...uiProps.responsiveRowSmall}>{fields}</Stack>
   )
 }

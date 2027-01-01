@@ -451,7 +451,6 @@ function ChangeDialog({
                     onChange={setPriceDraft}
                     currency={original.priceSnapshot.currency}
                     moneyDecimals={original.priceSnapshot.moneyDecimals}
-                    storage={storage}
                     disabled={busy || !!preview}
                   />
                 )}

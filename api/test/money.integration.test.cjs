@@ -212,6 +212,21 @@ test('Motorhome applies the long-stay rate and keeps a manual discount on the re
   const regular = await request('/reservations/quote', input)
   assert.equal(regular.status, 201, JSON.stringify(regular.value))
   assert.equal(regular.value.priceSnapshot.totalMinor, 140000)
+  const search = await request('/reservations/search', {
+    checkInDate: input.checkInDate,
+    checkOutDate: input.checkOutDate,
+    adults: input.adults,
+    children: input.children,
+    infants: input.infants,
+  })
+  assert.equal(search.status, 201, JSON.stringify(search.value))
+  const offer = search.value.offers.find(
+    ({ input: candidate }) => candidate.accommodationTypeId === type.value.id,
+  )
+  assert.equal(offer.regularTotalMinor, 180000)
+  assert.equal(offer.longStayDiscountApplied, true)
+  assert.equal(offer.priceSnapshot.totalMinor, 140000)
+  assert.equal(offer.priceSnapshot.breakdown.discountMinor, 0)
   const manualPrice = {
     discount: { type: 'percent', value: 1000 },
     reason: 'Descuento autorizado',
