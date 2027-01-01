@@ -221,3 +221,86 @@ it('counts stored vehicles in the total and keeps them out of lodging filters', 
     unoccupied: 0,
   })
 })
+
+describe('shared bed occupancy', () => {
+  const sharedTypes = [
+    { id: 'shared', enabled: true, inventoryMode: 'shared', kind: 'lodging' },
+    { id: 'rooms', enabled: true, inventoryMode: 'individual', kind: 'lodging' },
+    { id: 'camping', enabled: true, inventoryMode: 'unlimited', kind: 'lodging' },
+    { id: 'disabled', enabled: false, inventoryMode: 'shared', kind: 'lodging' },
+  ] as const
+  const units = [
+    { id: 'dorm', typeId: 'shared', enabled: true },
+    { id: 'closed-dorm', typeId: 'shared', enabled: false },
+    { id: 'disabled-dorm', typeId: 'disabled', enabled: true },
+    { id: 'cabin', typeId: 'rooms', enabled: true },
+  ]
+  const beds = [
+    ...Array.from({ length: 10 }, (_, i) => ({
+      id: `bed-${i}`,
+      unitId: 'dorm',
+      enabled: true,
+    })),
+    { id: 'disabled-bed', unitId: 'dorm', enabled: false },
+    { id: 'closed-bed', unitId: 'closed-dorm', enabled: true },
+    { id: 'disabled-type-bed', unitId: 'disabled-dorm', enabled: true },
+  ]
+  const booking = {
+    id: 'booking',
+    status: 'checked_in',
+    stayId: 'stay',
+    unitId: 'dorm',
+    accommodationTypeId: 'shared',
+    allocatedBeds: [
+      { id: 'bed-0', name: 'Bed 0' },
+      { id: 'bed-1', name: 'Bed 1' },
+    ],
+  } as const
+  const reservation = { ...booking, allocatedBeds: [...booking.allocatedBeds] }
+  const stay = {
+    id: 'stay',
+    reservationId: 'booking',
+    adults: 2,
+    children: 0,
+    infants: 1,
+    hasVehicle: true,
+    kind: 'lodging',
+  } as const
+
+  it('shows 0/10 enabled beds even with no reservations or stays', () => {
+    const result = summarizeOccupancy(
+      sharedTypes, units.filter((unit) => unit.id !== 'cabin'), [], [], beds,
+    )
+    expect(result.sharedBeds).toEqual({ occupied: 0, total: 10, unoccupied: 10 })
+    expect(result.individualUnits.total).toBe(0)
+  })
+
+  it('keeps private units separate and includes shared guests in lodging metrics', () => {
+    const result = summarizeOccupancy(
+      sharedTypes, units, [reservation, reservation], [stay, stay], beds,
+    )
+    expect(result.sharedBeds).toEqual({ occupied: 2, total: 10, unoccupied: 8 })
+    expect(result.individualUnits).toEqual({ occupied: 0, total: 1, unoccupied: 1 })
+    expect(result.individual).toEqual({ groups: 1, people: 3, vehicles: 1 })
+    expect(result.camping.groups).toBe(0)
+    expect(result.total).toEqual(result.individual)
+  })
+
+  it('excludes future reservations and checked-in reservations with no active stay', () => {
+    const future = { ...reservation, status: 'confirmed', stayId: null } as const
+    for (const result of [
+      summarizeOccupancy(sharedTypes, units, [future], [], beds),
+      summarizeOccupancy(sharedTypes, units, [reservation], [], beds),
+      summarizeOccupancy(sharedTypes, units, [{ ...reservation, status: 'checked_out' }], [stay], beds),
+    ]) {
+      expect(result.sharedBeds).toEqual({ occupied: 0, total: 10, unoccupied: 10 })
+      expect(result.individual.groups).toBe(0)
+    }
+  })
+
+  it('retains active allocations when a bed or unit is disabled', () => {
+    const disabledUnits = units.map((unit) => unit.id === 'dorm' ? { ...unit, enabled: false } : unit)
+    const result = summarizeOccupancy(sharedTypes, disabledUnits, [reservation], [stay], beds)
+    expect(result.sharedBeds).toEqual({ occupied: 2, total: 2, unoccupied: 0 })
+  })
+})
