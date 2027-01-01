@@ -229,14 +229,31 @@ export async function reservationViews(
     list.push(payment)
     paymentsByReservation.set(reservationId, list)
   }
-  return rows.map((row) =>
-    reservationViewFromAssociation(
+  const allocations: { reservationId: string; id: string; name: string }[] =
+    await manager.query(
+      `SELECT a.reservation_id AS "reservationId", b.id, b.name
+       FROM camping_private.reservation_beds a
+       JOIN camping_private.accommodation_beds b
+         ON b.camping_id=a.camping_id AND b.id=a.bed_id
+       WHERE a.camping_id=$1 AND a.reservation_id=ANY($2::uuid[])
+       ORDER BY b.position,b.name,b.id`,
+      [context.camping.id, reservationIds],
+    )
+  const bedsByReservation = new Map<string, { id: string; name: string }[]>()
+  for (const { reservationId, id, name } of allocations) {
+    const list = bedsByReservation.get(reservationId) ?? []
+    list.push({ id, name })
+    bedsByReservation.set(reservationId, list)
+  }
+  return rows.map((row) => ({
+    ...reservationViewFromAssociation(
       context,
       row,
       staysByReservation.get(row.id) ?? null,
       paymentsByReservation.get(row.id) ?? [],
     ),
-  )
+    allocatedBeds: bedsByReservation.get(row.id) ?? [],
+  }))
 }
 
 function minimalPayload(row: ReservationEntity): Record<string, unknown> {
