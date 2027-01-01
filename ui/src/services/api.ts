@@ -59,6 +59,7 @@ import type {
   StayQuote,
 } from '@camping/contracts'
 import type { ZodType } from 'zod'
+import { readAllPages } from './pagination'
 import type { AccommodationFilterValue } from '../app/accommodationFilterSlice'
 export type { CampingProfile } from '@camping/contracts'
 
@@ -577,6 +578,64 @@ export const apiSlice = createApi({
         parse(accommodationBedSchema.array(), response),
       providesTags: ['Accommodations'],
     }),
+    occupancyActivity: builder.query<
+      { reservations: ReservationResponse[]; stays: Stay[] },
+      string
+    >({
+      async queryFn(_key, _api, _extra, fetchWithBQ) {
+        try {
+          const [reservations, stays] = await Promise.all([
+            readAllPages(async (page) => {
+              const response = await fetchWithBQ(
+                `/reservations?status=checked_in&page=${page}&pageSize=100`,
+              )
+              if (response.error) throw new Error('Reservations request failed')
+              return parse(reservationPageSchema, response.data)
+            }),
+            readAllPages(async (page) => {
+              const response = await fetchWithBQ(
+                `/stays?status=active&page=${page}&pageSize=100`,
+              )
+              if (response.error) throw new Error('Stays request failed')
+              return parse(stayPageSchema, response.data)
+            }),
+          ])
+          return { data: { reservations, stays } }
+        } catch {
+          return {
+            error: { status: 'CUSTOM_ERROR', error: 'Invalid occupancy activity' },
+          }
+        }
+      },
+      providesTags: [
+        { type: 'Reservations', id: 'LIST' },
+        { type: 'Stays', id: 'LIST' },
+      ],
+    }),
+    occupancyBeds: builder.query<
+      z.infer<typeof accommodationBedSchema>[],
+      string[]
+    >({
+      async queryFn(unitIds, _api, _extra, fetchWithBQ) {
+        const results = await Promise.all(
+          unitIds.map((id) =>
+            fetchWithBQ(`/accommodations/units/${encodeURIComponent(id)}/beds`),
+          ),
+        )
+        const beds: z.infer<typeof accommodationBedSchema>[] = []
+        for (const result of results) {
+          if (result.error) return { error: result.error }
+          const parsed = accommodationBedSchema.array().safeParse(result.data)
+          if (!parsed.success)
+            return {
+              error: { status: 'CUSTOM_ERROR', error: 'Invalid bed inventory' },
+            }
+          beds.push(...parsed.data)
+        }
+        return { data: beds }
+      },
+      providesTags: ['Accommodations'],
+    }),
     saveAccommodationBed: builder.mutation<
       z.infer<typeof accommodationBedSchema>,
       {
@@ -656,6 +715,8 @@ export const {
   useCreateAccommodationUnitMutation,
   useUpdateAccommodationUnitMutation,
   useAccommodationBedsQuery,
+  useOccupancyBedsQuery,
+  useOccupancyActivityQuery,
   useSaveAccommodationBedMutation,
   useUpdateOccupancySettingsMutation,
   useUpdateRatesMutation,

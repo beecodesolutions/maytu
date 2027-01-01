@@ -464,3 +464,48 @@ it('acumula páginas de estadías, reintenta y separa filtros y estados', async 
   ])
   first.unsubscribe()
 })
+
+it('carga todas las páginas de ocupación y no convierte errores en inventario vacío', async () => {
+  const requested: string[] = []
+  server.use(
+    http.get('*/api/reservations', ({ request }) => {
+      const url = new URL(request.url)
+      const page = Number(url.searchParams.get('page'))
+      requested.push(`reservations/${url.searchParams.get('status')}/${page}`)
+      return HttpResponse.json({ items: [], total: 101, page, pageSize: 100 })
+    }),
+    http.get('*/api/stays', ({ request }) => {
+      const url = new URL(request.url)
+      const page = Number(url.searchParams.get('page'))
+      requested.push(`stays/${url.searchParams.get('status')}/${page}`)
+      return HttpResponse.json({ items: [], total: 0, page, pageSize: 100 })
+    }),
+  )
+  const activity = store.dispatch(api.endpoints.occupancyActivity.initiate('test'))
+  await expect(activity.unwrap()).resolves.toEqual({ reservations: [], stays: [] })
+  expect(requested.sort()).toEqual([
+    'reservations/checked_in/1',
+    'reservations/checked_in/2',
+    'stays/active/1',
+  ])
+  server.use(http.get('*/api/reservations', () => new HttpResponse(null, { status: 503 })))
+  await expect(activity.refetch().unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' })
+  activity.unsubscribe()
+})
+
+it('consulta camas habilitadas y deshabilitadas por unidad y falla si no puede leer alguna', async () => {
+  const unitId = '00000000-0000-4000-8000-000000000001'
+  const bed = {
+    id: '00000000-0000-4000-8000-000000000002',
+    unitId,
+    name: 'Cama 1',
+    position: 0,
+    enabled: false,
+  }
+  server.use(http.get(`*/api/accommodations/units/${unitId}/beds`, () => HttpResponse.json([bed])))
+  const query = store.dispatch(api.endpoints.occupancyBeds.initiate([unitId]))
+  await expect(query.unwrap()).resolves.toEqual([bed])
+  server.use(http.get(`*/api/accommodations/units/${unitId}/beds`, () => new HttpResponse(null, { status: 503 })))
+  await expect(query.refetch().unwrap()).rejects.toMatchObject({ status: 503 })
+  query.unsubscribe()
+})

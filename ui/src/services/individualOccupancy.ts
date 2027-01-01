@@ -23,6 +23,7 @@ export type OccupancySummary = {
   individual: OccupancyMetrics
   vehicle_storage: OccupancyMetrics
   individualUnits: IndividualOccupancy
+  sharedBeds: IndividualOccupancy
 }
 
 function metrics(
@@ -49,7 +50,7 @@ export function summarizeOccupancy(
   reservations: ReadonlyArray<
     Pick<
       ReservationResponse,
-      'id' | 'status' | 'stayId' | 'unitId' | 'accommodationTypeId'
+      'id' | 'status' | 'stayId' | 'unitId' | 'accommodationTypeId' | 'allocatedBeds'
     >
   >,
   stays: ReadonlyArray<
@@ -64,6 +65,7 @@ export function summarizeOccupancy(
       | 'kind'
     >
   >,
+  beds: ReadonlyArray<{ id: string; unitId: string; enabled: boolean }> = [],
 ): OccupancySummary {
   const uniqueStayMap = new Map<string, (typeof stays)[number]>()
   for (const stay of stays) {
@@ -88,10 +90,12 @@ export function summarizeOccupancy(
   const individualStays = lodgedStays.filter((stay) => {
     if (!stay.reservationId) return false
     const reservation = reservationsById.get(stay.reservationId)
+    const mode = types.find(
+      (type) => type.id === reservation?.accommodationTypeId,
+    )?.inventoryMode
     return (
       reservation?.status === 'checked_in' &&
-      types.find((type) => type.id === reservation.accommodationTypeId)
-        ?.inventoryMode === 'individual'
+      (mode === 'individual' || mode === 'shared')
     )
   })
   return {
@@ -104,6 +108,13 @@ export function summarizeOccupancy(
     individualUnits: summarizeIndividualOccupancy(
       types,
       units,
+      reservations,
+      individualStays,
+    ),
+    sharedBeds: summarizeSharedBedOccupancy(
+      types,
+      units,
+      beds,
       reservations,
       individualStays,
     ),
@@ -159,5 +170,60 @@ export function summarizeIndividualOccupancy(
     occupied: occupiedUnitIds.size,
     total: totalUnitIds.size,
     unoccupied: Math.max(0, totalUnitIds.size - occupiedUnitIds.size),
+  }
+}
+
+export function summarizeSharedBedOccupancy(
+  types: ReadonlyArray<
+    Pick<AccommodationType, 'id' | 'enabled' | 'inventoryMode' | 'kind'>
+  >,
+  units: ReadonlyArray<Pick<AccommodationUnit, 'id' | 'typeId' | 'enabled'>>,
+  beds: ReadonlyArray<{ id: string; unitId: string; enabled: boolean }>,
+  reservations: ReadonlyArray<
+    Pick<
+      ReservationResponse,
+      'status' | 'stayId' | 'unitId' | 'accommodationTypeId' | 'allocatedBeds'
+    >
+  >,
+  stays: ReadonlyArray<Pick<Stay, 'id'>>,
+): IndividualOccupancy {
+  const sharedTypes = types.filter(
+    (type) => type.kind !== 'vehicle_storage' && type.inventoryMode === 'shared',
+  )
+  const sharedTypeIds = new Set(sharedTypes.map((type) => type.id))
+  const enabledTypeIds = new Set(
+    sharedTypes.filter((type) => type.enabled).map((type) => type.id),
+  )
+  const enabledUnitIds = new Set(
+    units
+      .filter((unit) => unit.enabled && enabledTypeIds.has(unit.typeId))
+      .map((unit) => unit.id),
+  )
+  const totalBedIds = new Set(
+    beds
+      .filter((bed) => bed.enabled && enabledUnitIds.has(bed.unitId))
+      .map((bed) => bed.id),
+  )
+  const activeStayIds = new Set(stays.map((stay) => stay.id))
+  const occupiedBedIds = new Set(
+    reservations
+      .filter(
+        (reservation) =>
+          reservation.status === 'checked_in' &&
+          reservation.stayId !== null &&
+          activeStayIds.has(reservation.stayId) &&
+          reservation.unitId !== null &&
+          sharedTypeIds.has(reservation.accommodationTypeId),
+      )
+      .flatMap((reservation) =>
+        (reservation.allocatedBeds ?? []).map((bed) => bed.id),
+      ),
+  )
+  // As with private units, retain active allocations in the denominator.
+  for (const id of occupiedBedIds) totalBedIds.add(id)
+  return {
+    occupied: occupiedBedIds.size,
+    total: totalBedIds.size,
+    unoccupied: totalBedIds.size - occupiedBedIds.size,
   }
 }

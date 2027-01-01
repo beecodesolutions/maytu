@@ -300,6 +300,10 @@ test('multiple beds quote, allocation, partial occupancy and pets', async () => 
   assert.equal(booking.response.status, 201, JSON.stringify(booking.value))
   assert.equal(booking.value.allocatedBeds.length, 2)
   assert.equal(booking.value.pets, 1)
+  const list = await request('/api/reservations?page=1&pageSize=100', { cookie })
+  assert.equal(list.response.status, 200)
+  const listed = list.value.items.find((item) => item.id === booking.value.id)
+  assert.deepEqual(listed.allocatedBeds, booking.value.allocatedBeds)
   const left = await api('/api/reservations/search', {
     ...composition,
     adults: 1,

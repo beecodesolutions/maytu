@@ -1168,20 +1168,18 @@ export const uiStyles = {
     alignItems: 'center',
     '& svg': { flexShrink: 0 },
   } satisfies SxProps<Theme>,
-  liveOccupancyCardBox: {
+  liveOccupancyCardBox: (mixed: boolean): SxProps<Theme> => ({
     display: 'grid',
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',
-      sm: 'minmax(0, 1.35fr) minmax(130px, 0.65fr)',
+      sm: mixed ? 'minmax(0, 1fr)' : 'minmax(0, 1.35fr) minmax(130px, 0.65fr)',
     },
     gap: { xs: 2, sm: 3 },
     alignItems: 'start',
-  } satisfies SxProps<Theme>,
-  occupancyMetricGrid: (showUnits: boolean): SxProps<Theme> => ({
+  }),
+  occupancyMetricGrid: (columns: number): SxProps<Theme> => ({
     display: 'grid',
-    gridTemplateColumns: showUnits
-      ? 'repeat(2, minmax(0, 1fr))'
-      : 'minmax(0, 1fr)',
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
     gap: { xs: 1.5, sm: 2 },
     alignItems: 'start',
   }),
